@@ -1,15 +1,14 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA-State — State Primitive Specification
 
 **Protocol:** ARSIA Protocol
-**Version:** 1.0
+**Version:** 2.0
 **Status:** Draft
 **Authors:**
 - Kirk Patrick (Arsia Labs) — kirk@arsialabs.ai
 - Greici Savoldi (Arsia Labs) — greici@arsialabs.ai
 
-**Draft-01.1 | September 2026 | References: ARSIA-Core.md §4 (message envelope), §4.3.6 (compliance
+**Draft-02 | July 2026 | References: ARSIA-Core.md §4 (message envelope), §4.3.6 (compliance
 field definition), §4.3.7 (field inheritance), §4.3.8 (validation rules), §6.4 (capability
 enforcement), §9.2 (brokered routing — data residency), ARSIA-Identity.md §1.2 (IdentityRecord)**
 **Arsia Labs — arsiaprotocol.org**
@@ -32,13 +31,13 @@ data. This separation is deliberate: ARSIA is a protocol, not a database.
 
 ## Status of This Memo
 
-This document specifies Draft-01.1 of the ARSIA State Primitive. This specification is
+This document specifies Draft-02 of the ARSIA State Primitive. This specification is
 a working draft published by Arsia Labs for review and comment. Implementors should
 expect breaking changes between draft revisions.
 
 The canonical location for this specification is:
 
-    https://arsiaprotocol.org/spec/state/draft-01
+    https://arsiaprotocol.org/spec/state/draft-02
 
 Comments and issues should be directed to:
 
@@ -50,8 +49,10 @@ Comments and issues should be directed to:
 
 Copyright (c) 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda).
 This specification is licensed under the Creative Commons
-Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0).
-See LICENSE-SPEC.md for full terms.
+Attribution-NonCommercial-NoDerivatives 4.0 International License
+(CC BY-NC-ND 4.0), with the additional permissions stated in
+[LICENSE-SPEC.md](../licenses/LICENSE-SPEC.md).
+Source: https://github.com/arsialabs/arsia-protocol
 
 ---
 
@@ -113,7 +114,7 @@ See LICENSE-SPEC.md for full terms.
     1. [Storage Backend Selection](#111-storage-backend-selection)
     2. [Temporal Storage](#112-temporal-storage)
     3. [Performance Considerations](#113-performance-considerations)
-    4. [Hash Chain (RECOMMENDED)](#114-hash-chain-recommended)
+    4. [Hash Chain](#114-hash-chain)
 12. [References](#12-references)
     1. [Normative References](#121-normative-references)
     2. [Informative References](#122-informative-references)
@@ -165,8 +166,8 @@ remove session state entries promptly after session termination.
 
 **Visibility.** Session state is visible only to the two agents participating in the
 request/response exchange — the agent identified in the `from` field and the agent
-identified in the `to` field of the originating request message. No other agent,
-including compliance brokers, MAY access session-scoped entries.
+identified in the `to` field of the originating request message. Other agents,
+including compliance brokers, MUST NOT access session-scoped entries.
 
 **Persistence.** Implementations MUST NOT persist session state to durable storage
 under normal operating conditions. Session state SHOULD be held in volatile memory
@@ -176,8 +177,11 @@ the implementation MUST delete the session state entries upon session terminatio
 MUST NOT include session state in backup or replication processes.
 
 **Compliance obligations.** Session state carries no retention obligation. Session
-state entries MUST NOT generate audit events. Session state entries are not subject to
-`compliance.retention_days` or `compliance.data_residency` from the message envelope.
+state entries MUST NOT generate audit events by default; the single exception is an
+envelope with explicit `compliance.audit_required: true`, which takes precedence
+(§8.3 rule 4) — compliance obligations are never silently dropped because of a
+storage scope. Session state entries are otherwise not subject to
+`compliance.retention` or `compliance.data_residency` from the message envelope.
 Session state is ephemeral by design — its entire purpose is to hold data that does
 not need to outlive the interaction that created it.
 
@@ -208,17 +212,17 @@ scope for long-lived data.
 2. The owning agent explicitly purges the entry via the PURGE operation (§3.2).
 3. The entry's `expires_at` timestamp is reached, and the retention period has also
    elapsed.
-4. The retention period (either the entry's `retention_days` or the compliance
+4. The retention period (either the entry's `retention` or the compliance
    profile's default retention) expires, and no regulatory hold prevents deletion.
 
 Agent-scoped state MUST survive agent restarts, infrastructure migrations, and routine
 maintenance operations. Loss of agent-scoped state due to operational events (as
 opposed to explicit deletion or expiry) constitutes a data integrity failure.
 
-**Visibility.** Agent-scoped state is private by default. Only the owning agent — the
-agent whose `agent_id` matches the `owner_agent_id` field of the StateEntry — MAY
-read or write agent-scoped entries. Access by other agents is prohibited unless an
-explicit grant has been issued (§3.3). When a grant is active, the grantee agent MAY
+**Visibility.** Agent-scoped state is private by default. Agents other than the owning
+agent — the agent whose `agent_id` matches the `owner_agent_id` field of the
+StateEntry — MUST NOT read or write agent-scoped entries unless an explicit grant has
+been issued (§3.3). When a grant is active, the grantee agent MAY
 access the entry according to the grant's `access_level` (read or read-write). Even
 with a grant, the entry remains owned by the original agent — grants do not transfer
 ownership.
@@ -234,19 +238,19 @@ requires only that the data is not lost under normal operational conditions.
 rules:
 
 1. **Retention.** The entry's effective retention period is governed by
-   `StateEntry.retention_days` (if set) or the active compliance profile's
-   `retention_days` (if the entry was created in a compliance context). The entry
+   `StateEntry.retention` (if set) or the active compliance profile's
+   `retention_minimum` (if the entry was created in a compliance context). The entry
    MUST NOT be physically deleted before the effective retention period expires,
-   except via PURGE for GDPR erasure (§5.3). See §4.1 for the complete retention
-   policy.
+   except via PURGE, which within retention requires a recorded retention override
+   (§3.2.2, §5.3). See §4.1 for the complete retention policy.
 
 2. **Audit.** If the compliance profile's `audit_required` field is `true` for the
    context in which this entry was created or modified, every SET and DELETE operation
    on this entry MUST generate an audit event. The audit event format is defined in
    §7. At minimum, the audit event MUST
    include: the operation type (`state_set`, `state_delete`), the entry key, the
-   `owner_agent_id`, the agent that performed the operation, a timestamp, and the
-   entry's new version number. The audit event MUST NOT include the entry's value
+   `owner_agent_id`, the agent that performed the operation, a timestamp, the
+   entry's generation (§2.1.14) and its new version number. The audit event MUST NOT include the entry's value
    unless the compliance profile explicitly requires value-level auditing.
 
 3. **Data residency.** If `StateEntry.data_residency` is set (either explicitly or
@@ -339,8 +343,8 @@ The platform operator creates and maintains global state through administrative
 channels outside the scope of this specification. Global entries persist until the
 platform operator removes them.
 
-**Visibility.** All agents in the deployment MAY read global-scoped entries. No agent
-MAY write to global-scoped entries through ARSIA State operations. Global state is
+**Visibility.** All agents in the deployment MAY read global-scoped entries. Agents
+MUST NOT write to global-scoped entries through ARSIA State operations. Global state is
 inherently read-only from the perspective of ARSIA agents.
 
 **Persistence.** Platform-managed. The platform operator is responsible for ensuring
@@ -384,13 +388,24 @@ The following table summarises the four scopes:
 |----------------------|----------------------|----------------------|----------------------|----------------------|
 | **Creator**          | Any agent            | Owning agent         | Owning agent         | Platform operator    |
 | **Writable by**      | Participating agents | Owning agent         | Owner + grantees     | Platform operator    |
-| **Readable by**      | Participating agents | Owning agent         | Owner + grantees     | All agents           |
+| **Readable by**      | Participating agents | Owning agent + grantees (via GRANT, §3.3) | Owner + grantees     | All agents           |
 | **Persistence**      | Volatile (memory)    | Durable              | Durable              | Platform-managed     |
 | **Max lifetime**     | Session duration     | Until deleted/expired| Until deleted/expired| Platform-managed     |
 | **Retention**        | None                 | Profile-governed     | Profile-governed     | Operator-governed    |
-| **Audit required**   | Never                | If profile says so   | If profile says so   | Operator-managed     |
+| **Audit required**   | Only if envelope sets `audit_required: true` (§8.3 r4) | If profile says so   | If profile says so   | Operator-managed     |
 | **Data residency**   | N/A                  | If set               | If set               | Operator-managed     |
 | **PII allowed**      | Yes (ephemeral)      | Yes                  | Yes                  | Not recommended      |
+
+> **Choosing between `shared` scope and `agent` scope with grants.** The two
+> mechanisms overlap; the normative distinction is directional and lifecycle-bound:
+> use **`shared`** for entries that are co-owned from creation — both named agents
+> hold symmetric rights for the entry's lifetime, and neither can unilaterally
+> revoke the other. Use **`agent` + GRANT** for entries with a single accountable
+> owner who extends revocable, auditable, time-boxed access to specific grantees
+> (§3.3): the owner retains PURGE/retention accountability and every grant and
+> revocation generates an audit event. When in doubt, prefer `agent` + GRANT — it
+> preserves single-owner accountability, which the compliance obligations of §5-§6
+> assume.
 
 ---
 
@@ -462,12 +477,28 @@ The StateEntry object contains the following fields:
 - **Maximum serialized size:** 1,048,576 bytes (1 MiB) when serialized to a UTF-8
   JSON string.
 - **Constraints:** The value is the stored data. It is opaque to the ARSIA protocol —
-  the protocol does not interpret, validate, or transform the value in any way. The
-  semantics of the value are entirely application-defined. Implementations MUST store
-  and return the value exactly as provided, preserving JSON type fidelity (e.g., a
-  number stored as `1.0` MUST NOT be returned as `1` if the original serialization
-  included the decimal point — however, implementations MAY normalize numbers per
-  standard JSON parsing rules).
+  the protocol does not interpret or transform the value's application semantics.
+  Implementations MUST preserve **JSON value semantics and JSON types** per I-JSON
+  [RFC 7493]: the stored value compares equal, value-by-value and type-by-type, to
+  the value provided. Implementations are NOT required to preserve the original
+  **lexical representation** of JSON numbers: `1.0` and `1` denote the same JSON
+  number, and a value stored from the source text `1.0` MAY be returned as `1`.
+  Values returned by the protocol MAY use the canonical number serialization
+  defined by RFC 8785 (JCS) — which is also the form the signing layer operates on
+  (ARSIA-Core.md §5.1), making lexical round-tripping through a sign/verify cycle
+  impossible by construction. Consequences:
+
+  1. JSON numbers are interoperable only within IEEE-754 double precision
+     (I-JSON): integers outside ±2^53−1 MUST NOT be encoded as JSON numbers in
+     values — SET operations containing them MUST be rejected with
+     `invalid_request`.
+  2. Any value in which trailing zeros, exact decimal precision, or magnitude
+     beyond IEEE-754 double range is semantically significant MUST be encoded as a
+     JSON **string** by the application ([RFC 8785] §3.1 gives the same guidance).
+     Monetary amounts in the Assets primitive use decimal strings normatively
+     (ARSIA-Assets.md §2).
+  3. Version history (§2.4) and SNAPSHOT (§3.2) compare and return values by JSON
+     value, not by source text.
 
   Implementations MUST reject SET operations where the serialized value exceeds the
   maximum size with error code `payload_too_large` (ARSIA-Core.md §11.2).
@@ -511,10 +542,14 @@ The StateEntry object contains the following fields:
 - **REQUIRED.**
 - **Format:** RFC 3339 date-time with millisecond precision and UTC timezone
   designator.
-- **Pattern:** `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`
-- **Constraints:** The timestamp of when this entry was first created. Set by the
-  implementation at creation time and immutable thereafter. Used as the baseline for
-  retention period calculation (§4.1).
+- **Pattern:** `^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\.[0-9]{3}Z$`
+- **Constraints:** The timestamp at which this entry — this generation of its key
+  (§2.1.14) — was created. Set by the implementation at creation time and immutable
+  for the lifetime of the entry. A SET that recreates a logically deleted key creates
+  a new entry with its own `created_at` (§3.1.2); the `created_at` of earlier
+  generations is not changed. Used as the baseline for retention period calculation
+  (§4.1) of this entry; recreating the key neither changes nor renews the retention
+  of earlier generations.
 
 #### 2.1.6 `updated_at` — Last Modification Timestamp
 
@@ -522,7 +557,7 @@ The StateEntry object contains the following fields:
 - **REQUIRED.**
 - **Format:** RFC 3339 date-time with millisecond precision and UTC timezone
   designator.
-- **Pattern:** `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`
+- **Pattern:** `^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\.[0-9]{3}Z$`
 - **Constraints:** The timestamp of the most recent modification to this entry. For
   newly created entries, `updated_at` equals `created_at`. Updated by the
   implementation on every SET operation that modifies the entry.
@@ -533,12 +568,12 @@ The StateEntry object contains the following fields:
 - **OPTIONAL.**
 - **Format:** RFC 3339 date-time with millisecond precision and UTC timezone
   designator.
-- **Pattern:** `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`
+- **Pattern:** `^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\.[0-9]{3}Z$`
 - **Constraints:** The explicit expiry timestamp for this entry. After this timestamp,
   the entry MAY be garbage-collected by the implementation, subject to the following
   rules:
 
-  1. If the entry has an effective retention period (from `retention_days` or the
+  1. If the entry has an effective retention period (from `retention` or the
      compliance profile), the entry MUST NOT be removed until BOTH the `expires_at`
      timestamp has passed AND the retention period (measured from `created_at`) has
      elapsed.
@@ -555,34 +590,50 @@ The StateEntry object contains the following fields:
      MAY be returned by SNAPSHOT operations (§3.2) if they existed at the requested
      point in time and the retention period has not elapsed.
 
-#### 2.1.8 `retention_days` — Retention Override
+#### 2.1.8 `retention` — Retention Override
 
-- **Type:** integer
+- **Type:** string
 - **OPTIONAL.**
-- **Minimum value:** 1
-- **Constraints:** An explicit retention period in days for this specific entry,
-  overriding the compliance profile's default retention. The effective retention
-  period is calculated as follows:
+- **Format:** ISO 8601 calendar duration, restricted to the subset defined in
+  ARSIA-Core.md §4.3.6.4 (pattern `^P(?=[0-9])([0-9]+Y)?([0-9]+M)?([0-9]+D)?$`).
+- **Constraints:** An explicit retention period for this specific entry, overriding
+  the compliance profile's retention minimum. The effective retention is resolved as
+  follows, using calendar arithmetic anchored at the entry's `created_at`
+  (ARSIA-Core.md §4.3.6.4.1):
+
+  1. If `retention` is absent, the effective retention is the profile's
+     `retention_minimum` (§6).
+  2. If `retention` is declared and `created_at + retention >=
+     created_at + retention_minimum`, the declared value is the effective
+     retention. Declaring a longer retention than the profile minimum is permitted,
+     subject to data-minimisation and storage-limitation obligations.
+  3. If `retention` is declared and `created_at + retention <
+     created_at + retention_minimum`, the operation MUST be rejected with error
+     code `invalid_request` per ARSIA-Core.md §4.3.8 Rule 4. Implementations MUST
+     NOT silently raise ("clamp") the declared value to the minimum.
+
+  Retention is measured from the entry's `created_at` (the retention anchor). An
+  entry is "within retention" when:
 
   ```
-  effective_retention = max(
-    entry.retention_days ?? 0,
-    compliance_profile.retention_days ?? 0
-  )
+  now < created_at + effective_retention   (calendar arithmetic)
   ```
 
-  The effective retention MUST NOT be less than the compliance profile's minimum.
-  Setting `retention_days` on an individual entry can EXTEND retention beyond the
-  profile minimum but MUST NOT REDUCE it below the profile minimum.
+  Entries within retention MUST NOT be physically deleted, except via PURGE, which
+  within retention requires a recorded retention override (§3.2.2, §5.3).
 
-  Retention is measured from `created_at`. An entry is "within retention" when:
+  **Fixed per generation.** The effective retention of an entry is resolved once,
+  when its generation is created (§3.1.2), and is preserved for that generation, also
+  when it comes from a profile floor and not from an explicit `retention`, and also
+  when no retention period applies. A SET that updates the entry changes neither
+  `created_at` nor the preserved retention, and does not restart the period: every
+  version of the generation is retained until `created_at +` the preserved retention,
+  so a version written late in the period is retained only for the remainder of it. A
+  different period requires a new generation (§2.1.14). Session-scoped entries carry
+  no retention (§1.1).
 
-  ```
-  now < created_at + (effective_retention * 86400 seconds)
-  ```
-
-  Entries within retention MUST NOT be physically deleted, except via PURGE for GDPR
-  erasure (§5.3).
+  *Draft-01 compatibility:* the Draft-01 integer field `retention_days: N` maps to
+  `retention: "PND"` (ARSIA-Core.md §4.3.6.4).
 
 #### 2.1.9 `data_residency` — Data Residency Zone
 
@@ -594,10 +645,13 @@ The StateEntry object contains the following fields:
   storage backend for this entry MUST physically reside within the declared zone. See
   §4.2 for the complete enforcement rules.
 
-  If `data_residency` is not set on the entry, it is inherited from the
-  `compliance.data_residency` field of the message envelope that created or last
-  modified the entry. If neither the entry nor the compliance envelope specifies data
-  residency, no geographic constraint applies.
+  If `data_residency` is not set on the entry, the entry inherits the filled data
+  residency value of the message that created or last modified it (§8.3 rule 1): the
+  `compliance.data_residency` field of the envelope or, when the field is absent, the
+  value filled from the applied profile. If neither the entry nor the message
+  specifies data residency, no geographic constraint applies. A value set on the
+  entry by `payload.args.data_residency` lies within the residency restriction
+  composed for the message that set it (§8.3 rule 1).
 
 #### 2.1.10 `pii_classification` — PII Classification
 
@@ -625,10 +679,11 @@ The StateEntry object contains the following fields:
   1. The `compliance.legal_basis` field MUST be set in the message envelope that
      creates or updates this entry (§5.2). SET operations for `"personal"` entries
      without a legal basis MUST be rejected.
-  2. `data_residency` MUST be set (either on the entry or inherited from the
+  2. `data_residency` SHOULD be set (either on the entry or inherited from the
      compliance profile). Personal data without a declared residency zone is a
-     compliance risk. Implementations SHOULD warn when personal data is stored
-     without an explicit residency constraint, though this is not a hard rejection
+     compliance risk: implementations MUST log a compliance warning when personal
+     data is stored without an explicit or inherited residency constraint, and the
+     stored entry remains valid — this is deliberately not a hard rejection
      to accommodate transitional deployments.
   3. The entry is subject to the right to erasure via PURGE (§5.3).
   4. The entry MUST be included in GDPR Art. 30 records of processing activities
@@ -661,9 +716,25 @@ The StateEntry object contains the following fields:
 - **REQUIRED** when `pii_classification` is `"sensitive"`. MUST NOT be present when
   `pii_classification` is not `"sensitive"`.
 - **Allowed values:** `"health"`, `"biometric"`, `"genetic"`, `"racial_ethnic"`,
-  `"political"`, `"religious"`, `"trade_union"`, `"sexual_orientation"`
-- **Constraints:** MUST contain at least one value. Values are drawn from GDPR
-  Art. 9(1). This field enables implementations to populate GDPR Art. 30 records of
+  `"political"`, `"religious"`, `"philosophical"`, `"trade_union"`, `"sex_life"`,
+  `"sexual_orientation"`
+- **Constraints:** MUST contain at least one value. Values cover the categories listed
+  in GDPR Art. 9(1), mapped to the article's wording as follows:
+
+  | Value                  | GDPR Art. 9(1) wording                                                   |
+  |------------------------|--------------------------------------------------------------------------|
+  | `"racial_ethnic"`      | personal data revealing racial or ethnic origin                          |
+  | `"political"`          | personal data revealing political opinions                               |
+  | `"religious"`          | personal data revealing religious beliefs                                |
+  | `"philosophical"`      | personal data revealing philosophical beliefs                            |
+  | `"trade_union"`        | personal data revealing trade union membership                           |
+  | `"genetic"`            | genetic data                                                             |
+  | `"biometric"`          | biometric data for the purpose of uniquely identifying a natural person  |
+  | `"health"`             | data concerning health                                                   |
+  | `"sex_life"`           | data concerning a natural person's sex life                              |
+  | `"sexual_orientation"` | data concerning a natural person's sexual orientation                    |
+
+  This field enables implementations to populate GDPR Art. 30 records of
   processing activities with the specific categories of special data processed.
 
 #### 2.1.12 `version` — Entry Version
@@ -678,16 +749,20 @@ The StateEntry object contains the following fields:
   The version number is used in conjunction with the `expected_version` parameter
   of the SET operation (§3.1) to detect concurrent modifications. When a SET request
   includes `expected_version`, the implementation MUST verify that the current
-  version of the entry equals `expected_version` before applying the modification.
-  If the versions do not match, the SET MUST fail with error code `"conflict"`
-  (§8.4).
+  version of the live entry (§2.4) equals `expected_version` before applying the
+  modification. If the versions do not match, the SET MUST fail with error code
+  `"conflict"` (§8.4). The complete precondition rules, including
+  `expected_generation` and a key without a live entry, are in §3.1.2, rule 4.
 
-  The version number is monotonically increasing and MUST NOT be reset, even if the
-  entry is deleted and recreated with the same key. When an entry is deleted via
-  DELETE (§3.1) and subsequently recreated via SET, the new entry starts with
-  version `1` — but the implementation MUST retain the version history of the
-  deleted entry for SNAPSHOT purposes (§3.2) if the compliance profile requires
-  temporal storage.
+  Within the lifetime of an entry, the version number is monotonically increasing and
+  MUST NOT be reset or decremented. When an entry is deleted via DELETE (§3.1) and
+  subsequently recreated via SET, the recreated entry is a new entry: it has the next
+  generation (§2.1.14) and starts with version `1` (§2.4, §3.1.2) — but the
+  implementation MUST retain the version history of the deleted entry for SNAPSHOT
+  purposes (§3.2) if the compliance profile requires temporal storage. A version
+  number identifies a version only together with the key and the generation: the
+  triple (`key`, `generation`, `version`) identifies one version of one entry (§2.4,
+  §2.1.14).
 
 #### 2.1.13 `deleted` — Deletion Flag
 
@@ -708,6 +783,39 @@ The StateEntry object contains the following fields:
   agents. Implementations SHOULD omit it from GET and QUERY responses (since those
   operations never return deleted entries). It is REQUIRED in SNAPSHOT responses
   when the entry was deleted at the requested point in time.
+
+#### 2.1.14 `generation` — Entry Generation
+
+- **Type:** integer
+- **Minimum value:** 1
+- **REQUIRED.**
+- **Set by:** Implementation (not by the agent).
+- **Constraints:** The generation distinguishes the successive entries created under
+  the same key. An entry keeps one generation for its whole lifetime: SET updates
+  and DELETE do not change it.
+
+  A SET that creates an entry (§3.1.2) assigns it the generation that follows the
+  highest generation ever assigned under the same key, and generation `1` to the
+  first entry of a key. The implementation MUST keep that highest assigned
+  generation for as long as it holds any information of the key, in any storage
+  tier including archive (§4.1.3, §7.3): the live entry (§2.4); a logically deleted
+  entry still stored, in primary or temporal storage (§2.1.13); a version of any
+  entry of the key in the temporal store (§2.4); the metadata retained after a PURGE
+  (§3.2.2, step 3); or an audit record that carries the key (§7.1). While it holds
+  any such information, the implementation MUST NOT assign to a new entry a
+  generation number already assigned under the same key; in particular, neither a
+  PURGE nor the removal of some generations restarts or rewinds the sequence.
+
+  While any information of a key is held, the triple (`key`, `generation`,
+  `version`) identifies exactly one version of one entry.
+
+  **Declared limit.** The uniqueness lasts as long as information of the key is
+  held. Only after every piece of information listed above has been physically
+  removed can the sequence restart at `1`; a (`generation`, `version`) pair
+  observed before that removal can then match an entry created after it. The
+  `expected_generation` and `expected_version` preconditions (§3.1.2, rule 4) do not
+  protect a client that keeps such a pair across the removal of all information of
+  the key.
 
 ### 2.2 Key Naming Conventions
 
@@ -770,8 +878,8 @@ Reserved key patterns include:
 
 ```
 arsiaprotocol.grants/{grant-id}        — Grant records (§3.3)
-arsia.meta/schema-version      — State schema version metadata
-arsia.meta/migration-log       — Migration history
+arsiaprotocol.meta/schema-version      — State schema version metadata
+arsiaprotocol.meta/migration-log       — Migration history
 ```
 
 Implementations MUST reject SET operations from agents that attempt to write to keys
@@ -813,17 +921,25 @@ agents to detect and handle concurrent modifications without distributed locks.
 
 #### Version Lifecycle
 
-1. **Creation.** When a new entry is created via SET, the version is set to `1`.
+1. **Creation.** When a new entry is created via SET, the version is set to `1` and
+   the entry receives its generation (§2.1.14) — `1` for the first entry of a key.
 
-2. **Update.** Each subsequent SET on the same key increments the version by exactly
-   `1`. The version after the Nth successful SET is `N`.
+2. **Update.** Each subsequent SET on the same live entry increments the version by
+   exactly `1`. The version after the Nth successful SET of the entry is `N`.
 
-3. **Deletion.** A DELETE operation does not change the version — the entry retains
-   its last version number. The `deleted` flag is set to `true`.
+3. **Deletion.** A DELETE operation changes neither the version nor the generation —
+   the entry retains its last version number. The `deleted` flag is set to `true`.
 
-4. **Recreation.** If a deleted key is recreated via SET, the new entry starts at
-   version `1`. The previous version history is retained in the temporal store for
-   SNAPSHOT purposes.
+4. **Recreation.** If a deleted key is recreated via SET, the new entry has the next
+   generation (§2.1.14) and starts at version `1`. The previous version history is
+   retained in the temporal store for SNAPSHOT purposes; each of its versions keeps
+   the generation it was written in.
+
+5. **Live entry.** The live entry of a key is the entry most recently created under
+   it, while that entry is neither logically deleted (§3.1.3), purged (§3.2.2), nor
+   physically removed. A key has at most one live entry. SET updates only the live
+   entry (§3.1.2); GET and QUERY never return an entry that is not live (§3.1.1,
+   §3.1.4).
 
 #### Optimistic Concurrency Control
 
@@ -837,11 +953,20 @@ concurrency control:
 4. If another agent has modified the entry (version is now `4` or higher), the SET
    fails with error code `"conflict"`. Agent A must re-read the entry, resolve the
    conflict, and retry.
+5. Version numbers restart at `1` in each generation. A precondition on
+   `expected_version` alone therefore does not detect that the entry was deleted and
+   recreated between the read and the write once the new entry has reached the same
+   version. An agent that needs that guarantee sends `expected_generation` together
+   with `expected_version`; both are checked against the live entry in the same
+   atomic check that conditions the write (§3.1.2, rule 4). `expected_generation`
+   alone does not detect updates within the same generation. The protection holds
+   within the limit declared in §2.1.14.
 
-The `expected_version` parameter is OPTIONAL. When omitted, the SET operation is
-unconditional — it overwrites the current value regardless of concurrent
-modifications. Unconditional SET is appropriate when the agent is the sole writer
-for a key or when last-write-wins semantics are acceptable.
+Both `expected_version` and `expected_generation` are OPTIONAL. When neither is
+supplied, the SET operation is unconditional — it overwrites the current value
+regardless of concurrent modifications. When either is supplied, the precondition
+rules in §3.1.2, rule 4 apply. Unconditional SET is appropriate when the agent is
+the sole writer for a key or when last-write-wins semantics are acceptable.
 
 #### Version History
 
@@ -849,13 +974,15 @@ Implementations that support the SNAPSHOT operation (§3.2) MUST retain historic
 versions of entries for the duration of the effective retention period. Each version
 MUST be associated with:
 
+- The generation of the entry (§2.1.14).
 - The version number.
 - The value at that version.
 - The `updated_at` timestamp of that version.
 - The agent that performed the write.
 
 This version history forms the temporal dimension of the state store and enables
-point-in-time queries.
+point-in-time queries. Within the history of a key, the pair (`generation`,
+`version`) identifies each version (§2.1.14).
 
 ---
 
@@ -957,9 +1084,10 @@ The `payload.args` object for SET contains:
 | `scope`              | string   | REQUIRED    | One of: `"session"`, `"agent"`, `"shared"`. |
 | `pii_classification` | string   | REQUIRED    | One of: `"none"`, `"pseudonymised"`, `"personal"`, `"sensitive"`. |
 | `expires_at`         | string   | OPTIONAL    | RFC 3339 expiry timestamp.                  |
-| `retention_days`     | integer  | OPTIONAL    | Retention period override (minimum 1).     |
+| `retention`          | string   | OPTIONAL    | Retention override — ISO 8601 calendar duration per §2.1.8 (e.g. `"P1827D"`). |
 | `data_residency`     | string   | OPTIONAL    | ISO 3166 zone override.                    |
 | `expected_version`   | integer  | OPTIONAL    | For optimistic concurrency control.        |
+| `expected_generation` | integer | OPTIONAL    | For optimistic concurrency control across recreation (§2.4). |
 
 The `scope` field MUST NOT be `"global"` — agents cannot create global-scoped entries
 through the SET operation. Attempting to SET a global-scoped entry MUST result in an
@@ -975,7 +1103,8 @@ error with code `"forbidden"`.
 | `payload.result`     | `{StateEntry object}`                   |
 
 The `payload.result` contains the complete StateEntry after the SET operation,
-including the updated `version`, `updated_at`, and any implementation-set fields.
+including its `generation`, the updated `version`, `updated_at`, and any
+implementation-set fields.
 
 **Validation rules:**
 
@@ -990,25 +1119,63 @@ including the updated `version`, `updated_at`, and any implementation-set fields
    `{ "missing_legal_basis": true }`. For `"sensitive"` entries, the `legal_basis`
    MUST additionally be an Art. 9(2) ground (Core §4.3.8, Rule 8).
 
-4. If `expected_version` is set and does not match the current version of the entry,
-   the SET MUST be rejected with error code `"conflict"` and details
-   `{ "current_version": {N}, "expected_version": {M} }`.
+4. If `expected_version` or `expected_generation` is set, the implementation MUST
+   evaluate the preconditions against the live entry of the key (§2.4) in the same
+   atomic check that conditions the write; when both are set, both MUST hold:
+   - If the key has no live entry — it was never written, or its last entry has been
+     logically deleted, purged or physically removed — the SET MUST be rejected with
+     error code `"conflict"` and details
+     `{ "entry_live": false, "expected_generation": {G}, "expected_version": {M} }`,
+     carrying each precondition the request stated. The SET MUST NOT create an
+     entry, and the details MUST NOT distinguish a deleted key from a key never
+     written (as GET does not, §3.1.1).
+   - If `expected_version` is set and differs from the live entry's version, or
+     `expected_generation` is set and differs from the live entry's generation, the
+     SET MUST be rejected with error code `"conflict"` and the details of §8.4.
 
-5. If `data_residency` is set and the implementation cannot store the entry in the
-   declared zone, the SET MUST be rejected with error code `"invalid_request"` and
-   details `{ "data_residency_violation": true, "required_zone": "{zone}" }`.
+5. If `data_residency` is set and lies outside the residency restriction composed
+   for the message, the SET MUST be rejected with error code `"invalid_request"` and
+   the diagnostic `obligation_conflict` (§8.3 rule 1). If it is permitted but the
+   implementation cannot store the entry in the declared zone, the SET MUST be
+   rejected with error code `"invalid_request"` and details
+   `{ "data_residency_violation": true, "required_zone": "{zone}" }`.
 
 6. If the serialized `value` exceeds 1,048,576 bytes, the SET MUST be rejected with
    error code `"payload_too_large"`.
 
+7. When the SET updates a live entry of a scope other than session (§1.1), the
+   preserved retention of its generation (§2.1.8) is not recalculated. The request is
+   still validated in full (§8.3; ARSIA-Core.md §4.3.10): in particular, a declared
+   retention below a floor is rejected under ARSIA-Core.md §4.3.8 Rule 4, as a
+   compliance rejection with its audit record, before this rule is evaluated. Then,
+   with every instant computed from the entry's `created_at`
+   (ARSIA-Core.md §4.3.6.4.1):
+   - (a) the retention value that applies to the request, `payload.args.retention`
+     or, when it is absent, the envelope's `compliance.retention` (§8.3 rule 2), when
+     present, MUST produce the same instant as the preserved retention. Durations are
+     compared by the instant they produce, never as strings (`P1Y` and `P12M` are
+     equal);
+   - (b) every retention floor that applies to the request (§4.1.1) MUST produce an
+     instant not later than the preserved one.
+
+   An entry preserved with no retention period satisfies (a) only when no value
+   applies and (b) only when no floor applies. A request that fails (a) or (b) MUST
+   be rejected before any write, with error code `"invalid_request"` and the details
+   of §8.4; the entry's value, version and preserved retention are unchanged. The
+   implementation MUST NOT extend, shorten or re-anchor the preserved retention to
+   accept the request, and MUST NOT ignore the value or the floor.
+
 **Behaviour on create vs. update:**
 
-- If the key does not exist (or has been logically deleted), SET creates a new entry
-  with `version: 1`, `created_at` set to the current time, and `updated_at` equal to
-  `created_at`.
-- If the key exists and is not deleted, SET updates the entry: increments `version`,
-  sets `updated_at` to the current time, and replaces the `value`. The `created_at`,
-  `owner_agent_id`, and `scope` fields are NOT modified.
+- If the key has no live entry (§2.4) — it was never written, or its last entry has
+  been logically deleted (§3.1.3), purged (§3.2.2) or physically removed — SET
+  creates a new entry with the generation determined by §2.1.14, `version: 1`,
+  `created_at` set to the current time, and `updated_at` equal to `created_at`.
+  Earlier generations and their history are not modified.
+- If the key has a live entry, SET updates it: increments `version`, sets
+  `updated_at` to the current time, and replaces the `value`. The `generation`,
+  `created_at`, `owner_agent_id`, and `scope` fields are NOT modified, and neither is
+  the retention preserved for the generation (§2.1.8; validation rule 7).
 - If the key exists but the `scope` in the request differs from the existing entry's
   scope, the SET MUST be rejected with error code `"invalid_request"` and details
   `{ "scope_mismatch": true, "existing_scope": "{scope}" }`.
@@ -1024,6 +1191,7 @@ generate an audit event of type `"state_set"` containing:
 | `key`                | The entry key.                          |
 | `owner_agent_id`     | The owning agent.                       |
 | `actor_agent_id`     | The agent that performed the SET.       |
+| `generation`         | The entry's generation (§2.1.14).       |
 | `version`            | The new version number.                 |
 | `pii_classification` | The entry's PII classification.         |
 | `timestamp`          | RFC 3339 timestamp of the operation.    |
@@ -1060,7 +1228,8 @@ purposes until its retention period expires.
 
 1. The entry's `deleted` flag is set to `true`.
 2. The entry's `updated_at` is set to the current time.
-3. The entry's `version` is NOT incremented — deletion is not a value change.
+3. The entry's `version` and `generation` are NOT changed — deletion is not a value
+   change.
 4. The entry remains in storage, subject to its effective retention period.
 5. Subsequent GET requests for the same key return `null`.
 6. Subsequent SNAPSHOT requests for the same key at a point in time before the
@@ -1114,6 +1283,7 @@ type `"state_delete"` containing:
 | `key`                | The entry key.                          |
 | `owner_agent_id`     | The owning agent.                       |
 | `actor_agent_id`     | The agent that performed the DELETE.    |
+| `generation`         | The entry's generation (§2.1.14).       |
 | `version`            | The entry's version at time of deletion.|
 | `timestamp`          | RFC 3339 timestamp of the operation.    |
 
@@ -1177,11 +1347,26 @@ QUERY respects the same access control rules as GET:
   (without a grant covering the matching entries), the result MUST be empty — not an
   error.
 
-**Ordering:**
+**Ordering and pagination:**
 
-Results MUST be ordered by `created_at` in ascending order (oldest first). This
-provides deterministic pagination. Implementations MAY support additional ordering
-options in future versions of this specification.
+Results MUST be ordered by `created_at` in ascending order (oldest first) and, among
+entries with equal `created_at`, by `key` in ascending lexicographic order of its ASCII
+bytes — a case-sensitive comparison, independent of any locale or collation. A key has
+at most one live entry and QUERY returns live entries only (§2.4), so the two fields
+give a total order.
+
+For each request the implementation MUST compute `total` and `entries` over one and the
+same set: the entries the requesting agent is authorised to access that match the
+filters, as that set stands when the request is processed. It MUST order that set first
+and apply `offset` and `limit` afterwards.
+
+Each request is evaluated on its own. A later request may observe another state, so
+pages obtained by successive requests are consistent with each other only while the set
+does not change: if an entry of the first page is deleted before the second request,
+the same `offset` skips an entry. An agent that needs a reading at one fixed instant
+uses SNAPSHOT with `as_of` (§3.2.1), under that operation's own capability. This
+ordering is that of QUERY only. Implementations MAY support additional ordering options
+in future versions of this specification.
 
 **Performance considerations:**
 
@@ -1224,6 +1409,11 @@ implementation MUST return entries as they existed at `as_of`, including:
 - Entries with `deleted: true` if they were deleted before `as_of` and the deletion
   occurred within the temporal window of the snapshot.
 
+Each returned entry carries the generation it had at `as_of` (§2.1.14). A key can
+therefore appear more than once in a snapshot — a logically deleted earlier
+generation and the generation live at `as_of` — and its entries are distinguished by
+`generation`.
+
 **Response message:**
 
 | Field                | Value                                   |
@@ -1239,6 +1429,25 @@ The `payload.result` object for SNAPSHOT contains:
 |----------------------|----------|--------------------------------------------|
 | `as_of`              | string   | The `as_of` timestamp from the request (echoed back). |
 | `entries`            | array    | Array of StateEntry objects as they existed at `as_of`. |
+| `timestamp`          | string   | RFC 3339 timestamp of when the snapshot was generated. |
+| `hash`               | string   | `"sha-256:<lowercase hex>"`, computed as below. |
+
+**Snapshot hash.** The `hash` member is computed as follows:
+
+1. Build the JSON object `{"as_of": A, "entries": E}`, where `A` is the `as_of`
+   member of the result and `E` is its `entries` array: every member of every
+   StateEntry as carried in the result, in the order carried.
+2. Canonicalize that object with RFC 8785 (ARSIA-Core.md §5.1) and encode the result
+   as UTF-8.
+3. `hash` is the string `"sha-256:"` followed by the SHA-256 digest of those bytes,
+   written as 64 lowercase hexadecimal characters.
+
+`hash` and `timestamp` are not part of the hashed object. `timestamp` is the instant
+at which the snapshot was generated; `as_of` is the historical instant queried. A
+recipient verifies the hash by recomputing it from the result it received. The hash
+commits to the content and the order of the entries of that response. It does not
+show that the response is complete, and two implementations holding the same state
+may produce different values: this specification defines no order for `entries`.
 
 **Temporal storage requirement:**
 
@@ -1258,7 +1467,8 @@ request is received.
 **Constraints on `as_of`:**
 
 1. The `as_of` timestamp MUST NOT be in the future (beyond the clock skew tolerance
-   of ±300 seconds per ARSIA-Core.md §8.3). Requests with a future `as_of` MUST be
+   of ARSIA-Core.md §8.3 — ±300 seconds by default, or the applicable compliance
+   profile's `clock_skew_seconds`). Requests with a future `as_of` MUST be
    rejected with error code `"invalid_request"`.
 
 2. The `as_of` timestamp MUST NOT predate the oldest retained version in the temporal
@@ -1301,7 +1511,14 @@ unrecoverable.
 | `intent`             | `"request"`                             |
 | `capabilities`       | `["arsiaprotocol.state.purge"]`                 |
 | `payload.type`       | `"arsiaprotocol.state/purge"`                   |
-| `payload.args`       | `{ "key": "{entry-key}" }`              |
+| `payload.args`       | `{ "key": "{entry-key}", "retention_override": { … } }` |
+
+| Field                                  | Type   | Requirement | Description |
+|----------------------------------------|--------|-------------|-------------|
+| `key`                                  | string | REQUIRED    | The key of the entry to purge. |
+| `retention_override`                   | object | OPTIONAL    | REQUIRED when the PURGE is within retention (see "Retention override" below). |
+| `retention_override.reason`            | string | REQUIRED    | The justification for erasing values still within retention (e.g. `"gdpr_art17_erasure"`); 1–1024 characters. |
+| `retention_override.determination_ref` | string | REQUIRED    | A reference by which the operator's documented determination can be retrieved (e.g. a case or document identifier); 1–512 characters. |
 
 **Response message (success):**
 
@@ -1337,7 +1554,7 @@ The implementation MUST execute the following steps when processing a PURGE requ
    are retained.
 
 4. **Delete all historical versions.** Remove all historical values from the temporal
-   store for this key. After this step, SNAPSHOT queries for this key at any point in
+   store for this key, of every generation (§2.1.14). After this step, SNAPSHOT queries for this key at any point in
    time MUST return `null` for the entry's value.
 
 5. **Propagate to replicas.** If the entry has been replicated (within the allowed
@@ -1360,9 +1577,13 @@ they serve the accountability requirement of GDPR Art. 5(2).
 | `event_type`         | `"state_purge"`                         |
 | `key`                | The key of the purged entry.            |
 | `owner_agent_id`     | The owning agent of the purged entry.   |
+| `generation`         | The latest generation of the key that the PURGE covers; the PURGE also removes the values of every earlier generation still stored (§2.1.14). |
 | `initiator_agent_id` | The agent that requested the PURGE.     |
 | `purged_at`          | RFC 3339 timestamp of the purge.        |
 | `pii_classification` | The PII classification of the purged entry. |
+| `within_retention`     | Whether the PURGE removed values still within retention (see "Retention override"), as determined by the implementation. |
+| `entry_retained_until` | The latest retention instant of the generations whose values the PURGE removed, or `null` when none has a retention period. |
+| `retention_override`   | The `retention_override` of the request, when it carried one. REQUIRED when `within_retention` is `true`. |
 | `reason`             | OPTIONAL — reason for the purge (e.g., `"gdpr_erasure"`, `"data_subject_request"`). |
 
 **Critical constraint:** The PURGE audit event MUST NOT contain the purged value.
@@ -1372,30 +1593,70 @@ content that was erased.
 
 **Retention override:**
 
-PURGE overrides all retention policies. An entry that is within its retention period
-(e.g., a MiFID II entry with 1827-day retention that is only 100 days old) CAN be
-purged if GDPR erasure is required. The conflict between retention and erasure is
-addressed in §5.3.
+Retention does not by itself make a PURGE impossible: whether erasure prevails over a
+retention obligation is a legal determination that the protocol does not make
+(§5.3.2). Not making that determination does not, by itself, permit any PURGE. A
+PURGE that removes values still within retention is executed only under the
+authorization of step 1 together with an explicit determination of the operator,
+recorded and bound to the request:
+
+1. Before recording the purge event (step 2), the implementation MUST determine, from
+   the state it stores, the set of generations of the key (§2.1.14) whose values the
+   PURGE will remove — in primary, temporal or archival storage, whether or not the
+   key has a live entry — and, for each, the instant `created_at +` the retention
+   preserved for that generation (§2.1.8, §4.1.1). `entry_retained_until` is the latest of
+   these instants, or `null` when no generation of the set has a retention period.
+   The PURGE is *within retention* when `entry_retained_until` is not `null` and the
+   time of the purge precedes it. The implementation MUST NOT take whether the PURGE
+   is within retention, or any retention instant, from the request.
+2. A PURGE within retention MUST carry `retention_override`. Without it, the PURGE
+   MUST be rejected with error code `"invalid_request"` and details
+   `{ "within_retention": true, "entry_retained_until": "{T}" }` (§8.4), and nothing
+   is removed.
+3. The `state_purge` audit event MUST record `within_retention`,
+   `entry_retained_until` and, when the request carried it, `retention_override`.
+4. The operator MUST keep the determination referenced by `determination_ref`
+   retrievable for at least as long as the `state_purge` record is retained.
+5. `retention_override` records that the operator stated a determination. It does
+   not establish that the determination exists or is legally correct, and the
+   implementation is not required to verify it.
+6. `retention_override` does not affect the retention of the `state_purge` record,
+   which is retained like any audit record (§7.3).
+7. The idempotency rules below are unchanged. A repeated PURGE without a later write
+   removes nothing and is answered under rule 2, with no new evaluation. A PURGE after
+   a later write is evaluated on the set it would remove.
 
 **Elevated capability:**
 
 The `arsiaprotocol.state.purge` capability is elevated. It MUST NOT be included in wildcard
 capability grants:
 
-- `arsiaprotocol.state.*` grants `arsiaprotocol.state.read` + `arsiaprotocol.state.write` but does NOT
-  grant `arsiaprotocol.state.purge`.
+- No wildcard grants `arsiaprotocol.state.purge`: a wildcard within the reserved
+  `arsiaprotocol.` namespace (e.g. `arsiaprotocol.state.*`) satisfies no capability
+  (ARSIA-Actions.md §1.2, condition 3).
 - `arsiaprotocol.state.purge` MUST be explicitly granted in the access token's scope.
 
 This restriction exists because PURGE is an irreversible, destructive operation that
-bypasses retention safeguards. It should be available only to agents that have been
+can remove values still within retention, under a recorded retention override (see
+above). It should be available only to agents that have been
 specifically authorised for erasure operations.
 
 **Idempotency:**
 
-PURGE is idempotent. If a PURGE request is received for a key that has already been
-purged, the implementation MUST return a successful response (not an error) with the
-same `purged_at` timestamp as the original purge. A second PURGE on the same key
-MUST NOT generate a second audit event.
+1. **Retransmission.** A PURGE request whose idempotency key matches a stored
+   association receives the stored response without the purge being executed again
+   (ARSIA-Core.md §10.3).
+2. **Repeated PURGE without a later write.** If a PURGE request is received for a key
+   that has already been purged and under which no SET has created an entry since
+   that purge, the implementation MUST return a successful response (not an error)
+   with the same `purged_at` timestamp as that purge, and MUST NOT generate a second
+   audit event.
+3. **PURGE after a later write.** If a SET has created an entry under the key since
+   its last purge (§3.1.2), a PURGE request for that key is a new purge: the
+   implementation MUST execute the purge procedure above and MUST generate a new
+   audit event, with its own `purged_at` and the generation that purge covers.
+
+The generation sequence of the key continues across a purge (§2.1.14).
 
 ### 3.3 Shared State Access Grants
 
@@ -1552,7 +1813,8 @@ grantee's access.
 
 **Access control:**
 
-Only the grantor agent (the agent that issued the original GRANT) MAY revoke a grant.
+An agent other than the grantor agent (the agent that issued the original GRANT)
+MUST NOT revoke a grant.
 Implementations MUST verify that the `from` field of the REVOKE request matches the
 grantor of the specified grant. If the requesting agent is not the grantor, the
 implementation MUST return an error with code `"forbidden"`.
@@ -1602,35 +1864,45 @@ sector, and use case.
 The effective retention period for a state entry is determined by the following
 hierarchy, from highest to lowest priority:
 
-1. **Regulatory minimum.** The compliance profile's `retention_days` value sets the
-   regulatory floor. This is the minimum retention required by the applicable
-   regulation. The entry MUST NOT be physically deleted before this period expires,
-   regardless of other settings.
+1. **Profile retention minimum.** The compliance profile's `retention_minimum`
+   value (an ISO 8601 calendar duration, §6) sets the profile floor, a requirement of
+   the profile. Whether the floor maps a legal period or is a choice of the profile is
+   recorded per profile in the catalog (`retention_basis`, `retention_reference`;
+   §6). The entry MUST NOT be physically deleted before this period expires, whatever
+   its entry-level settings (`retention`, `expires_at`), except via PURGE, which within
+   retention requires a recorded retention override (§3.2.2).
 
-2. **Entry-level override.** The `StateEntry.retention_days` field, if set, overrides
-   the profile default — but only upward. The entry-level retention MUST NOT reduce
-   retention below the regulatory minimum.
+2. **Entry-level override.** The `StateEntry.retention` field, if set, overrides
+   the profile minimum — but only upward. An entry-level retention explicitly below
+   the profile minimum MUST be rejected per ARSIA-Core.md §4.3.8 Rule 4 (no
+   clamping, §2.1.8).
 
 3. **Entry expiry.** The `StateEntry.expires_at` field sets an explicit expiry
    timestamp. The entry becomes eligible for removal when BOTH `expires_at` has
    passed AND the effective retention period has elapsed.
 
-The effective retention is calculated as:
+The effective retention is resolved when the generation of the entry is created, and
+is preserved for that generation (§2.1.8), as (calendar arithmetic per ARSIA-Core.md
+§4.3.6.4.1, anchored at the entry's `created_at`):
 
 ```
-profile_retention   = compliance_profile.retention_days ?? 0
-entry_retention     = state_entry.retention_days ?? 0
-effective_retention = max(profile_retention, entry_retention)
+if entry.retention is absent:
+    effective_retention = profile.retention_minimum ?? none
+elif created_at + entry.retention >= created_at + (profile.retention_minimum ?? "P0D"):
+    effective_retention = entry.retention
+else:
+    reject invalid_request        # Core §4.3.8 Rule 4 — never clamp
 ```
 
 The entry is "within retention" when:
 
 ```
-now < state_entry.created_at + (effective_retention * 86400 seconds)
+now < state_entry.created_at + effective_retention   (calendar arithmetic)
 ```
 
-When the effective retention is zero (no compliance profile and no entry-level
-retention), the entry has no minimum retention period and may be deleted at any time.
+When no compliance profile retention minimum applies and no entry-level
+retention is set, the entry has no minimum retention period and may be deleted at
+any time.
 
 #### 4.1.2 Default Retention per Compliance Profile
 
@@ -1642,7 +1914,7 @@ defined in §6:
 
 | Parameter              | Value                                  |
 |------------------------|----------------------------------------|
-| `retention_days`       | None (no mandatory minimum).           |
+| `retention_minimum`    | None (no mandatory minimum).           |
 | Behaviour              | Entries expire per their `expires_at` field. If no `expires_at` is set, the platform-defined default applies. |
 | RECOMMENDED default    | 90 days when no `expires_at` is set.   |
 | Rationale              | GDPR Art. 5(1)(e) — storage limitation principle. Data should not be kept longer than necessary. |
@@ -1651,55 +1923,55 @@ defined in §6:
 
 | Parameter              | Value                                  |
 |------------------------|----------------------------------------|
-| `retention_days`       | 180                                    |
-| Behaviour              | Entry data MUST NOT be physically removed before 180 days from creation. Logical deletion (§3.1.3) is permitted — it hides the entry from GET/QUERY but the data is retained in the temporal store. |
-| Rationale              | EU AI Act Art. 26(6) — deployers of high-risk AI systems must keep automatically generated logs for a period appropriate to the intended purpose of the high-risk AI system, of at least six months. |
-| Exception              | PURGE for GDPR erasure (§5.3) overrides the 180-day minimum. |
+| `retention_minimum`    | `"P6M"` (six calendar months)          |
+| Behaviour              | Entry data MUST NOT be physically removed before `created_at + P6M` (six calendar months, ARSIA-Core.md §4.3.6.4.1). Logical deletion (§3.1.3) is permitted — it hides the entry from GET/QUERY but the data is retained in the temporal store. |
+| Rationale              | EU AI Act Art. 26(6) — deployers of high-risk AI systems must keep automatically generated logs for a period appropriate to the intended purpose of the high-risk AI system, of at least six months (applicable to Annex III high-risk systems from 2 December 2027, Article 113(c)). |
+| Exception              | PURGE within retention requires a recorded retention override (§3.2.2); whether erasure prevails is the operator's determination (§5.3.2). |
 
 **MIFID-II:**
 
 | Parameter              | Value                                  |
 |------------------------|----------------------------------------|
-| `retention_days`       | 1827 (5 years, accounts for leap years) |
+| `retention_minimum`    | `"P1827D"` (profile floor; never shorter than five calendar years, §6.3) |
 | Behaviour              | Entry data MUST NOT be physically removed before 1827 days from creation. Logical deletion is permitted — data is retained in temporal store. |
-| Rationale              | MiFID II Art. 16(7) — investment firms must keep records of all services, activities, and transactions for a minimum of five years. |
-| Exception              | PURGE for GDPR erasure overrides, but the PURGE audit event itself is retained for the full 1827-day period. |
+| Rationale              | Profile floor (§6.3). Five-year periods apply to the relevant data relating to orders and transactions in financial instruments (MiFIR Art. 25(1)) and to the records of telephone conversations and electronic communications covered by MiFID II Art. 16(7); applying the floor to every entry of the profile is an ARSIA choice. |
+| Exception              | PURGE within retention requires a recorded retention override (§3.2.2); whether erasure prevails is the operator's determination (§5.3.2). The `state_purge` record is retained for the full 1827-day period; the override does not shorten it. |
 
 **PAC-AGRICULTURE:**
 
 | Parameter              | Value                                  |
 |------------------------|----------------------------------------|
-| `retention_days`       | 1096 (3 years, accounts for leap years) |
+| `retention_minimum`    | `"P1096D"` (3 years, accounts for leap years) |
 | Behaviour              | Entry data MUST NOT be physically removed before 1096 days from creation. Logical deletion is permitted — data is retained in temporal store. |
-| Rationale              | EU 2021/2116 Art. 60 — recovery of undue payments requires records for at least 3 years, covering the full cycle of payment verification and potential recovery actions. |
-| Exception              | PURGE for GDPR erasure overrides.      |
+| Rationale              | EU 2021/2116 Art. 51 (access to documents) with Implementing Regulation (EU) 2022/128 Art. 34 — supporting documents kept at least 3 years from the anchoring events (account clearance, final payment, recovery). P1096D from record creation is a conservative approximation of those event-anchored clocks (statement subject to legal review). |
+| Exception              | PURGE within retention requires a recorded retention override (§3.2.2); whether erasure prevails is the operator's determination (§5.3.2). |
 
 **EU-AI-ACT-LIMITED-RISK:**
 
 | Parameter              | Value                                  |
 |------------------------|----------------------------------------|
-| `retention_days`       | 90                                     |
+| `retention_minimum`    | `"P90D"`                               |
 | Behaviour              | Entry data MUST NOT be physically removed before 90 days from creation. Logical deletion is permitted — data is retained in temporal store. |
 | Rationale              | EU AI Act Art. 50 does not prescribe a retention period. 90 days covers a reasonable compliance verification period for transparency obligations. |
-| Exception              | PURGE for GDPR erasure overrides.      |
+| Exception              | PURGE within retention requires a recorded retention override (§3.2.2); whether erasure prevails is the operator's determination (§5.3.2). |
 
 **DSA-VLOP:**
 
 | Parameter              | Value                                  |
 |------------------------|----------------------------------------|
-| `retention_days`       | 730 (2 years)                          |
-| Behaviour              | Entry data MUST NOT be physically removed before 730 days from creation. Logical deletion is permitted — data is retained in temporal store. |
-| Rationale              | DSA Art. 37 — annual independent audit. 730 days covers two consecutive audit cycles, enabling cross-reference between risk assessments and verification of mitigation measures. |
-| Exception              | PURGE for GDPR erasure overrides.      |
+| `retention_minimum`    | `"P1096D"` (3 years, accounts for leap years) |
+| Behaviour              | Entry data MUST NOT be physically removed before `created_at + P1096D`. Logical deletion is permitted — data is retained in temporal store. |
+| Rationale              | DSA Art. 34(3) — supporting documents of risk assessments preserved for at least 3 years after the performance of the risk assessments. Mapping the profile floor to this document-retention rule is a statement subject to legal review. |
+| Exception              | PURGE within retention requires a recorded retention override (§3.2.2); whether erasure prevails is the operator's determination (§5.3.2). |
 
 **DORA:**
 
 | Parameter              | Value                                  |
 |------------------------|----------------------------------------|
-| `retention_days`       | 1827 (5 years, accounts for leap years) |
+| `retention_minimum`    | `"P1827D"` (conservative policy; never shorter than five calendar years, §6.7) |
 | Behaviour              | Entry data MUST NOT be physically removed before 1827 days from creation. Logical deletion is permitted — data is retained in temporal store. |
-| Rationale              | DORA Art. 6(5) — annual ICT risk management review. 5 years aligns with European financial sector retention floors (CRD IV, Solvency II, IORP II) and covers at least 5 review cycles. |
-| Exception              | PURGE for GDPR erasure overrides, but the PURGE audit event itself is retained for the full 1827-day period. |
+| Rationale              | Conservative policy (§6.7): DORA Art. 6(5) does not establish a retention period for the records covered by the profile; `P1827D` is a technical policy defined by ARSIA, motivated by five annual reviews of the ICT risk management framework. Delegated Regulation (EU) 2024/1774 Arts. 12(2) and 22(d) tie log and incident-evidence retention to purpose, criticality and risk assessment. |
+| Exception              | PURGE within retention requires a recorded retention override (§3.2.2); whether erasure prevails is the operator's determination (§5.3.2). The `state_purge` record is retained for the full 1827-day period; the override does not shorten it. |
 
 #### 4.1.3 Post-Retention Lifecycle
 
@@ -1745,9 +2017,10 @@ compliance failure.
 
 The effective data residency for a state entry is determined as follows:
 
-1. If `StateEntry.data_residency` is set, it takes precedence.
-2. If not set, the `compliance.data_residency` from the message envelope that created
-   or last modified the entry is used.
+1. If `StateEntry.data_residency` is set, it takes precedence, within the composed
+   restriction of the message that set it (§8.3 rule 1).
+2. If not set, the filled data residency value of the message that created or last
+   modified the entry is used (§2.1.9).
 3. If neither is set, no geographic constraint applies.
 
 When a data residency constraint is active:
@@ -1797,6 +2070,7 @@ If an implementation cannot honour a data residency constraint (because it does 
 have storage infrastructure in the declared zone), it MUST reject the SET operation
 with error code `"invalid_request"` and the following details:
 
+<!-- example: arsia-message.schema.json#/$defs/error-details-service-unavailable-residency -->
 ```json
 {
   "data_residency_violation": true,
@@ -1874,7 +2148,7 @@ populate Art. 30 records.
 | Purpose of processing            | `payload.type` of the message that created the entry |
 | Categories of recipients         | Active grants on the entry (§3.3) → grantee agent IDs → IdentityRecords |
 | Transfers to third countries     | `data_residency` + grantee jurisdictions (from IdentityRecords) |
-| Retention period                 | `retention_days` or compliance profile default      |
+| Retention period                 | `retention` or the profile's `retention_minimum`    |
 | Security measures                | Encryption at rest (§10.4), access control (§10.1)   |
 
 **Operator responsibility:** ARSIA provides the raw data elements listed above. The
@@ -1920,19 +2194,24 @@ special category data and MUST be rejected (Core §4.3.8, Rule 8).
 
 **Enforcement:** Implementations MUST reject SET operations for entries with
 `pii_classification` of `"personal"` or `"sensitive"` when `compliance.legal_basis` is missing from
-the message envelope. The error response MUST use error code `"invalid_request"` with
-details:
+the message envelope. The error response MUST use error code `"invalid_request"` with the
+`missing_legal_basis` details of ARSIA-Core.md §4.3.8, Rule 2. The details MAY also carry
+`pii_classification`; when present, it MUST be the `pii_classification` of the entry that
+the SET declares. The authoritative human-readable explanation is carried in
+`payload.error.description`, in English (ARSIA-Core.md §11.1). The details object does not
+carry a `message` member; it MAY carry `localized_description` under that section:
 
+<!-- example: arsia-message.schema.json#/$defs/error-details-missing-legal-basis -->
 ```json
 {
   "missing_legal_basis": true,
-  "pii_classification": "personal",
-  "message": "GDPR Art. 6 requires a legal basis for processing personal data."
+  "pii_classification": "personal"
 }
 ```
 
-**Legal basis for pseudonymised data:** The `legal_basis` requirement applies only
-to entries with `pii_classification` of `"personal"`. Entries with
+**Legal basis for pseudonymised data:** The `legal_basis` requirement applies to
+entries with `pii_classification` of `"personal"` or `"sensitive"` (§3.1.2 —
+sensitive entries require an Article 9(2) condition). Entries with
 `pii_classification` of `"pseudonymised"` SHOULD include a legal basis but are not
 required to. This reflects the reduced (but not eliminated) GDPR obligations for
 pseudonymised data.
@@ -1986,7 +2265,9 @@ in part) and MUST inform the data subject of the grounds for refusal.
 
 **Step 4: PURGE execution.** For each identified entry where no exception applies,
 the operator issues a PURGE request (§3.2.2). The PURGE operation physically deletes
-the entry's value from all storage, including the temporal store.
+the entry's value from all storage, including the temporal store. When values of an
+identified entry are still within retention, the PURGE carries a `retention_override`
+that references the determination made under Step 3 and §5.3.2 (§3.2.2).
 
 **Step 5: Backup propagation.** The implementation SHOULD complete purge propagation
 to backup media within 30 days (RECOMMENDED). This timeline accounts for normal
@@ -1998,43 +2279,58 @@ operator may reference the PURGE audit events as evidence of erasure.
 
 #### 5.3.2 Conflict: Erasure vs. Retention
 
-GDPR Art. 17 erasure may conflict with regulatory retention requirements (e.g.,
-MiFID II 5-year retention). This conflict is a well-known tension in European
-regulatory compliance. The ARSIA Protocol handles this conflict as follows:
+GDPR Art. 17 erasure may conflict with retention obligations under other Union or
+Member State law (for example MiFIR Art. 25(1) for the relevant data relating to orders
+and transactions in financial instruments, §6.3). The ARSIA Protocol handles this
+conflict as follows:
 
 **Protocol position:** ARSIA provides the PURGE mechanism but does not adjudicate the
 legal conflict. The operator MUST make the legal determination based on the specific
-circumstances.
+circumstances. When the operator determines that erasure proceeds while values are
+still within retention, the PURGE carries a `retention_override` that identifies that
+determination (§3.2.2); the protocol records the determination and does not verify
+that it exists or that it is legally correct.
 
 **Practical guidance (informative):**
 
-1. **GDPR generally prevails over retention** when the data subject's erasure right
-   is not overridden by one of the Art. 17(3) exceptions. However, Art. 17(3)(b)
-   ("compliance with a legal obligation which requires processing by Union or Member
-   State law to which the controller is subject") may itself provide a basis for
-   retaining the data.
+1. **Art. 17(3)(b).** The right to erasure does not apply to the extent that
+   processing is necessary for compliance with a legal obligation which requires
+   processing by Union or Member State law to which the controller is subject. Whether
+   a retention obligation meets that condition is assessed per record and per
+   obligation; a profile retention floor does not by itself establish it.
 
-2. **For MiFID II:** Art. 16(7) retention is a legal obligation under Art. 17(3)(b).
-   An operator MAY argue that MiFID II retention takes precedence and decline erasure.
-   However, the operator SHOULD consider pseudonymisation as an alternative that
-   satisfies both requirements: pseudonymise the data (removing direct identifiers)
-   to satisfy the spirit of the erasure request while retaining the pseudonymised
-   record to satisfy MiFID II retention.
+2. **MiFIR and MiFID II.** MiFIR Art. 25(1) (the relevant data relating to all orders
+   and all transactions in financial instruments, five years) and MiFID II Art. 16(7)
+   (the records of telephone conversations and electronic communications it covers,
+   five years and, where requested by the competent authority, up to seven years) may
+   ground an Art. 17(3)(b) assessment for the records they cover. That argument is
+   limited to those records: the MIFID-II profile floor (§6.3) extends retention to
+   every record under the profile as an ARSIA choice and does not make every such
+   record subject to those provisions. Other records may be subject to other legal
+   retention obligations, assessed on their own terms.
 
-3. **For EU AI Act:** Art. 26(6) logging requirements may also constitute a legal
-   obligation under Art. 17(3)(b). The same pseudonymisation approach applies.
+3. **EU AI Act.** Art. 26(6) may likewise ground an Art. 17(3)(b) assessment for the
+   logs it covers.
 
-4. **When erasure proceeds despite retention:** If the operator determines that
-   erasure prevails, the PURGE operation is executed. The PURGE audit event is
-   retained for the full retention period of the compliance profile. This audit event
-   records that erasure occurred, providing an audit trail that satisfies the
-   retention regulation's requirement for records even when the underlying data has
-   been erased.
+4. **Pseudonymisation.** Pseudonymisation reduces identifiability but does not by
+   itself fulfil an erasure request or take the data outside the GDPR: personal data
+   which have undergone pseudonymisation and could be attributed to a natural person
+   by the use of additional information are information on an identifiable natural
+   person (GDPR recital 26). An operator can weigh pseudonymisation as a
+   risk-reduction measure within its determination; the protocol does not treat it as
+   satisfying both obligations.
 
-**Key design principle:** ARSIA provides the mechanism (PURGE for erasure, retention
-policies for regulatory retention, audit events for accountability). The legal
-determination of which obligation prevails in a specific case is the operator's
-responsibility. The protocol is designed to support any lawful outcome.
+5. **When erasure proceeds within retention.** The PURGE is executed with a
+   `retention_override` (§3.2.2). Its audit event records that erasure occurred, when,
+   under which referenced determination, and until when the removed values were to be
+   retained, and is retained for the retention of its own record (§7.3). It does not
+   preserve the removed records and does not by itself satisfy a retention obligation
+   that applied to them.
+
+**Key design principle:** ARSIA provides the mechanism (PURGE for erasure, a recorded
+retention override for erasure within retention, retention policies for regulatory
+retention, audit events for accountability). The legal determination of which
+obligation prevails in a specific case is the operator's responsibility.
 
 ### 5.4 Data Minimisation (Art. 5(1)(c))
 
@@ -2060,21 +2356,21 @@ session ends. This is a structural data minimisation measure: data that is only 
 for a single interaction is automatically removed when the interaction completes.
 
 **Expiry defaults.** Implementations SHOULD apply a default expiry to entries that do
-not have an explicit `expires_at` or `retention_days`:
+not have an explicit `expires_at` or `retention`:
 
 - Session scope: session duration (MUST).
 - Agent scope: 90 days (RECOMMENDED).
 - Shared scope: 90 days (RECOMMENDED).
 
 These defaults ensure that forgotten data does not accumulate indefinitely. Agents
-that need longer retention MUST explicitly set `expires_at` or `retention_days`.
+that need longer retention MUST explicitly set `expires_at` or `retention`.
 
 > **Informative note — why State uses RECOMMENDED, not MUST, for the 90-day default.**
 > State entries serve application-level purposes, so the data owner controls retention
 > policy. By contrast, broker relay audit records (ARSIA-Routing.md §7.4) carry a
 > mandatory 90-day minimum within a MUST-level storage block, because they prove routing
 > compliance and carry regulatory weight. Compliance profiles can override both defaults
-> via the `retention_days` field.
+> via the `retention` field.
 
 **Warnings.** Implementations SHOULD issue warnings (via ARSIA event messages or
 operational logging) when an agent approaches its storage limits. The warning SHOULD
@@ -2144,14 +2440,19 @@ The `notification_target` field acts as a discriminator:
   (Art. 34 notification).
 
 **REQUIRED fields:** `notification_target`, `breach_id`, `nature_of_breach`,
-`awareness_timestamp`, `likely_consequences`, `measures_taken`. These fields
-correspond to the minimum information required by both Art. 33(3) and Art. 34(2).
+`awareness_timestamp`, `dpo_contact`, `likely_consequences`, `measures_taken`. These
+fields correspond to the minimum information required by both Art. 33(3) and
+Art. 34(2): the nature of the breach (Art. 33(3)(a)), the name and contact details of
+the data protection officer or other contact point (Art. 33(3)(b)), the likely
+consequences (Art. 33(3)(c)) and the measures taken or proposed (Art. 33(3)(d)).
+Art. 34(2) requires the communication to the data subject to contain at least the
+information and measures referred to in points (b), (c) and (d) of Art. 33(3), so
+`dpo_contact` is REQUIRED for both notification targets.
 
 **SHOULD fields for supervisory authority notifications:** `categories_of_data`,
 `categories_of_data_subjects`, `approximate_data_subject_count`,
-`approximate_record_count`, `dpo_contact`. These fields carry the detailed
-information that Art. 33(3)(a)/(b) expects in notifications to the supervisory
-authority.
+`approximate_record_count`. These fields carry the detailed information that
+Art. 33(3)(a) expects, where possible, in notifications to the supervisory authority.
 
 **SHOULD fields for data subject notifications:** `remediation_advice`. Art. 34(2)
 requires the controller to describe the measures taken and recommend steps the data
@@ -2177,6 +2478,10 @@ references that the profile addresses. Profiles are defined in
 `arsia-compliance-profiles.json` and loaded by the receiving agent at startup
 or on first reference. Profile defaults are applied per ARSIA-Core.md §4.3.7.
 
+Profile members are defaults, substituted per message (ARSIA-Core.md §4.3.7), except
+`retention_minimum`, which is a requirement (a floor). Requirements are composed per
+ARSIA-Core.md §4.3.10.
+
 ### 6.1 GDPR-STANDARD (Default Baseline)
 
 **Applied when:** No profile is explicitly declared in the `compliance` field, or when
@@ -2188,13 +2493,14 @@ ARSIA agent with a `compliance` field defaults to this profile.
 | Field                     | Default Value     |
 |---------------------------|-------------------|
 | `audit_required`          | `false`           |
-| `retention_days`          | `null`            |
+| `retention_minimum`       | `null`            |
+| `retention_basis`         | `"technical_default"` |
 | `human_oversight`         | `"not_required"`  |
 | `explainability_required` | `false`           |
 | `pii_involved`            | `false`           |
 | `data_residency`          | `null`            |
 
-When `retention_days` is `null`, audit record retention (if audit records are generated)
+When `retention_minimum` is `null`, audit record retention (if audit records are generated)
 is governed by `expires_at` from the message envelope or by the platform's default
 retention policy. A retention period of 90 days is RECOMMENDED as a platform default.
 
@@ -2223,23 +2529,30 @@ When this profile is active and `pii_involved` is `true`:
 
 ### 6.2 EU-AI-ACT-HIGH-RISK
 
-**Applied when:** `compliance.profile` is `"EU-AI-ACT-HIGH-RISK"`. For agents classified
-as high-risk AI systems under EU AI Act Annex III.
+**Applied when:** `compliance.profile` is `"EU-AI-ACT-HIGH-RISK"`. The profile is intended
+for agents whose operators classify them as high-risk (ARSIA-Identity.md §1.2).
 
 **Defaults:**
 
 | Field                     | Default Value                    |
 |---------------------------|----------------------------------|
 | `audit_required`          | `true`                           |
-| `retention_days`          | `180`                            |
+| `retention_minimum`       | `"P6M"` (six calendar months)    |
+| `retention_basis`         | `"regulatory"` — EU AI Act Art. 26(6) |
 | `human_oversight`         | `"required_before_execution"`    |
 | `explainability_required` | `true`                           |
 | `pii_involved`            | `false`                          |
 | `data_residency`          | `null`                           |
+| `clock_skew_seconds`      | `120`                            |
 
 The `data_residency` default is `null` because the EU AI Act does not mandate data
 residency. However, `"EU"` is RECOMMENDED for agents deployed by EU-based operators, as
 it ensures audit records remain accessible to national supervisory authorities.
+
+Chapter III, Sections 2 and 3 of the EU AI Act (including Articles 12, 13, 14, 17, 19
+and 26) apply from 2 December 2027 for Annex III systems and from 2 August 2028 for
+Annex I systems (Article 113(c), as amended by Regulation (EU) 2026/1744). Until then,
+this profile's controls are ARSIA technical choices anticipating those obligations.
 
 **Regulatory mapping:**
 
@@ -2252,36 +2565,55 @@ ensure that their operation is sufficiently transparent to enable deployers to i
 the system's output and use it appropriately."
 
 **EU AI Act Art. 14 — Human oversight.** `human_oversight` defaults to
-`"required_before_execution"`. This triggers the `pending_approval` /
-`approval_decision` flow defined in ARSIA-Actions.md §3. The action MUST NOT execute
-until a human approves it through an agent with the `arsiaprotocol.oversight.approve` capability.
-This implements Article 14(4)(d): the oversight measures must "enable the natural person
-to whom oversight is assigned to be able to decide, in any particular situation, not to
-use the high-risk AI system or to otherwise disregard, override or reverse the output of
-the high-risk AI system."
+`"required_before_execution"`. The default can be replaced per message, never by
+`"not_required"` for a high-risk request (ARSIA-Core.md §4.3.10.3). When the effective
+oversight set of a request includes `"required_before_execution"`
+(ARSIA-Core.md §4.3.10), the `pending_approval` / `approval_decision` flow defined in
+ARSIA-Actions.md §3 applies and the action MUST NOT execute until a human approves it
+through an agent with the `arsiaprotocol.oversight.approve` capability.
+Pre-execution approval is this profile's default for implementing human oversight; it
+is not a literal requirement of Article 14. Article 14
+requires oversight measures that "shall be commensurate with the risks, level of
+autonomy and context of use of the high-risk AI system" (Article 14(3)), and that enable
+the natural persons to whom human oversight is assigned, as appropriate and
+proportionate, "to decide, in any particular situation, not to use the high-risk AI
+system or to otherwise disregard, override or reverse the output of the high-risk AI
+system" (Article 14(4)(d)). The pre-execution approval flow is the way this profile
+provides that capability.
 
 **EU AI Act Art. 17 — Quality management system.** `audit_required` defaults to `true`.
 Every action under this profile generates an `ArsiaAuditRecord` (§7.1). The audit trail
-serves as the quality management record required by Article 17, which mandates
-"procedures for record-keeping, documentation, and logging."
+serves as a record-keeping component of the quality management system required by
+Article 17, whose point (1)(k) covers "systems and procedures for record-keeping of all
+relevant documentation and information".
 
-**EU AI Act Art. 12 — Record-keeping.** The logging capabilities required by Article 12
-are satisfied by the ARSIA audit trail (§7). High-risk AI systems MUST be designed with
-automatic event logging — the `ArsiaAuditRecord` structure implements this requirement.
+**EU AI Act Art. 12 — Record-keeping.** The ARSIA audit trail (§7) provides automatic
+event logging that can support the record-keeping capability required by Article 12(1);
+whether a system meets Article 12 is determined for that system, not by the protocol.
+Article 12(1) requires that high-risk AI systems be designed with automatic event
+logging, and the `ArsiaAuditRecord` structure is the protocol's means for it.
 Article 12 complements Article 17 (quality management): Article 17 mandates the
-management system, Article 12 mandates the technical logging within it.
+quality management system, while Article 12(1) requires that high-risk AI systems
+"technically allow for the automatic recording of events (logs) over the lifetime of the
+system". Providers keep those logs under Article 19(1).
 
-**EU AI Act Art. 26(6) — Deployer logging obligations.** `retention_days` defaults to
-`180`. Audit records are retained for a minimum of six months, satisfying Article 26(6):
+**EU AI Act Art. 26(6) — Deployer logging obligations.** `retention_minimum` is
+`"P6M"` — six **calendar** months, computed per ARSIA-Core.md §4.3.6.4.1 (not a fixed
+180 days: six calendar months can span up to 184 days). This floor matches the minimum
+period of Article 26(6); it does not by itself establish that a deployer meets
+Article 26(6), which also depends on the logs under its control and on the system's
+intended purpose. Article 26(6) reads:
 "deployers of high-risk AI systems shall keep the logs automatically generated by that
 high-risk AI system to the extent such logs are under their control, for a period
 appropriate to the intended purpose of the high-risk AI system, of at least six months."
 
-**EU AI Act Annex III — List of high-risk AI systems.** The agent's
-`IdentityRecord.ai_system_classification` MUST be `"high-risk"`
-(ARSIA-Identity.md §1.2) for this profile to be applicable. A receiving agent that
-detects a mismatch between the profile and the agent-level classification SHOULD log
-a compliance warning per ARSIA-Identity.md §4.2.
+**EU AI Act Annex III — List of high-risk AI systems.** The profile is intended for
+agents whose operators classify them as high-risk (ARSIA-Identity.md §1.2);
+classification under Article 6 and Annex III is the provider's determination, recorded
+but not verified by the protocol. A high-risk agent need not declare this profile: the
+high-risk requirement set applies whatever profile it declares
+(ARSIA-Core.md §4.3.10.3). A receiving agent that receives this profile from an agent
+not classified as high-risk SHOULD log a compliance warning.
 
 > **Note on `pii_involved` default.** The default is `false` because the EU AI Act does
 > not universally require personal data processing. However, many Annex III categories
@@ -2302,23 +2634,47 @@ services subject to the Markets in Financial Instruments Directive.
 | Field                     | Default Value                    |
 |---------------------------|----------------------------------|
 | `audit_required`          | `true`                           |
-| `retention_days`          | `1827`                           |
+| `retention_minimum`       | `"P1827D"`                       |
+| `retention_basis`         | `"profile_floor"` — MiFIR Art. 25(1) and MiFID II Art. 16(7) for the records they cover; extended to every record of the profile (ARSIA choice) |
 | `human_oversight`         | `"required_before_execution"`    |
 | `explainability_required` | `true`                           |
 | `pii_involved`            | `true`                           |
 | `legal_basis`             | `"contract"`                     |
 | `data_residency`          | `"EU"`                           |
+| `clock_skew_seconds`      | `60`                             |
 
 **Regulatory mapping:**
 
-**MiFID II Art. 16(7) — Record-keeping obligations.** `retention_days` defaults to
-`1827` (5 years). Commission Delegated Regulation (EU) 2017/565, Article 72 (commonly
-cited as RTS 22), requires investment firms to "retain all the records required under
-this Regulation and under Directive 2014/65/EU for a period of at least five years."
-This applies to all services, activities, and transactions — including those executed
-or assisted by autonomous agents. The value 1827 accounts for the worst case of two
-leap years within any five consecutive calendar years, ensuring the retention floor is
-never shorter than five calendar years.
+**Retention — profile floor `"P1827D"`.** The MIFID-II `retention_minimum` is a
+profile floor (`retention_basis: "profile_floor"`), not the transcription of a single
+legal period. Its grounding is:
+
+- **MiFIR (Regulation (EU) No 600/2014) Art. 25(1):** investment firms keep at the
+  disposal of the competent authority, for five years, the relevant data relating to
+  all orders and all transactions in financial instruments which they have carried
+  out, whether on own account or on behalf of a client.
+- **MiFID II Art. 16(7):** the records of telephone conversations and electronic
+  communications covered by that provision are kept for five years and, where
+  requested by the competent authority, for up to seven years.
+- **ARSIA choice:** the profile applies the floor to every record under the profile —
+  state entries, audit records and the records of ARSIA-Assets.md §6.1, including
+  records that neither provision covers — anchored at the record's creation
+  (ARSIA-Core.md §4.3.6.4.1). MiFIR Art. 25(1) states no anchor.
+- **Value:** `P1827D` is a fixed day count. Under the calendar arithmetic of
+  ARSIA-Core.md §4.3.6.4.1 it is never shorter than `P5Y` from the same anchor and
+  exceeds it by zero to two days (over the 146,097 anchors of a 400-year Gregorian
+  cycle: 0 days for 34,310, 1 day for 108,499, 2 days for 3,288). It is a profile
+  policy, neither an exact conversion of "five years" nor a statement of legal
+  sufficiency: scope, anchor and any longer period that applies to a record (the
+  seven years of Art. 16(7) on request, a national requirement) remain to be assessed
+  (ARSIA-Assets.md §6.1.2).
+
+Commission Delegated Regulation (EU) 2017/565 Art. 72 governs how the records required
+by Article 16(6) of Directive 2014/65/EU are retained — in a medium that allows the
+competent authority to access them readily and to reconstitute each key stage of the
+processing of each transaction, with corrections and prior contents ascertainable and
+without manipulation — and, with Annex I, the minimum list of records to be kept. It
+sets no retention period and is not a source of the floor.
 
 **DORA Art. 17 — ICT-related incident management.** Infrastructure failures during
 financial operations generate incident events as defined in ARSIA-Assets.md §6.2.
@@ -2330,12 +2686,16 @@ reported to competent authorities. ARSIA generates the structured incident event
 (ARSIA-Assets.md §6.2.2); the reporting obligation falls on the operator. ARSIA
 provides the data — it does not perform the regulatory submission.
 
-**PSD2 Art. 97 — Strong customer authentication.** Financial operations that require
-strong customer authentication (SCA) under PSD2 are satisfied through the human
-oversight flow (ARSIA-Assets.md §6.3). The `"required_before_execution"` oversight mode
-ensures that a human approves financial operations before execution, which constitutes
-one element of an SCA framework. Full SCA compliance requires additional measures
-(multi-factor authentication) at the implementation level.
+**PSD2 Art. 97 — Strong customer authentication.** Under PSD2 Art. 97(1), strong
+customer authentication (SCA) is applied by the payment service provider to the payer,
+using two or more independent elements categorised as knowledge, possession and
+inherence (Art. 4(30)). The human oversight flow is not SCA and does not satisfy it:
+when the effective oversight set includes `"required_before_execution"`, it adds an
+operator-side human approval before execution, alongside the SCA that the payment
+service provider applies. ARSIA-Assets.md
+§6.3 describes how the protocol's technical controls can serve as SCA elements in an
+operator's PSD2 design; whether they satisfy SCA in a given deployment is the payment
+service provider's legal determination.
 
 **GDPR Art. 6(1)(b) — Contractual basis.** `legal_basis` defaults to `"contract"`
 because financial services processing is typically necessary for the performance of a
@@ -2357,7 +2717,8 @@ and conditionality verification.
 | Field                     | Default Value                |
 |---------------------------|------------------------------|
 | `audit_required`          | `true`                       |
-| `retention_days`          | `1096`                       |
+| `retention_minimum`       | `"P1096D"`                   |
+| `retention_basis`         | `"regulatory"` — EU 2021/2116 Art. 51; EU 2022/128 Art. 34 |
 | `human_oversight`         | `"required_post_execution"`  |
 | `explainability_required` | `true`                       |
 | `pii_involved`            | `false`                      |
@@ -2365,26 +2726,37 @@ and conditionality verification.
 
 **Regulatory mapping:**
 
-**EU 2021/2116 Art. 60 — Recovery of undue payments.** Records must be retained for at
-least 3 years (1096 days) to support the recovery of undue payments by paying agencies.
-This is the basis for the `retention_days` default. The 3-year minimum aligns with the
-limitation period for recovery proceedings and ensures that audit evidence is available
-for the full cycle of payment verification, on-the-spot checks, and potential recovery
-actions. The value 1096 accounts for the worst case of one leap year within any three
-consecutive calendar years, ensuring the retention floor is never shorter than three
-calendar years.
+**EU 2021/2116 Art. 51 and Implementing Regulation (EU) 2022/128 Art. 34 —
+Conservation of supporting documents.** Paying agencies keep the supporting documents
+relating to payments and checks at the Commission's disposal (Art. 51); the storage
+periods are set by Implementing Regulation (EU) 2022/128 Art. 34: at least 3 years
+following the year in which the Commission clears the accounts (EAGF), at least
+3 years following the year of final payment (EAFRD), and, in cases of irregularity,
+at least 3 years following the year of full recovery. This is the basis for the
+`retention_minimum` value. Note that these statutory clocks are event-anchored
+(clearance, final payment, recovery), not anchored to record creation: `P1096D`
+counted from record creation is a conservative approximation, and operators may need
+to retain records longer when the anchoring events occur later (statement subject to
+legal review). The value 1096 accounts for the worst case of one leap year within any
+three consecutive calendar years, ensuring the retention floor is never shorter than
+three calendar years.
 
-**EU 2021/2116 Art. 47 — Accreditation of paying agencies.** `audit_required` defaults
-to `true`. The audit trail serves as evidence for paying agency certification. Paying
-agencies must demonstrate that their management and control systems provide reasonable
-assurance of the legality and regularity of underlying transactions — the
+**EU 2021/2116 Arts. 8-9 — Accreditation of paying agencies.** `audit_required`
+defaults to `true`. The audit trail serves as evidence for paying agency accreditation.
+The competent authority issues, reviews and withdraws the accreditation of paying
+agencies (Art. 8(1)(a)), and Member States accredit as paying agencies only departments
+or bodies whose administrative organisation and system of internal control provide
+sufficient guarantees that payments are legal, regular and properly accounted for
+(Art. 9(2)) — the
 `ArsiaAuditRecord` (§7.1) provides the protocol-level component of this evidence.
 
-**EU 2021/2116 Art. 54 — Annual performance clearance.** `explainability_required`
-defaults to `true`. Performance reports submitted to the European Commission require
-explanation of expenditure compliance. Agent actions that affect subsidy calculations or
-eligibility determinations MUST produce explanations that can feed into the annual
-performance clearance process.
+**Explainability — profile choice.** `explainability_required` defaults to `true` as
+this profile's technical choice. Regulation (EU) 2021/2116 Art. 54 (annual performance
+clearance), previously given as the basis for this default, was deleted by Regulation
+(EU) 2025/2649, Art. 2, point (10), in respect of agricultural financial year 2025 and
+all subsequent agricultural financial years (Art. 4); no other legal basis is asserted
+for this default. Agent actions that affect subsidy calculations or eligibility
+determinations MUST produce explanations.
 
 **EU 2021/2116 Art. 59 — Protection of EU financial interests.** Member states must
 take all necessary measures to protect the financial interests of the Union. The
@@ -2395,7 +2767,10 @@ explainability implements this obligation at the protocol level.
 payment processing, eligibility checks) execute and are then audited post-hoc by paying
 agencies and certification bodies. Pre-execution approval is not mandated at the
 individual transaction level; the oversight model is ex-post verification, consistent
-with the CAP assurance framework.
+with the CAP assurance framework. Under this default, an executing agent opens a
+post-execution review whose deadline is its announced `post_execution_review_period`
+(ARSIA-Actions.md §2.1, §3.9); an agent with no such period rejects the request before
+executing it.
 
 **Data residency — `"EU"`.** The Common Agricultural Policy is EU-internal. All CAP
 data — subsidy calculations, eligibility records, payment data — must be processed and
@@ -2420,7 +2795,8 @@ classified as limited-risk AI systems under EU AI Act Art. 50.
 | Field                     | Default Value     |
 |---------------------------|-------------------|
 | `audit_required`          | `true`            |
-| `retention_days`          | `90`              |
+| `retention_minimum`       | `"P90D"`          |
+| `retention_basis`         | `"conservative_policy"` — EU AI Act Art. 50 prescribes no period |
 | `human_oversight`         | `"not_required"`  |
 | `explainability_required` | `true`            |
 | `pii_involved`            | `false`           |
@@ -2474,7 +2850,8 @@ behalf of Very Large Online Platforms under the Digital Services Act (EU 2022/20
 | Field                     | Default Value          |
 |---------------------------|------------------------|
 | `audit_required`          | `true`                 |
-| `retention_days`          | `730`                  |
+| `retention_minimum`       | `"P1096D"`             |
+| `retention_basis`         | `"profile_floor"` — derived from DSA Art. 34(3) document retention (statement subject to legal review) |
 | `human_oversight`         | `"required_within_24h"`|
 | `explainability_required` | `true`                 |
 | `pii_involved`            | `true`                 |
@@ -2487,6 +2864,9 @@ behalf of Very Large Online Platforms under the Digital Services Act (EU 2022/20
 risks stemming from the design, functioning, and use of their services at least once a
 year. Agent actions that affect content moderation, recommendation, or advertising
 systems MUST produce audit records that feed into the annual risk assessment.
+Art. 34(3) requires providers to preserve the supporting documents of the risk
+assessments for at least three years after their performance; this is the basis for
+`retention_minimum` (see below).
 
 **DSA Art. 35 — Mitigation of risks.** VLOPs must put in place reasonable,
 proportionate, and effective mitigation measures tailored to the systemic risks
@@ -2494,10 +2874,14 @@ identified under Art. 34. The audit trail provides evidence that mitigation meas
 were implemented and effective.
 
 **DSA Art. 37 — Independent audit.** VLOPs must be subject to an independent audit at
-least once a year to assess compliance with Chapter III obligations. `retention_days`
-defaults to `730` (2 years) — this covers two consecutive annual audit cycles, enabling
-cross-reference between risk assessments and verification that mitigation measures from
-the prior audit were implemented.
+least once a year to assess compliance with Chapter III obligations. Art. 37 imposes
+no retention period; `retention_minimum` is `"P1096D"` (3 years, worst case including
+a leap day — consistent with the 1827/1096 doctrine), derived from the Art. 34(3)
+document-retention rule. Audit records kept under that floor remain available across
+consecutive annual audit cycles, enabling cross-reference between risk assessments and
+verification that mitigation measures from the prior audit were implemented. Mapping
+the profile floor to Art. 34(3), which covers the supporting documents of risk
+assessments, is a statement subject to legal review.
 
 **DSA Art. 38 — Recommender system transparency.** VLOPs must offer at least one
 option for each recommender system that is not based on profiling. `explainability_required`
@@ -2517,7 +2901,9 @@ and state entries may be subject to researcher access requests.
 **Human oversight — `"required_within_24h"`.** Content moderation decisions require
 timely human review. Art. 17 requires a statement of reasons for every content
 moderation decision, and Art. 20 requires an internal complaint-handling system —
-both imply human involvement within a reasonable timeframe.
+both imply human involvement within a reasonable timeframe. Under this default, each
+executed action opens a post-execution review due 24 hours after execution
+(ARSIA-Actions.md §3.9).
 
 **PII — `true`.** VLOPs inherently process user personal data. Content moderation,
 advertising, and recommendation all involve personal data processing.
@@ -2541,7 +2927,8 @@ Resilience Act (EU 2022/2554).
 | Field                     | Default Value          |
 |---------------------------|------------------------|
 | `audit_required`          | `true`                 |
-| `retention_days`          | `1827`                 |
+| `retention_minimum`       | `"P1827D"`             |
+| `retention_basis`         | `"conservative_policy"` — DORA Art. 6(5) does not establish a retention period for the records covered by the profile |
 | `human_oversight`         | `"required_within_24h"`|
 | `explainability_required` | `false`                |
 | `pii_involved`            | `false`                |
@@ -2556,10 +2943,12 @@ ICT risk management framework. `audit_required` defaults to `true` — all ICT i
 management actions produce audit records for governance review.
 
 **DORA Art. 6 — ICT risk management framework.** Financial entities must establish and
-maintain an ICT risk management framework that is reviewed at least annually.
-Art. 6(5) requires that the framework be reviewed on the basis of lessons learnt from
-the implementation and monitoring — 5 years of incident records ensures coverage of at
-least 5 review cycles.
+maintain an ICT risk management framework. Art. 6(5) requires the framework to be
+documented and reviewed at least once a year (periodically in the case of
+microenterprises), upon the occurrence of major ICT-related incidents, and following
+supervisory instructions or conclusions derived from digital operational resilience
+testing or audit processes, and to be continuously improved on the basis of lessons
+derived from implementation and monitoring.
 
 **DORA Art. 11 — Response and recovery.** Financial entities must put in place an ICT
 business continuity policy and ICT response and recovery plans. Agent actions within
@@ -2575,27 +2964,55 @@ classify ICT-related incidents based on specified criteria including duration, n
 of users affected, and data losses. The `ArsiaAuditRecord` (§7.1) captures the
 classification metadata.
 
-**DORA Art. 19 — Reporting of major ICT-related incidents.** Initial notification to
-competent authorities must occur within 4 hours of classification as a major incident.
-ARSIA generates structured incident events; the reporting obligation falls on the
-operator.
+**DORA Art. 19 — Reporting of major ICT-related incidents.** Art. 19(4) requires an
+initial notification and intermediate and final reports within the time limits laid
+down under Art. 20. Commission Delegated Regulation (EU) 2025/301, Art. 5(1)(a), sets
+the limit for the initial notification: as early as possible, but in any case within
+four hours from the classification of the incident as major and no later than 24 hours
+from the moment the financial entity became aware of it. ARSIA generates structured
+incident events; the reporting obligation falls on the operator.
 
 **DORA Art. 28 — General principles for third-party ICT risk.** Financial entities must
 manage ICT third-party risk as an integral component of their ICT risk management
 framework. Agent interactions with third-party services produce audit records for the
 third-party risk register.
 
-**Retention — 1827 days (5 years).** DORA entities are financial entities subject to
-European financial sector retention floors (CRD IV for banks, Solvency II for insurers,
-IORP II for pensions). 5 years aligns with the sector baseline and ensures coverage of
-at least 5 annual ICT risk management review cycles per Art. 6(5). The value 1827
-accounts for the worst case of two leap years within any five consecutive calendar
-years, ensuring the retention floor is never shorter than five calendar years.
+**Retention — conservative policy `"P1827D"`.** The DORA `retention_minimum` is a
+conservative policy of the profile (`retention_basis: "conservative_policy"`), not the
+transcription of a legal period. Art. 6(5) does not establish a retention period for
+the records covered by the profile. P1827D is a technical policy defined by ARSIA. The
+catalog's `retention_reference` (`"DORA:6(5)"`) names the review obligation the policy
+is chosen against, not a source of the period.
 
-**Human oversight — `"required_within_24h"`.** Art. 19 mandates initial notification
-within 4 hours for major incidents, implying rapid human involvement. 24 hours is the
-protocol default for the profile; major incidents would override per-message with a
-tighter timeframe.
+- **Motivation (ARSIA choice):** five annual reviews of the ICT risk management
+  framework. It is a chosen motivation, not a legal obligation and not a guarantee that
+  every review the regulation requires is covered: reviews also follow major
+  ICT-related incidents and supervisory findings, and microenterprises review
+  periodically.
+- **Value:** `P1827D` is a fixed day count. Under the calendar arithmetic of
+  ARSIA-Core.md §4.3.6.4.1 it is never shorter than `P5Y` from the same anchor and
+  exceeds it by zero to two days (§6.3). That margin is arithmetic; it does not show
+  that five years are necessary or appropriate for any record.
+- **Not automatically more appropriate:** Commission Delegated Regulation (EU)
+  2024/1774 requires financial entities to set the retention period of logs taking into
+  account the business and information security objectives, the reason for recording
+  the event in the logs and the results of the ICT risk assessment (Art. 12(2)(a) and
+  the final subparagraph of Art. 12(2)), and to retain evidence relating to ICT-related
+  incidents for no longer than necessary for the purposes for which the data are
+  collected, commensurate with the criticality of the affected functions and assets and
+  with any applicable retention requirement under Union law (Art. 22(d)). A longer
+  retention is therefore not by itself more appropriate. Where those requirements, or
+  the GDPR storage-limitation principle, lead to a shorter period for a record, the
+  profile floor can be longer than they allow; the operator assesses this before
+  adopting the profile (§5.3).
+
+**Human oversight — `"required_within_24h"`.** Delegated Regulation (EU) 2025/301,
+Art. 5(1)(a), requires the initial notification of a major incident within four hours
+of its classification as major and no later than 24 hours from awareness, implying
+rapid human involvement. Under this default, each executed action opens a
+post-execution review due 24 hours after execution (ARSIA-Actions.md §3.9). The review
+deadline is an ARSIA control: the notification periods of Delegated Regulation (EU)
+2025/301 Art. 5 run independently and never wait for it.
 
 **Explainability — `false`.** DORA is about operational resilience, not AI transparency.
 ICT incident records require completeness and accuracy, not explainability in the
@@ -2605,7 +3022,8 @@ AI Act sense.
 data. When an incident involves personal data (e.g., a data breach), the sender SHOULD
 set `pii_involved` to `true` per-message and provide an appropriate `legal_basis`.
 
-**Clock skew — 60 seconds.** Art. 19's 4-hour notification deadline demands clock
+**Clock skew — 60 seconds.** The four-hour initial notification limit (Delegated
+Regulation (EU) 2025/301, Art. 5(1)(a)) demands clock
 precision in incident timestamping. This matches the MIFID-II profile's
 `clock_skew_seconds` value, reflecting the shared financial sector requirement for
 temporal accuracy.
@@ -2654,7 +3072,9 @@ REQUIRED unless marked OPTIONAL.
 - **Enum:** `"request"`, `"response"`, `"event"`, `"error"`, `"pending_approval"`,
   `"approval_decision"`, `"approval_expired"`, `"state_set"`, `"state_delete"`,
   `"state_grant"`, `"state_revoke"`, `"state_purge"`, `"asset_transfer"`,
-  `"broker_relay"`, `"key_rotation"`, `"rollback"`, `"dora_incident"`
+  `"broker_relay"`, `"key_rotation"`, `"rollback"`, `"ict_incident"`,
+  `"compliance_warning"`, `"review_pending"`, `"review_decision"`,
+  `"review_overdue"`, `"review_escalation"`, `"decision_rejected"`
 - **REQUIRED.**
 - **Description:** The type of event being audited. Values correspond to protocol
   operations:
@@ -2677,7 +3097,19 @@ REQUIRED unless marked OPTIONAL.
   `"key_rotation"` — A key rotation or revocation occurred
   (ARSIA-Identity.md §2.4, §2.5).
   `"rollback"` — An action was rolled back (ARSIA-Actions.md §4.2).
-  `"dora_incident"` — A DORA incident was recorded (ARSIA-Assets.md §6.2.3).
+  `"ict_incident"` — A DORA incident was recorded (ARSIA-Assets.md §6.2.3).
+  `"compliance_warning"` — A compliance warning was logged, e.g. an overridden
+  `audit_required` on a message with `pii_involved: true` (ARSIA-Core.md §4.3.8,
+  Rule 7), or a failed escalation of an overdue review (ARSIA-Actions.md §3.9.4).
+  `"review_pending"` — A post-execution review was opened (ARSIA-Actions.md §3.9).
+  `"review_decision"` — A post-execution review decision was recorded
+  (ARSIA-Actions.md §3.9).
+  `"review_overdue"` — A post-execution review obligation reached its deadline without
+  a decision (ARSIA-Actions.md §3.9.4).
+  `"review_escalation"` — The result of escalating an overdue review obligation
+  (ARSIA-Actions.md §3.9.4).
+  `"decision_rejected"` — A received `approval_decision` or post-execution review
+  decision was rejected and not admitted to its flow (ARSIA-Actions.md §3.4, §3.9.3).
 
 #### `from_agent`
 
@@ -2701,7 +3133,9 @@ REQUIRED unless marked OPTIONAL.
 
 - **Type:** string
 - **REQUIRED.**
-- **Description:** The `payload.type` field from the originating message.
+- **Description:** The `payload.type` field from the originating message. On an
+  `asset_transfer` record it identifies the operation the record documents (see the
+  extension table).
 
 #### `payload_hash`
 
@@ -2726,12 +3160,189 @@ REQUIRED unless marked OPTIONAL.
   `plaintext_hash` values in both parties' audit records prove consensus on the
   communicated content. See ARSIA-Core.md §5.3.1.
 
-#### `compliance_profile`
+#### `compliance_profile_declared`
+
+- **Type:** string or null
+- **REQUIRED.**
+- **Description:** The compliance profile name **as declared** in the message's
+  `compliance.profile` field. `null` when the message carried a `compliance` field
+  without a `profile`, and the string `"none"` when the message had no `compliance`
+  field at all. This field records what the sender claimed, before any resolution.
+
+#### `compliance_profile_resolved`
 
 - **Type:** string
 - **REQUIRED.**
-- **Description:** The compliance profile name from the message's `compliance.profile`
-  field, or `"none"` if the message had no `compliance` field.
+- **Description:** The compliance profile name **actually applied** after the
+  precedence chain of ARSIA-Core.md §4.3.7: the declared profile when known; the
+  `GDPR-STANDARD` default when the message carried a `compliance` field without a
+  `profile` or with an unknown profile name in non-strict mode; and `"none"` when
+  the message had no `compliance` field and no profile-derived obligations were
+  applied. Together with `compliance_profile_declared`, this allows the audit trail
+  to prove which obligation set was actually enforced, and to expose any divergence
+  between declaration and application.
+
+#### `declared_retention`
+
+- **Type:** string (ISO 8601 calendar duration per ARSIA-Core.md §4.3.6.4) or null
+- **REQUIRED.**
+- **Description:** The `retention` value declared in the message's `compliance`
+  field, or `null` if none was declared.
+
+#### `effective_retention`
+
+- **Type:** string (ISO 8601 calendar duration per ARSIA-Core.md §4.3.6.4)
+- **REQUIRED** when any retention obligation applies; `null` otherwise.
+- **Description:** The retention actually applied to this record after resolution
+  (declared value if valid, otherwise the profile's `retention_minimum`). Because
+  below-minimum declarations are rejected (ARSIA-Core.md §4.3.8 Rule 4), a
+  non-null `effective_retention` always satisfies
+  `retention_anchor + effective_retention >= retention_anchor + retention_minimum`.
+
+#### `retention_anchor`
+
+- **Type:** string (RFC 3339 with millisecond precision and UTC timezone designator)
+- **REQUIRED** when `effective_retention` is non-null.
+- **Description:** The instant from which retention is measured for this record —
+  the record's own creation instant (`processed_at`), per ARSIA-Core.md §4.3.6.4.1.
+
+#### `retention_source`
+
+- **Type:** string
+- **Enum:** `"per-message"`, `"profile-minimum"`, `"platform-default"`, `"none"`
+- **REQUIRED.**
+- **Description:** How `effective_retention` was resolved: `"per-message"` when the
+  declared value was applied; `"profile-minimum"` when the field was absent and the
+  profile's `retention_minimum` was applied; `"platform-default"` when no profile
+  retention applied and a platform policy governs; `"none"` when no retention
+  obligation applies.
+
+When a record carries `obligation_resolution`, its retention fields are derived from
+that resolution (ARSIA-Core.md §4.3.10.7) and MUST NOT diverge from it:
+
+- `declared_retention` is the declared value of the `retention` axis, or `null` when
+  it was omitted — including a declaration that was rejected;
+- when the `retention` axis is `resolved`, `effective_retention` and
+  `retention_anchor` are its result, and `retention_source` follows its fill source:
+  `"per-message"` (message), `"profile-minimum"` (the floor applied without a
+  declaration), `"platform-default"` (§7.3) or `"none"` (axis with no value);
+- when the `retention` axis is `conflict` — a rejected declaration (ARSIA-Core.md
+  §4.3.8 Rule 4) — the record is the evidence of the rejection, and its
+  `effective_retention`, `retention_anchor` and `retention_source` follow the rule of
+  `effective_retention` above (the profile's `retention_minimum`); they are the
+  retention of that evidence, not an acceptance or correction of the rejected value,
+  which stays recorded in `declared_retention` and in the conflict.
+
+#### `obligation_resolution`
+
+- **Type:** object
+- **REQUIRED** on:
+  - every **covered** record of an accepted request — a record whose `intent` is
+    `"request"` and whose `event_type` is one of `request`, `state_set`,
+    `state_delete`, `state_purge`, `state_grant`, `state_revoke`, `asset_transfer`
+    or `rollback`; and
+  - every record whose `rejection_cause` is `"compliance"`.
+
+  Other records — including `broker_relay` (a relay, not a resolution),
+  `compliance_warning` (supplementary to a covered record) and `key_rotation`
+  (self-initiated, ARSIA-Identity.md §2.4) — do not carry it. This member does not
+  make auditing universal: it is required on a covered record whenever that record is
+  produced. Each covered record holds the resolution inline; no record refers to
+  another for it.
+- **Description:** The effective obligation resolution of the request
+  (ARSIA-Core.md §4.3.10). Its members are:
+
+  | Member | Type | Required | Content |
+  |--------|------|----------|---------|
+  | `outcome` | `"accepted"` or `"rejected"` | REQUIRED | `"rejected"` exactly when the record has `rejection_cause: "compliance"`. |
+  | `profile` | object | REQUIRED | `declared` (the value of `compliance_profile_declared`), `applied` (the value of `compliance_profile_resolved`) and `source` — the applied profile's name and the SHA-256 of the RFC 8785 form of its catalog entry, or `null` when no profile was applied. |
+  | `facts` | array | REQUIRED (possibly empty) | Authenticated facts used by the resolution. Each item: `fact` (`"ai_system_classification"`), `value`, `declared` (the per-message classification, or `null`) and `evidence` — `agent_id`, `signed_body_sha256`, `signature`, `jwk`, `verified_at` and `record_sha256` (ARSIA-Core.md §4.3.10.2). |
+  | `axes` | object | REQUIRED, with one member for each of `oversight`, `audit`, `explainability`, `retention` and `residency` | Per axis: `status`, `declared`, `fill`, `requirements`, `result`, `override` and `conflict`, as defined below. |
+  | `conflicts` | array | REQUIRED, non-empty, when `outcome` is `"rejected"` | Every conflict found. Each item: `diagnostic` (as in ARSIA-Core.md §4.3.10.6); `axis` — one of the five axes, or `null` for a conflict raised by a validation rule without a composition axis (ARSIA-Core.md §4.3.8 Rules 1, 2, 6 and 8); `field` — the compliance sub-field or fact concerned (`profile`, `legal_basis`, `ai_system_classification`), REQUIRED when `axis` is `null`; `declared`; `required`; and `sources` (possibly empty). |
+
+  Each member of `axes` is an object with these members:
+
+  - `status` — `"resolved"` (the axis has a composed result), `"no-value"` (the axis
+    has no effective value and imposes nothing: nothing was declared or filled and no
+    requirement applies, or — for `residency` — no effective restriction results,
+    including from a filled `null` default) or `"conflict"` (the result was not
+    obtained because of a conflict).
+  - `declared` — `{"present": false}` when the sub-field was omitted, or
+    `{"present": true, "value": <value>}` when it was declared, including a value
+    that was then rejected.
+  - `fill` — `{"value": <value>, "source": <fill source>}`, with source `"message"`,
+    `"profile-default"`, `"no-profile-default"` or, for `retention` only,
+    `"platform-default"`; a filled `null` (for example a profile's `data_residency`
+    default) is recorded as `{"value": null, "source": <fill source>}`. `fill` is
+    `null` only when the sub-field was not filled.
+  - `requirements` — the requirements applied, each with its `kind` (`value`,
+    `restriction` or `floor`) and constraint, its `source` (`class`, `id`, `sha256`)
+    and, when derived from a fact, the index of that fact. An empty array means the
+    axis carries **no obligation**, whatever its value.
+  - `result` — present with a value only when `status` is `"resolved"`: for
+    `oversight`, an array of modes; for `audit` and `explainability`, a boolean; for
+    `retention`, `duration`, `anchor` and `retained_until`; for `residency`, the
+    non-empty array of normalized ISO 3166-1 alpha-2 codes allowed, with the
+    member-list `revision` and `sha256` used. When `status` is `"no-value"` or
+    `"conflict"`, `result` is `null`. For `residency` the representation is unique:
+    no effective restriction is `"no-value"` with `result: null` (also when it comes
+    from a `null` default, whose provenance stays in `fill`); a non-empty allowed set
+    is `"resolved"` with the normalized codes; an empty intersection is `"conflict"`
+    with `result: null`.
+  - `override` — `true` only when the Rule 7 audit override was applied; otherwise
+    `false`.
+  - `conflict` — the conflict item of this axis when `status` is `"conflict"`;
+    otherwise `null`.
+
+  The resolution records which obligations applied; it is not evidence that they
+  were fulfilled (ARSIA-Core.md §4.3.10.1). On chained records (§7.2) it is part of
+  the committed record content.
+
+#### `rejection_cause`
+
+- **Type:** string
+- **Enum:** `"compliance"`
+- **OPTIONAL.** Present only on the audit record of a rejection produced by
+  compliance validation (ARSIA-Core.md §4.3.8 and §4.3.10.6), for a message of any
+  intent.
+- **Description:** Identifies a compliance rejection. A record with
+  `rejection_cause: "compliance"` MUST have `event_type` `"error"`, MUST carry
+  `obligation_resolution` with `outcome` `"rejected"` and a non-empty `conflicts`,
+  and MUST carry `correlation_id` set to the `id` of the rejected message. Every
+  rejection produced by compliance validation MUST produce such a record, whatever
+  value of `audit_required` the rejected message declares. The restriction to
+  `request` messages belongs only to the high-risk requirement set
+  (ARSIA-Core.md §4.3.10.3), not to the auditing of rejections.
+
+#### `rejection_code`
+
+- **Type:** string
+- **Enum:** `"unauthorized"`, `"forbidden"`, `"invalid_request"`
+- **OPTIONAL.** Present exactly on `decision_rejected` records.
+- **Description:** The error code of the first verification step the rejected
+  decision failed (ARSIA-Actions.md §3.4, §3.9.3); a duplicate or late decision
+  (ARSIA-Core.md §4.2.1) has `invalid_request` only when it failed no earlier step.
+  The record keeps the `correlation_id` and `root_request_id` the decision carried, as
+  received; their presence documents the attempt and does not show that the binding
+  was valid.
+
+#### `verified_kid`
+
+- **Type:** string (`kid`)
+- **OPTIONAL.**
+- **Description:** The `kid` of the key with which the log owner successfully
+  verified the audited message's signature (ARSIA-Core.md §5.2). It is never present
+  for a message whose signature was not verified or failed verification. Present
+  together with `jwks_fetched_at`.
+
+#### `jwks_fetched_at`
+
+- **Type:** string (RFC 3339 with millisecond precision, UTC)
+- **OPTIONAL** in the schema; REQUIRED at runtime per ARSIA-Core.md §5.2 (see the note
+  on the per-event-type extension table).
+- **Description:** The instant of the JWKS fetch that supplied the key identified by
+  `verified_kid` — also when that key was served from the cache — never the instant of
+  verification or of the record. Present together with `verified_kid`.
 
 #### `human_oversight_status`
 
@@ -2766,8 +3377,9 @@ REQUIRED unless marked OPTIONAL.
 - **Type:** string (RFC 3339 with millisecond precision and UTC timezone designator)
 - **REQUIRED.**
 - **Description:** The date until which this audit record MUST be retained. Computed
-  as `processed_at` + effective `retention_days`. After this date, the record MAY be
-  archived (§7.3) or deleted, subject to the archival rules.
+  as `retention_anchor + effective_retention` using calendar arithmetic
+  (ARSIA-Core.md §4.3.6.4.1). After this date, the record MAY be archived (§7.3) or
+  deleted, subject to the archival rules.
 
 #### `data_residency`
 
@@ -2785,14 +3397,176 @@ REQUIRED unless marked OPTIONAL.
   the agent that owns this audit log. This establishes legal accountability for the
   audit record.
 
+#### `counterparty_owner_id`
+
+- **Type:** string
+- **Condition:** REQUIRED when the audited message had effective
+  `compliance.audit_required: true` and the counterparty's IdentityRecord is
+  resolvable; OPTIONAL otherwise.
+- **Description:** The `owner_id` from the IdentityRecord of the **other** party to
+  the audited message (the sender's owner when this log belongs to the recipient,
+  and vice versa). Together with `operator_id`, this implements
+  ARSIA-Identity.md §4.1: audit records for audited interactions identify the
+  accountable owners of BOTH parties. When the counterparty's IdentityRecord
+  cannot be resolved at processing time, implementations MUST record the
+  counterparty agent-id (`from_agent`/`to_agent`) and SHOULD backfill
+  `counterparty_owner_id` when resolution succeeds — by appending a correction
+  record (§7.2), never by mutating the original. The pseudonymisation note on
+  `operator_id` applies equally here.
+
 > **Note.** Implementations SHOULD use organisational identifiers (LEI, VAT number,
 > DUNS) rather than personal identifiers for `operator_id`. When a personal identifier
 > is unavoidable (e.g., sole proprietor), deployments SHOULD use pseudonymisation
 > (e.g., a non-reversible reference identifier) to avoid conflicts between the
 > append-only audit requirement (§7.2) and data subject erasure obligations
-> (GDPR Art. 17). Where pseudonymisation is not feasible, retention obligations under
-> applicable financial regulation (e.g., MiFID II Art. 72) prevail over erasure
-> requests per GDPR Art. 17(3)(b).
+> (GDPR Art. 17). Pseudonymised identifiers can still be personal data (GDPR recital
+> 26). Where a retention obligation under applicable law covers the record — for
+> example MiFIR Art. 25(1), whose order and transaction records include details of
+> the identity of the client — an erasure request is assessed under GDPR Art. 17(3)(b)
+> per §5.3.2; the protocol does not determine that retention prevails.
+
+#### `hash_chain`
+
+- **Type:** string (64-char lowercase hex)
+- **Condition:** REQUIRED at the Compliance and Full conformance levels
+  (ARSIA-Core.md §12.2, §12.3); OPTIONAL at Core conformance, where it is
+  RECOMMENDED. Present together with the other chain fields (`hash_chain`,
+  `chain_id`, `chain_seq`, `chain_format`) or not at all (§7.2).
+- **Description:** The record's chain value, computed as defined in §7.2 (Hash
+  chain).
+
+#### `chain_id`
+
+- **Type:** string (UUID v4)
+- **Condition:** REQUIRED at the Compliance and Full conformance levels
+  (ARSIA-Core.md §12.2, §12.3); OPTIONAL at Core conformance, where it is
+  RECOMMENDED. Present together with the other chain fields (`hash_chain`,
+  `chain_id`, `chain_seq`, `chain_format`) or not at all (§7.2).
+- **Description:** Identifier of the chain the record belongs to (§7.2). All
+  entries of a chain carry the same `chain_id`.
+
+#### `chain_seq`
+
+- **Type:** integer
+- **Minimum value:** 1
+- **Condition:** REQUIRED at the Compliance and Full conformance levels
+  (ARSIA-Core.md §12.2, §12.3); OPTIONAL at Core conformance, where it is
+  RECOMMENDED. Present together with the other chain fields (`hash_chain`,
+  `chain_id`, `chain_seq`, `chain_format`) or not at all (§7.2).
+- **Description:** The record's position in its chain (§7.2): `1` for the first
+  entry, and the previous entry's position plus 1 for each subsequent entry.
+
+#### `chain_format`
+
+- **Type:** integer
+- **Value:** `1`
+- **Condition:** REQUIRED at the Compliance and Full conformance levels
+  (ARSIA-Core.md §12.2, §12.3); OPTIONAL at Core conformance, where it is
+  RECOMMENDED. Present together with the other chain fields (`hash_chain`,
+  `chain_id`, `chain_seq`, `chain_format`) or not at all (§7.2).
+- **Description:** The chain-format version — the construction of §7.2 used to
+  compute `hash_chain`. This specification defines format `1`.
+
+#### `sub_type`
+
+- **Type:** string
+- **Enum:** `"escrow_created"`, `"escrow_released"`, `"escrow_returned"`,
+  `"escrow_disputed"`
+- **OPTIONAL.** Present when `event_type` is `"asset_transfer"` and the record
+  documents an escrow lifecycle transition.
+- **Description:** The escrow transition the record documents
+  (ARSIA-Assets.md §4.3.1–§4.3.4). Its value selects the extension fields listed
+  in the table below.
+
+#### Per-event-type extension fields (normative)
+
+Beyond the base fields above, an `ArsiaAuditRecord` carries additional REQUIRED
+fields determined by its `event_type`. These extensions are normative — a record
+missing its event type's extensions is invalid — and are machine-enforced by
+`arsia-audit-record.schema.json`, which is the authoritative field-by-field
+definition. The table below lists, per record type, the extension fields and the
+prose that originates them. Its REQUIRED column is kept exactly equal to the
+schema's conditional requirements, and the repository consistency checker verifies
+that equality; every row is enforced by the schema.
+
+| Record type | REQUIRED extension fields | Conditional / OPTIONAL extension fields | Originating prose |
+|-------------|---------------------------|-----------------------------------------|-------------------|
+| `event_type` = `request` | — | `risk_level` (first record of an oversight cycle) | ARSIA-Actions.md §3.5, Record 1 |
+| `event_type` = `pending_approval` | `correlation_id`, `root_request_id`, `approval_deadline` | — | ARSIA-Actions.md §3.5, Record 2 |
+| `event_type` = `approval_decision` | `correlation_id`, `root_request_id`, `decision`, `approver_id` | `reason` (string or null) | ARSIA-Actions.md §3.5, Record 3 |
+| `event_type` = `approval_expired` | `correlation_id`, `root_request_id`, `decision`, `timestamp` | `reason` (string or null) | ARSIA-Actions.md §3.5, Record 3 (expiry) |
+| `event_type` = `response` or `error` | — | `correlation_id`, `root_request_id`, `outcome` (final record of an oversight cycle) | ARSIA-Actions.md §3.5, Record 4 |
+| `event_type` = `state_set` | `key`, `owner_agent_id`, `actor_agent_id`, `generation`, `version`, `pii_classification`, `timestamp` | `legal_basis` (when `pii_classification` is `personal` or `sensitive`); OPTIONAL: `pii_special_categories` (the entry's categories, when `sensitive`) | §3.1.2; §8.3 rule 3; §2.1.11 |
+| `event_type` = `state_delete` | `key`, `owner_agent_id`, `actor_agent_id`, `generation`, `version`, `timestamp` | — | §3.1.3 |
+| `event_type` = `state_purge` | `key`, `owner_agent_id`, `initiator_agent_id`, `generation`, `purged_at`, `pii_classification`, `within_retention`, `entry_retained_until` | `reason`; `retention_override` (REQUIRED when `within_retention` is `true`, §3.2.2) | §3.2.2 |
+| `event_type` = `state_grant` | `grant_id`, `key_pattern`, `grantor_agent_id`, `grantee_agent_id`, `access_level`, `valid_until`, `timestamp` | — | §3.3.1 |
+| `event_type` = `state_revoke` | `grant_id`, `grantor_agent_id`, `grantee_agent_id`, `timestamp` | — | §3.3.2 |
+| `event_type` = `asset_transfer` | `payment_reference` | `original_audit_id` (escrow transitions after creation; REQUIRED for a reversal, row below) | ARSIA-Assets.md §3.2.1, §3.3.2, §4.3 |
+| `event_type` = `asset_transfer` and `payload_type` = `arsiaprotocol.assets/transfer-reversal` | `payment_reference`, `original_audit_id` | — | ARSIA-Assets.md §3.3.2 |
+| `sub_type` = `escrow_created` | `payment_reference`, `amount`, `currency_or_unit`, `release_agent`, `timeout_at`, `payer_agent`, `payee_agent` | — | ARSIA-Assets.md §4.3.1 |
+| `sub_type` = `escrow_released` | `payment_reference`, `released_by`, `release_trigger`, `original_audit_id` | — | ARSIA-Assets.md §4.3.2 |
+| `sub_type` = `escrow_returned` | `payment_reference`, `timeout_at`, `original_audit_id` | exactly as applicable: `actual_timeout` (timeout) or `cancellation_reason` (cancellation), never both | ARSIA-Assets.md §4.3.3, §4.2.4 |
+| `sub_type` = `escrow_disputed` | `payment_reference`, `disputed_by`, `dispute_reason`, `arbitration_agent`, `original_audit_id` | — | ARSIA-Assets.md §4.3.4 |
+| `event_type` = `broker_relay` | `broker_agent_id`, `message_ts`, `residency_zone`, `received_at`, `forwarding_result` | `attestation_id`, `forwarded_at`, `relay_latency_ms` (present together when the broker initiated forwarding; REQUIRED when `forwarding_result` is `success`; ARSIA-Routing.md §7.4.2) | ARSIA-Routing.md §7.3 Rule 7, §7.4.2; ARSIA-Core.md §9.2 |
+| `event_type` = `key_rotation` | — | `reason` (`"revocation"` for a key revocation) | ARSIA-Identity.md §2.5 |
+| `event_type` = `rollback` | `original_message_id`, `action_id`, `partial_rollback` | — | ARSIA-Actions.md §4.2 (Rollback Audit) |
+| `event_type` = `review_pending` | `correlation_id`, `root_request_id`, `execution_message_id`, `result_hash`, `review_deadline` | — | ARSIA-Actions.md §3.9.5 |
+| `event_type` = `review_overdue` | `correlation_id`, `root_request_id`, `review_mode`, `review_deadline` | — | ARSIA-Actions.md §3.9.5 |
+| `event_type` = `review_escalation` | `correlation_id`, `root_request_id`, `review_mode`, `escalation_result`, `escalation_attempts` | — | ARSIA-Actions.md §3.9.5 |
+| `event_type` = `review_decision` | `correlation_id`, `root_request_id`, `review_outcome`, `reviewer_id`, `late` | `reason` (string or null) | ARSIA-Actions.md §3.9.5 |
+| `event_type` = `decision_rejected` | `correlation_id`, `root_request_id`, `rejection_code` | — | ARSIA-Actions.md §3.4, §3.9.3 |
+| `human_oversight_status` = `approved` or `denied` | `approver_id` | — | §7.1 (`approver_id`) |
+| any record type | — | `deployer_id` (when the log owner's IdentityRecord sets a `deployer_id` different from its `owner_id`) | ARSIA-Identity.md §4.4 |
+| `intent` = `request` and `event_type` ∈ `request`, `state_set`, `state_delete`, `state_purge`, `state_grant`, `state_revoke`, `asset_transfer`, `rollback` (covered record) | `obligation_resolution` | — | ARSIA-Core.md §4.3.10.7 |
+| `rejection_cause` = `compliance` | `obligation_resolution`, `correlation_id` (and `event_type` = `error`) | — | ARSIA-Core.md §4.3.10.6 |
+| `obligation_resolution`.`outcome` = `rejected` | `rejection_cause` | — | §7.1 (`rejection_cause`) |
+| `event_type` = `ict_incident` | `incident_type`, `affected_service`, `started_at`, `estimated_impact`, `severity`, `original_payment_reference` | `resolved_at` (as in the event: absent, `null` or a timestamp) | ARSIA-Assets.md §6.2.2, §6.2.3 |
+| `verified_kid` present | `jwks_fetched_at` | — | ARSIA-Core.md §5.2 (stale-key behaviour) |
+| `jwks_fetched_at` present | `verified_kid` | — | ARSIA-Core.md §5.2 (stale-key behaviour) |
+| `rejection_code` present | — (and `event_type` = `decision_rejected`) | — | §7.1 (`rejection_code`) |
+
+The schema enforces that `verified_kid` and `jwks_fetched_at` appear together. Whether
+a record must carry them depends on whether the log owner verified the audited
+message's signature, which the record alone does not state: that obligation is
+ARSIA-Core.md §5.2's, checked at runtime.
+
+`asset_transfer` records carry their escrow transition in `sub_type`, which is reserved
+to escrow; `amount` is a canonical decimal string. On every `asset_transfer` record,
+`payment_reference` is the reference of the transfer the record belongs to: a plain
+transfer's own reference, the escrow transfer's reference on escrow records, and the
+original transfer's reference on a reversal record. A record whose `payload_type` is
+`"arsiaprotocol.assets/transfer-reversal"` is the reversal record of ARSIA-Assets.md
+§3.3.2. `original_audit_id` is the `record_id` of the record it links to: the escrow
+creation record (ARSIA-Assets.md §4.3.2–§4.3.4), or, on a reversal record, the
+original transfer's record, which the original receipt's `audit_id` references. A
+query by `payment_reference` can return several records of one chain; it does not by
+itself identify a single record, which the receipt's `audit_id` does.
+
+On an escrow record (`sub_type` present), the base fields `message_id`, `from_agent`,
+`to_agent`, `intent`, `payload_type` and `payload_hash` document the message of the
+transition named in ARSIA-Assets.md §4.3; for an escrow timeout, which has no incoming
+message, they document the AssetTransferRequest that created the escrow, while
+`record_id` and `processed_at` identify the timeout record and its processing.
+`from_agent` and `to_agent` are envelope agents; the payer and payee of the escrowed
+transfer are `payer_agent` and `payee_agent` of the escrow creation record.
+
+An `ict_incident` record carries the fields of the ICT incident candidate event's
+`payload.data` (ARSIA-Assets.md §6.2.2) with the same types, values and limits, so the
+incident can be queried without the payload. `resolved_at` is present in the record
+exactly when it is present in the event, with the same value. The fields record the
+technical classification of the candidate; whether it is a reportable DORA incident
+remains the operator's determination (ARSIA-Assets.md §6.2.4). `message_id`, `from_agent` and `to_agent` are base fields
+and are therefore not repeated in the `broker_relay` row.
+
+The lifecycle events of ARSIA-Routing.md §4.1 (`dispatch`, `dispatch_failed`,
+`delivery_failed`, `expired`, `request_received`, `response_sent`) belong to the
+operational routing log and are deliberately NOT part of this enum — see the audit
+classification note in ARSIA-Routing.md §4.1; `broker_relay` is the single
+crossover.
+
+Implementations implementing from this prose MUST consult the schema for the exact
+extension list per event type; the schema and this table are maintained together,
+and a divergence between them is a specification defect.
 
 ### 7.2 Immutability Requirements
 
@@ -2817,25 +3591,136 @@ durable persistence with replication. PostgreSQL is one suitable backend; altern
 implementations (append-only log stores, immutable object storage) are acceptable
 provided they satisfy these constraints.
 
-**Cryptographic chain (RECOMMENDED).** Implementations SHOULD include a `hash_chain`
-field in each audit record containing the SHA-256 hash of the previous record's
-`record_id` concatenated with its `payload_hash`. This provides tamper detection: if any
-record in the chain is modified or removed, subsequent hash verifications will fail. The
-`hash_chain` field is OPTIONAL in v1.0 but is expected to become REQUIRED in a future
-version.
+**Permanent deletion path.** Permanent deletion under §7.3 MUST be performed only
+through an operator-controlled maintenance path that is separate from application
+roles; that path MUST write the tombstone for a deleted chained record (Hash chain,
+below).
 
-**GDPR Art. 17 interaction.** Audit records are NOT subject to GDPR Article 17 (right
-to erasure) because they do not contain personal data — the `payload_hash` field stores
-a cryptographic hash, not the original payload. GDPR Recital 26 excludes information
-that "does not relate to an identified or identifiable natural person" or that has been
-"rendered anonymous in such a manner that the data subject is not or no longer
-identifiable." A SHA-256 hash of a canonicalized JSON payload is not reversible and does
-not identify a natural person. Furthermore, GDPR Article 17(3)(b) exempts processing
-that is "necessary for compliance with a legal obligation" — audit records required by
-the EU AI Act, MiFID II, or DORA fall under this exemption. If an operator determines
-that an audit record's `payload_hash` could theoretically be linked to personal data
-through correlation with other data sources, the record is still retained, but the
-operator MUST document this in their GDPR Article 30 register.
+**Hash chain.** Audit records are linked into hash chains. At the Compliance and Full
+conformance levels (ARSIA-Core.md §12.2, §12.3), every audit record MUST carry the
+chain fields `hash_chain`, `chain_id`, `chain_seq`, and `chain_format` (§7.1) and MUST
+be chained as defined below; at Core conformance, chaining is RECOMMENDED. The four
+chain fields MUST be present together or not at all.
+
+- *Chains.* An audit log MAY consist of several chains (for example, one per storage
+  partition). Each record belongs to exactly one chain, identified by its `chain_id`.
+  The operator's audit policy MUST document the chains of the log.
+- *Position.* Within a chain, entries are ordered by `chain_seq` alone: the first
+  entry has `chain_seq` 1, and each subsequent entry has the previous entry's
+  `chain_seq` plus 1, with no gaps and no duplicates. Timestamps and query cursors
+  play no part in chain order.
+- *Chain value.* The chain value of the record `R` at position n is computed as
+  follows:
+  1. Let `R'` be the complete record — every member, including accepted extension
+     fields and the chain fields `chain_id`, `chain_seq`, and `chain_format` — with
+     only its `hash_chain` member removed. No other member is excluded: derived
+     fields such as `payload_hash`, `plaintext_hash`, `retention_anchor`, and
+     `retained_until` are stored values and are included as stored.
+  2. Let `P` be the chain value of the entry at position n−1 (the `hash_chain` of that
+     record, or of the tombstone that replaced it), or JSON `null` when n = 1.
+  3. Build the JSON object `{"previous_chain_value": P, "record": R'}`.
+  4. Canonicalize that object with RFC 8785 (ARSIA-Core.md §5.1) and encode the
+     result as UTF-8.
+  5. The chain value is the SHA-256 digest of those bytes, written as 64 lowercase
+     hexadecimal characters, and is stored in the record's `hash_chain`.
+
+  Because the chain value includes `P`, and `P` covers the preceding record in full,
+  each chain value commits to its own record, to the previous chain value and,
+  transitively, to every earlier record of the chain; the chain context (`chain_id`,
+  `chain_seq`, `chain_format`) is committed as members of `R'`.
+- *Chain format.* `chain_format` identifies the construction above; this
+  specification defines format `1`. All entries of a chain carry the same
+  `chain_format`.
+- *Corrections.* A correction or completion is always a new record appended to a
+  chain, never a rewrite of an existing record or of its chain value.
+- *Tombstones.* When a chained record is permanently deleted (§7.3), the maintenance
+  path above replaces it at its position with a tombstone
+  (`arsia-audit-chain-tombstone.schema.json`) containing exactly `chain_id`,
+  `chain_seq`, `chain_format`, `hash_chain` (the deleted record's chain value), and
+  `previous_chain_value` (the value `P` used to compute it). A tombstone carries no
+  field of the deleted record; it holds only chain position and chain values, from
+  which the deleted content cannot be recovered. A tombstone MUST persist for as long
+  as its chain exists.
+- *Verification.* A verifier holding an independently obtained head — a `chain_id`,
+  a position h, and the chain value at h — retrieves the chain by its `chain_id`
+  (§7.4) and MUST reject the chain if any of the following holds:
+  1. positions 1 to h are not each present exactly once, consecutively;
+  2. an entry carries a `chain_id` other than the head's, or a `chain_format` that
+     differs from the other entries or that the verifier does not support;
+  3. the recomputed chain value of a record differs from its stored `hash_chain`;
+  4. a tombstone's `previous_chain_value` differs from the chain value of the entry
+     at the preceding position, or is not `null` at position 1;
+  5. the chain value at position h differs from the held head value.
+
+  Entries beyond h lie outside the verified prefix: the verifier reports them and
+  does not reject the chain because of them. The verifier reports every tombstone
+  position. Without an independently held head, the same procedure establishes only
+  the internal consistency of what was retrieved.
+
+**Tamper-evidence scope (normative honesty).** Append-only storage plus the hash
+chain provides a bounded property. What IS detected, by a verifier who independently
+holds a chain head obtained before the attack and applies the verification procedure
+above:
+
+- modification of any member of any record at or before the held head, including
+  the head record itself;
+- removal of a record before the held head that leaves no tombstone, and insertion
+  of an entry before the held head;
+- reordering of entries before the held head;
+- an entry taken from another chain.
+
+What is NOT detected by these mechanisms alone:
+
+- **complete rewrite** by the log owner: records are not individually signed, and
+  chain values are computed from record contents and chain context alone, with no
+  secret or external input, so an owner (or an adversary with write access to the
+  store) can regenerate the entire chain consistently;
+- **tail truncation**: deleting the newest records and presenting the shortened
+  chain as current, when the verifier holds no later head;
+- **write-time omission**: events never recorded leave no chain evidence;
+- **fork/equivocation**: maintaining two internally consistent chains and showing
+  different ones to different auditors;
+- **omission of a chain**: withholding an entire chain of the log, which a verifier
+  can notice only against the operator's documented chains or an independently held
+  head of that chain;
+- **legitimacy of a deletion**: a tombstone attests that a deletion occurred at that
+  position, not that it was legitimate; a verifier cannot confirm expiry without the
+  record.
+
+Implementations MUST NOT claim stronger properties than the above. Deployments
+requiring protection against owner-level rewrite need external anchoring —
+periodic publication of the chain head to an independent witness (counterparty,
+regulator endpoint, or transparency log) and/or per-record signatures — which this
+specification permits but does not mandate; when such anchoring is deployed, its
+scope and cadence MUST be documented in the operator's audit policy. The relay
+attestation chain (ARSIA-Routing.md §7.4.1) and counterparty audit records provide
+partial cross-evidence: a record present in a counterparty's trail cannot be
+silently removed from one's own without creating a detectable discrepancy.
+
+**GDPR Art. 17 interaction (qualified).** Whether audit records fall within GDPR's
+scope is a fact-dependent legal question, not a protocol property. The design
+minimises personal data: `payload_hash` stores a one-way hash rather than the
+payload. However, a hash is not automatically anonymous — under the CJEU's
+contextual approach (EDPS v SRB, C-413/23 P, judgment of 4 September 2025),
+whether pseudonymised data is personal data for a given party depends on that
+party's reasonable means of re-identification, so hashing remains
+pseudonymisation where linkability remains — and audit records also
+carry agent identifiers (`operator_id`, `approver_id`, `from_agent`, `to_agent`)
+that, together with context, MAY relate to identifiable natural persons (see the
+`operator_id` pseudonymisation note, §7.1). Consequently:
+
+- Records that do contain or link to personal data are in GDPR scope; erasure
+  requests are then assessed under Article 17(3)(b), which exempts processing
+  necessary for compliance with a legal obligation — the usual outcome for records
+  whose retention Union law requires (for example EU AI Act Art. 26(6), MiFIR
+  Art. 25(1)) is retention under that exemption, documented case by case, not a blanket
+  immunity.
+- Operators MUST assess linkability in context, record the assessment in their
+  Article 30 register, and apply §5.3 (erasure-vs-retention conflict rules) when a
+  data-subject request arrives.
+- Nothing in this section is legal advice or a compliance determination; it
+  describes the technical controls the protocol provides for operators' own GDPR
+  programmes (statement subject to legal review).
 
 ### 7.3 Audit Record Retention
 
@@ -2844,12 +3729,12 @@ record was created (§6):
 
 | Profile              | Minimum Retention          |
 |----------------------|----------------------------|
-| EU-AI-ACT-HIGH-RISK  | 180 days                   |
-| MIFID-II             | 1827 days (5 years)        |
-| PAC-AGRICULTURE      | 1096 days (3 years)        |
-| DSA-VLOP             | 730 days (2 years)         |
-| DORA                 | 1827 days (5 years)        |
-| Default              | 90 days                    |
+| EU-AI-ACT-HIGH-RISK  | `P6M` (six calendar months) |
+| MIFID-II             | `P1827D` (profile floor, §6.3) |
+| PAC-AGRICULTURE      | `P1096D` (3 years)         |
+| DSA-VLOP             | `P1096D` (3 years)         |
+| DORA                 | `P1827D` (conservative policy, §6.7) |
+| Default              | `P90D` (platform default)  |
 
 The **Default** row applies when no profile is active, or when the active profile is
 GDPR-STANDARD or EU-AI-ACT-LIMITED-RISK (neither of which defines a retention period
@@ -2862,10 +3747,11 @@ transitions between retention periods and regulatory inspections.
 
 **After 12 months in archive:** Records MAY be permanently deleted. Deletion of
 archived records is at the operator's discretion and SHOULD be documented in the
-operator's data retention policy.
+operator's data retention policy. Permanent deletion of a chained record MUST leave a
+tombstone at its chain position, written by the maintenance path of §7.2.
 
 **Extending retention:** An operator MAY extend retention beyond the profile minimum by
-setting a higher `retention_days` value per-message or by configuring a platform-wide
+setting a higher `retention` value per-message or by configuring a platform-wide
 retention policy. Extended retention does not require protocol-level signaling — the
 operator simply retains the records for longer.
 
@@ -2880,6 +3766,9 @@ GET /.well-known/arsia/audit
 
 **Required capability:** `arsiaprotocol.audit.read` (ARSIA-Actions.md §1.4).
 
+At the Compliance and Full conformance levels, the served records carry the chain
+fields of §7.2.
+
 **Query parameters:**
 
 | Parameter              | Type    | Description                                          |
@@ -2889,11 +3778,13 @@ GET /.well-known/arsia/audit
 | `after`                | string  | RFC 3339 timestamp — return records after this time. |
 | `before`               | string  | RFC 3339 timestamp — return records before this time.|
 | `event_type`           | string  | Filter by event type (exact match).                  |
-| `compliance_profile`   | string  | Filter by compliance profile (exact match).          |
+| `compliance_profile`   | string  | Filter by compliance profile (exact match on `compliance_profile_resolved`, §7.1). |
 | `human_oversight_status` | string | Filter by oversight status (exact match).           |
 | `payment_reference`    | string  | Filter by payment reference (for asset audit — ARSIA-Assets.md §6.1.4). |
 | `limit`                | integer | Maximum records to return. Default: 100. Maximum: 1000. |
 | `after_record_id`      | string  | Cursor-based pagination — return records created after this `record_id`. |
+| `chain_id`             | string  | Return the entries of this chain — records and tombstones (§7.2) — ordered by `chain_seq` ascending. |
+| `after_chain_seq`      | integer | Cursor for queries with `chain_id` — return entries after this `chain_seq`. |
 
 **Response format:**
 
@@ -2907,7 +3798,17 @@ GET /.well-known/arsia/audit
 ```
 
 The `records` array contains `ArsiaAuditRecord` objects ordered by `processed_at`
-ascending. The `total` field contains the total number of records matching the query
+ascending. For a query with `chain_id`, it instead contains that chain's entries —
+records and tombstones — ordered by `chain_seq` ascending, and `next_cursor` holds
+the `chain_seq` of the last returned entry, to be passed as `after_chain_seq`.
+Tombstones are returned only by queries with `chain_id`. A response that contains a
+tombstone is therefore a chain response: every entry in it MUST carry `chain_id` and
+`chain_seq`, and `next_cursor`, when present, MUST be a `chain_seq`. The response schema
+enforces this structural coherence. Whether a response matches the query parameters — no
+tombstone in the response to a query without `chain_id`, and only the entries of the
+queried chain — is an obligation of the serving implementation that the response alone
+cannot show. Chained records are not limited to chain queries: at the Compliance and Full
+conformance levels every served record carries the chain fields. The `total` field contains the total number of records matching the query
 filters (regardless of `limit`). The `has_more` field indicates whether additional
 records exist beyond the current page. The `next_cursor` field, when present, contains
 the `record_id` of the last record in the current page and can be passed as
@@ -2962,30 +3863,29 @@ State operations require the following capabilities in the sender's access token
 
 #### 8.2.1 Capability Hierarchy
 
-The `arsiaprotocol.state.*` wildcard capability grants:
+The State capabilities — `arsiaprotocol.state.read`, `arsiaprotocol.state.write`,
+`arsiaprotocol.state.purge`, and `arsiaprotocol.state.snapshot` — are in the reserved
+`arsiaprotocol.` namespace and are therefore matched by exact scope entries only, per
+the single normative matching rule of ARSIA-Actions.md §1.2 (condition 3). A wildcard
+such as `arsiaprotocol.state.*` grants none of them: Authorization Servers do not
+issue it and state implementations treat it as satisfying nothing (ARSIA-Actions.md
+§1.2).
 
-- `arsiaprotocol.state.read`
-- `arsiaprotocol.state.write`
-
-The `arsiaprotocol.state.*` wildcard does NOT grant:
-
-- `arsiaprotocol.state.purge`
-- `arsiaprotocol.state.snapshot`
-
-These elevated capabilities MUST be explicitly granted in the access token's `scope`
-claim. They cannot be obtained through wildcards. This restriction is normative and
-MUST be enforced by both Authorization Servers (when issuing tokens) and by state
+`arsiaprotocol.state.purge` and `arsiaprotocol.state.snapshot` are elevated
+capabilities. They MUST be explicitly granted in the access token's `scope` claim.
+They cannot be obtained through wildcards. This restriction is normative and MUST be
+enforced by both Authorization Servers (when issuing tokens) and by state
 implementations (when validating tokens).
 
-**Rationale:** PURGE is an irreversible, destructive operation that overrides
-retention safeguards. SNAPSHOT provides access to historical data that may have been
+**Rationale:** PURGE is an irreversible, destructive operation that can remove values
+still within retention, under a recorded retention override (§3.2.2). SNAPSHOT provides access to historical data that may have been
 logically deleted. Both operations require explicit authorisation because their misuse
 has regulatory consequences.
 
-> **Note (informative).** Defence-in-depth: the non-delegable capability mechanism
-> defined in ARSIA-Actions.md §1.2 (condition 3) and §1.4 provides protocol-level
-> enforcement of this restriction at the PEP layer, complementing the Authorization
-> Server policy described above.
+> **Note (informative).** This section adds no wildcard semantics of its own: the
+> non-delegable capability mechanism of ARSIA-Actions.md §1.2 (condition 3) and §1.4
+> is the rule, enforced at the PEP layer and complemented by the Authorization Server
+> policy described above.
 
 #### 8.2.2 Capability Enforcement
 
@@ -3000,6 +3900,7 @@ enforcement procedure is:
 5. If the required capability is missing, reject the request with error code
    `"forbidden"` and details:
 
+   <!-- example: arsia-message.schema.json#/$defs/error-details-forbidden -->
    ```json
    {
      "required_capabilities": ["arsiaprotocol.state.purge"],
@@ -3013,19 +3914,46 @@ When a state operation message carries a `compliance` object in the envelope, th
 compliance metadata applies to the state entry being created or modified. The
 following inheritance rules are normative:
 
-1. **Data residency.** If the SET request envelope contains
-   `compliance.data_residency` and the `payload.args` does not contain
-   `data_residency`, the entry MUST inherit the envelope's data residency value. If
-   both are set, the `payload.args` value MUST take precedence.
+1. **Data residency.** This rule applies to entries of every scope except session
+   (§1.1).
 
-2. **Retention.** If the SET request envelope contains `compliance.retention_days` and
-   the `payload.args` does not contain `retention_days`, the entry MUST inherit the
-   envelope's retention value. If both are set, the effective retention MUST be
-   computed as:
+   *Selection.* The zone of the entry is determined as in §2.1.9. A
+   `payload.args.data_residency` present in the SET is the entry's own zone. When
+   `payload.args` does not contain it, the SET does not change an entry's own zone:
+   an entry that already has one keeps it, and an entry that has none inherits the
+   message's filled data residency value (ARSIA-Core.md §4.3.7), which includes a
+   value filled from the applied profile and not only the literal
+   `compliance.data_residency` field. Omitting `payload.args.data_residency`
+   therefore never leaves such an entry without the restriction that applies to the
+   message.
 
-   ```
-   max(payload.args.retention_days, compliance.retention_days)
-   ```
+   *Validation.* A `payload.args.data_residency` present in the SET MUST lie within
+   the residency restriction that the effective obligation resolution composes for
+   the message (ARSIA-Core.md §4.3.10.5): normalized to a set of ISO 3166-1 alpha-2
+   codes (a regional code expanded per ARSIA-Routing.md §5.2), it MUST be a subset of
+   the composed restriction. Precedence selects an equal or narrower zone; it never
+   widens what the message allows. A value that is not a subset MUST be rejected with
+   error code `"invalid_request"` and the diagnostic `obligation_conflict` on the
+   `residency` axis (ARSIA-Core.md §4.3.10.6); neither value is applied. When the
+   composed restriction is *no restriction*, any zone may be declared.
+
+   This rejection is distinct from `data_residency_violation` (§4.2.3), which reports
+   a permitted zone that the implementation cannot serve. This rule defines no
+   additional check of an entry's stored zone against the restriction of a later
+   message that carries no `payload.args.data_residency`; the restrictions that
+   already apply to that message and to the entry (§4.2; ARSIA-Core.md §4.3.6.2)
+   remain in force.
+
+2. **Retention.** This rule applies to entries of every scope except session
+   (§1.1). The value that applies to a SET is `payload.args.retention` or, when it is
+   absent, the envelope's `compliance.retention`. When the SET creates the entry, the
+   entry MUST inherit that value, which is resolved against the profile's
+   `retention_minimum` per §2.1.8: absent → profile minimum; explicitly below the
+   minimum (calendar comparison, ARSIA-Core.md §4.3.6.4.1) → the operation MUST be
+   rejected per ARSIA-Core.md §4.3.8 Rule 4. There is no silent clamping. The result
+   is preserved for the generation (§2.1.8). When the SET updates the entry, the same
+   value, when present, and the floors of the request are checked for compatibility
+   with the preserved retention (§3.1.2 rule 7); they never replace it.
 
 3. **Legal basis.** The `compliance.legal_basis` field from the envelope MUST be checked
    when `pii_classification` is `"personal"` (§5.2). The legal basis MUST NOT be stored
@@ -3034,7 +3962,10 @@ following inheritance rules are normative:
 
 4. **Audit.** If the envelope's `compliance.audit_required` is `true`, all state
    operations in that message MUST generate audit events, regardless of the
-   implementation's default audit configuration.
+   implementation's default audit configuration — **including operations on
+   session-scoped entries**: this rule takes precedence over the session-scope
+   no-audit default of §1.1. If the envelope does not set `audit_required: true`,
+   session-scoped operations generate no audit events (§1.1).
 
 5. **Compliance profile.** If the envelope references a `compliance.profile`, the
    profile's defaults MUST be applied for any compliance fields not explicitly set.
@@ -3046,8 +3977,8 @@ plus the following state-specific error codes:
 
 | Error code         | HTTP status | Description                                 |
 |--------------------|------------|----------------------------------------------|
-| `conflict`         | 409        | Optimistic concurrency conflict. The entry's current version does not match `expected_version`. |
-| `invalid_request`  | 400        | Validation failure. Details object specifies the reason (e.g., `missing_legal_basis`, `scope_mismatch`, `data_residency_violation`, `snapshot_unavailable`). |
+| `conflict`         | 409        | Optimistic concurrency conflict: a precondition (`expected_version`, `expected_generation`) does not hold for the live entry, or the key has no live entry (§3.1.2, rule 4). |
+| `invalid_request`  | 400        | Validation failure. Details object specifies the reason (e.g., `missing_legal_basis`, `scope_mismatch`, `data_residency_violation`, `obligation_conflict`, `retention_fixed`, `snapshot_unavailable`). |
 | `forbidden`        | 403        | Access denied. The requesting agent does not own the entry and has no active grant, or lacks the required capability. |
 | `payload_too_large`| 413        | The serialized value exceeds 1 MiB.          |
 | `not_implemented`  | 501        | The requested operation is not supported (e.g., SNAPSHOT when temporal storage is not available). |
@@ -3055,20 +3986,67 @@ plus the following state-specific error codes:
 
 **Conflict error details:**
 
-When a SET fails due to an optimistic concurrency conflict, the error response MUST
-include the following details:
+When a SET fails because a precondition does not hold for the live entry, the error
+response MUST include the following details: the live entry's `current_generation`
+and `current_version`, each precondition the request stated (`expected_generation`,
+`expected_version`), and the live entry's `updated_at` and `updated_by` (the agent of
+its last write):
 
+<!-- example: arsia-message.schema.json#/$defs/error-details-conflict-version -->
 ```json
 {
+  "current_generation": 2,
   "current_version": 5,
+  "expected_generation": 1,
   "expected_version": 3,
   "updated_at": "2026-03-24T15:30:00.000Z",
   "updated_by": "agent:acme.risk-assessor"
 }
 ```
 
+When the key has no live entry, the details MUST consist of `"entry_live": false` and
+each precondition the request stated, and MUST NOT include `current_generation`,
+`current_version`, `updated_at` or `updated_by`:
+
+<!-- example: arsia-message.schema.json#/$defs/error-details-conflict-absent -->
+```json
+{
+  "entry_live": false,
+  "expected_generation": 1,
+  "expected_version": 3
+}
+```
+
 This information allows the requesting agent to understand the conflict and resolve
 it (e.g., by re-reading the entry and merging the changes).
+
+**PURGE retention details:** When a PURGE is rejected because it is within retention
+and carries no `retention_override` (§3.2.2), the error details MUST consist of
+`within_retention` (`true`) and `entry_retained_until`:
+
+<!-- example: arsia-message.schema.json#/$defs/error-details-retention-override -->
+```json
+{ "within_retention": true, "entry_retained_until": "2031-04-27T14:00:00.000Z" }
+```
+
+**Fixed retention details:** When a SET that updates an entry is rejected under
+§3.1.2 rule 7, the error details MUST consist of `retention_fixed` (`true`),
+`entry_retained_until` (`created_at +` the preserved retention, or `null` when the
+generation has no retention period) and `required_retained_until` (the instant that
+the value or the floor that failed produces from the same `created_at`):
+
+<!-- example: arsia-message.schema.json#/$defs/error-details-retention-fixed -->
+```json
+{
+  "retention_fixed": true,
+  "entry_retained_until": "2027-04-27T14:00:00.000Z",
+  "required_retained_until": "2028-04-27T14:00:00.000Z"
+}
+```
+
+The absent-entry conflict details, PURGE retention details and fixed-retention details
+MAY additionally carry `localized_description` under ARSIA-Core.md §11.1; their other
+permitted members remain those specified above.
 
 ---
 
@@ -3087,7 +4065,7 @@ all tests at the applicable conformance level.
 | **description** | Verify that a state entry can be created and retrieved.            |
 | **preconditions** | Agent A has capabilities `arsiaprotocol.state.write` and `arsiaprotocol.state.read`. No entry exists at key `agent:a.test/agent/config`. |
 | **action**      | 1. Agent A sends SET with key `"agent:a.test/agent/config"`, value `{ "theme": "dark" }`, scope `"agent"`, pii_classification `"none"`. 2. Agent A sends GET with key `"agent:a.test/agent/config"`. |
-| **expected**    | GET returns a StateEntry with: `key` = `"agent:a.test/agent/config"`, `value` = `{ "theme": "dark" }`, `scope` = `"agent"`, `owner_agent_id` = `"agent:a.test"`, `pii_classification` = `"none"`, `version` = `1`, `created_at` and `updated_at` are equal and are valid RFC 3339 timestamps. |
+| **expected**    | GET returns a StateEntry with: `key` = `"agent:a.test/agent/config"`, `value` = `{ "theme": "dark" }`, `scope` = `"agent"`, `owner_agent_id` = `"agent:a.test"`, `pii_classification` = `"none"`, `generation` = `1`, `version` = `1`, `created_at` and `updated_at` are equal and are valid RFC 3339 timestamps. |
 
 ### STATE-02: DELETE hides entry from GET
 
@@ -3125,9 +4103,9 @@ all tests at the applicable conformance level.
 |-----------------|--------------------------------------------------------------------|
 | **test_id**     | `STATE-05`                                                         |
 | **description** | Verify that entries are protected during their retention period.   |
-| **preconditions** | Entry created with `retention_days` = `180`. Compliance profile is `EU-AI-ACT-HIGH-RISK` (profile `retention_days` = `180`). Entry was created less than 180 days ago. Implementation supports SNAPSHOT. |
+| **preconditions** | Entry created with `retention` = `"P6M"`. Compliance profile is `EU-AI-ACT-HIGH-RISK` (profile `retention_minimum` = `"P6M"`). Entry was created less than six calendar months ago. Implementation supports SNAPSHOT. |
 | **action**      | 1. Agent A sends DELETE for the entry. 2. Agent A sends GET for the entry. 3. Agent A sends SNAPSHOT with `as_of` = 1 second after the entry's `created_at`. |
-| **expected**    | DELETE succeeds (returns `{ "deleted": true, ... }`). GET returns `null` (entry is logically deleted). SNAPSHOT returns the entry with its original value (entry's data is still retained in temporal storage). The implementation MUST NOT physically remove the entry before 180 days from `created_at`. |
+| **expected**    | DELETE succeeds (returns `{ "deleted": true, ... }`). GET returns `null` (entry is logically deleted). SNAPSHOT returns the entry with its original value (entry's data is still retained in temporal storage). The implementation MUST NOT physically remove the entry before `created_at + P6M` (calendar arithmetic). |
 
 ### STATE-06: Data residency violation rejected
 
@@ -3157,7 +4135,7 @@ all tests at the applicable conformance level.
 | **description** | Verify that SNAPSHOT returns historical state, not current state.  |
 | **preconditions** | Implementation supports temporal storage. Entry created at T1 with value `"v1"`. Entry updated at T2 (where T2 > T1) with value `"v2"`. Agent has `arsiaprotocol.state.snapshot` capability. |
 | **action**      | Agent A sends SNAPSHOT with `as_of` = T1 + 1 second (a time between T1 and T2). |
-| **expected**    | SNAPSHOT returns the entry with value `"v1"` (the state at the requested point in time, before the T2 update). The entry's `version` in the snapshot is `1`, and `updated_at` is approximately T1. |
+| **expected**    | SNAPSHOT returns the entry with value `"v1"` (the state at the requested point in time, before the T2 update). The entry's `generation` in the snapshot is `1`, its `version` is `1`, and `updated_at` is approximately T1. |
 
 ### STATE-09: Personal data requires legal basis
 
@@ -3177,7 +4155,7 @@ all tests at the applicable conformance level.
 | **description** | Verify that SET with `expected_version` detects concurrent modifications. |
 | **preconditions** | Entry exists at key `"agent:a.test/agent/counter"` with value `{ "count": 1 }`, version `1`. |
 | **action**      | 1. Agent A reads the entry (version = 1). 2. Agent B updates the entry to `{ "count": 2 }` (version becomes 2). 3. Agent A sends SET with key `"agent:a.test/agent/counter"`, value `{ "count": 10 }`, `expected_version` = `1`. |
-| **expected**    | Agent A's SET fails with error code `"conflict"` and details `{ "current_version": 2, "expected_version": 1 }`. The entry retains Agent B's value `{ "count": 2 }` at version `2`. |
+| **expected**    | Agent A's SET fails with error code `"conflict"` and details `{ "current_generation": 1, "current_version": 2, "expected_version": 1, "updated_at": "{T}", "updated_by": "agent:b.test" }`. The entry retains Agent B's value `{ "count": 2 }` at version `2`. |
 
 ### STATE-11: Profile defaults applied when field is missing
 
@@ -3195,19 +4173,19 @@ all tests at the applicable conformance level.
 |-------------------|---------------------------------------------------------------------|
 | **test_id**       | `STATE-12`                                                          |
 | **description**   | Verify that per-message values override profile defaults            |
-| **preconditions** | Message has `compliance.profile = "EU-AI-ACT-HIGH-RISK"` and `compliance.retention_days = 365`. |
+| **preconditions** | Message has `compliance.profile = "EU-AI-ACT-HIGH-RISK"` and `compliance.retention = "P365D"`. |
 | **action**        | Receiving agent processes the message and computes `retained_until`. |
-| **expected**      | Audit record has `retained_until` = `processed_at` + 365 days (not 180). The per-message value of 365 exceeds the profile minimum of 180, so it is accepted. |
+| **expected**      | Audit record has `retained_until` = retention anchor + P365D (calendar arithmetic per ARSIA-Core.md §4.3.6.4.1), `declared_retention = "P365D"`, `effective_retention = "P365D"`, `retention_source = "per-message"`. P365D exceeds the profile minimum of P6M, so it is accepted. |
 
 ### STATE-13: MIFID-II retention floor enforced
 
 | Field             | Value                                                               |
 |-------------------|---------------------------------------------------------------------|
 | **test_id**       | `STATE-13`                                                          |
-| **description**   | Verify that MIFID-II retention floor of 1827 days is enforced       |
-| **preconditions** | Message has `compliance.profile = "MIFID-II"` and `compliance.retention_days = 365`. |
-| **action**        | Receiving agent validates retention per §8.3, Rule 2.               |
-| **expected**      | Message is rejected with error code `"invalid_request"` and `details: { "insufficient_retention": true, "required": 1827, "provided": 365 }`. |
+| **description**   | Verify that the MIFID-II retention floor of P1827D is enforced by rejection |
+| **preconditions** | Message has `compliance.profile = "MIFID-II"` and `compliance.retention = "P365D"`. |
+| **action**        | Receiving agent validates retention per ARSIA-Core.md §4.3.8 Rule 4 (profile retention floor). |
+| **expected**      | Message is rejected with error code `"invalid_request"` and details including `insufficient_retention: true`, `profile: "MIFID-II"`, `declared_retention: "P365D"`, `minimum_retention: "P1827D"`, `retention_anchor`, `declared_retained_until`, `minimum_retained_until`, `resolution_source: "per-message"`. No clamping occurs. |
 
 ### STATE-14: Audit record immutability
 
@@ -3225,9 +4203,39 @@ all tests at the applicable conformance level.
 |-------------------|---------------------------------------------------------------------|
 | **test_id**       | `STATE-15`                                                          |
 | **description**   | Verify that the audit query endpoint returns correctly filtered results |
-| **preconditions** | 20 audit records exist. 5 have `compliance_profile = "MIFID-II"`.   |
+| **preconditions** | 20 audit records exist. 5 have `compliance_profile_resolved = "MIFID-II"`. |
 | **action**        | `GET /.well-known/arsia/audit?compliance_profile=MIFID-II&limit=10` |
-| **expected**      | Response contains exactly 5 records. `has_more` is `false`. `total` is `5`. All returned records have `compliance_profile = "MIFID-II"`. |
+| **expected**      | Response contains exactly 5 records. `has_more` is `false`. `total` is `5`. All returned records have `compliance_profile_resolved = "MIFID-II"`. |
+
+### STATE-16: Recreation after DELETE starts a new generation
+
+| Field           | Value                                                              |
+|-----------------|--------------------------------------------------------------------|
+| **test_id**     | `STATE-16`                                                         |
+| **description** | Verify that recreation after DELETE starts a new generation and that a stale precondition is rejected. |
+| **preconditions** | Implementation supports temporal storage. Agent A has `arsiaprotocol.state.write` and `arsiaprotocol.state.snapshot`. |
+| **action**      | 1. Agent A sends SET for `"agent:a.test/agent/profile"` with value `"v1"` at T1, and with value `"v2"` at T2. 2. Agent A sends DELETE at T3. 3. Agent A sends SET with value `"w1"` at T4. 4. Agent A sends SET with `expected_generation` = `1` and `expected_version` = `1`. 5. Agent A sends SNAPSHOT with `as_of` between T2 and T3, and SNAPSHOT with `as_of` after T4. |
+| **expected**    | Step 3 returns `generation` `2`, `version` `1`, `created_at` approximately T4. Step 4 fails with `"conflict"` and details `{ "current_generation": 2, "current_version": 1, "expected_generation": 1, "expected_version": 1, "updated_at": "{T4}", "updated_by": "agent:a.test" }`. The first SNAPSHOT returns `generation` `1`, `version` `2`, value `"v2"`. The second SNAPSHOT returns `generation` `2`, `version` `1`, value `"w1"`; if it also returns the logically deleted earlier entry (§3.2.1), that entry carries `generation` `1` and `deleted: true`. |
+
+### STATE-17: PURGE repetition and PURGE after a later write
+
+| Field           | Value                                                              |
+|-----------------|--------------------------------------------------------------------|
+| **test_id**     | `STATE-17`                                                         |
+| **description** | Verify PURGE repetition and PURGE after a later write.             |
+| **preconditions** | Agent A owns `"agent:a.test/agent/record"` and has `arsiaprotocol.state.purge` and `arsiaprotocol.state.write` (step 3 is a SET). The entry has no retention period (no profile `retention_minimum`, no `retention`). |
+| **action**      | 1. Agent A sends PURGE for the key (new idempotency key). 2. Agent A sends PURGE for the key again (new idempotency key). 3. Agent A sends SET for the key. 4. Agent A sends PURGE for the key (new idempotency key). |
+| **expected**    | Step 2 returns the `purged_at` of step 1, and no second `state_purge` record exists. Step 3 creates an entry whose `generation` is the purged generation plus `1`. Step 4 returns a new `purged_at` and produces a second `state_purge` record carrying the generation created in step 3. |
+
+### STATE-18: PURGE within retention requires a retention override
+
+| Field           | Value                                                              |
+|-----------------|--------------------------------------------------------------------|
+| **test_id**     | `STATE-18`                                                         |
+| **description** | Verify that a PURGE of values within retention requires a retention override, determined from stored state. |
+| **preconditions** | Agent A created `"agent:a.test/agent/record"` at T0 under `compliance.profile = "MIFID-II"` (effective retention `P1827D`). Agent A has `arsiaprotocol.state.purge`. |
+| **action**      | 1. Agent A sends PURGE without `retention_override` at T0 + 30 days. 2. Agent A sends PURGE with `retention_override` `{ "reason": "gdpr_art17_erasure", "determination_ref": "DPO-2026-0042" }`. |
+| **expected**    | Step 1 fails with `"invalid_request"` and details `{ "within_retention": true, "entry_retained_until": "{T0 + P1827D}" }`; GET still returns the entry, and no `state_purge` record exists. Step 2 succeeds; its `state_purge` record carries `within_retention: true`, `entry_retained_until` = T0 + P1827D and the `retention_override` as sent, and its own retention fields are those of §7.3. |
 
 ---
 
@@ -3253,16 +4261,25 @@ These layers are cumulative. An agent must pass all four layers to perform a sta
 operation. A failure at any layer results in rejection.
 
 **Principle of least privilege.** Agents SHOULD request only the capabilities they
-need. An agent that only reads state SHOULD request `arsiaprotocol.state.read` only, not
-`arsiaprotocol.state.*`. An agent that never needs to purge data SHOULD NOT be granted
+need. An agent that only reads state SHOULD request `arsiaprotocol.state.read` only
+(wildcards within the reserved namespace satisfy nothing — ARSIA-Actions.md §1.2).
+An agent that never needs to purge data SHOULD NOT be granted
 `arsiaprotocol.state.purge`.
 
 ### 10.2 Injection and Abuse
 
 **Key injection.** The key format (§2.1.1) restricts allowed characters to
-`[a-zA-Z0-9:._/\-]`. This prevents directory traversal attacks, null byte injection,
-and other key manipulation attacks. Implementations MUST validate keys against the
-pattern before processing any operation.
+`[a-zA-Z0-9:._/\-]`, which excludes control characters, the null byte and white space.
+Implementations MUST validate keys against the pattern before processing any operation.
+The pattern does not make a key safe to use as a path: dots and slashes are allowed, and
+`agent:acme.echo-client/agent/../../other/secret` is a valid key. A key is a logical
+identifier. It has the meaning this specification gives it — the agent-id prefix, the
+scope segment and the reserved local prefixes (§2.1.1, §2.2) — and no segment has a
+meaning for a file system or for any other storage namespace: `.` and `..` are ordinary
+segments. An implementation whose backend maps keys to paths, object names or another
+hierarchical namespace MUST treat every segment as data, MUST keep each operation
+confined to the storage space authorised for that operation, whatever the key contains,
+and MUST preserve the identity of keys: different keys map to different stored objects.
 
 **Value injection.** State values are opaque JSON. Implementations MUST NOT interpret
 or execute value contents. Values MUST be treated as data, not as code or commands.
@@ -3293,10 +4310,12 @@ requesting agent, not the total number of entries in the system.
 
 ### 10.4 Encryption at Rest
 
-Implementations MUST encrypt state entry values at rest when `pii_classification` is
-`"sensitive"`. All obligations of `"personal"` apply, plus: implementations MUST use
-authenticated encryption (per §2.1.10). Implementations MUST encrypt state entry
-values at rest when `pii_classification` is `"personal"`. Implementations SHOULD
+Encryption-at-rest obligations scale with the PII classification. Implementations
+MUST encrypt state entry values at rest when `pii_classification` is `"personal"`;
+for `"sensitive"` entries all obligations of `"personal"` apply and, additionally,
+implementations MUST use **authenticated encryption** (an AEAD construction such as
+AES-GCM or ChaCha20-Poly1305 — defined here; §2.1.10 defines the classification
+levels, not the cipher requirements). Implementations SHOULD
 encrypt values at rest when `pii_classification` is `"pseudonymised"`. Encryption at
 rest for entries with `pii_classification` of `"none"` is RECOMMENDED but not
 required.
@@ -3348,10 +4367,11 @@ of entries. Several approaches are available:
 
 2. **Event sourcing.** Store every state change as an immutable event. Reconstruct
    state at any point in time by replaying events up to the desired timestamp. This
-   approach is more complex but provides a complete, immutable audit trail.
+   approach is more complex but preserves every state transition as an append-only
+   event log (tamper evidence remains bounded by §7.2).
 
-3. **Version table.** Maintain a separate table of (key, version, value, timestamp)
-   tuples. SNAPSHOT queries filter by timestamp. Simpler than event sourcing but
+3. **Version table.** Maintain a separate table of (key, generation, version, value,
+   timestamp) tuples. SNAPSHOT queries filter by timestamp. Simpler than event sourcing but
    requires periodic cleanup.
 
 4. **Object store versioning.** S3 and compatible object stores support object
@@ -3384,12 +4404,16 @@ define them as extensions under a custom payload type prefix. Batch operations M
 generate individual audit events for each affected entry — a single batch audit event
 is not sufficient for regulatory compliance.
 
-### 11.4 Hash Chain (RECOMMENDED)
+### 11.4 Hash Chain
 
-This specification RECOMMENDS a `hash_chain` field linking each audit record to its
-predecessor via SHA-256, providing tamper evidence without external infrastructure
-(§7.2). Implementations that include hash chain support enable offline tamper detection
-and cross-system audit verification.
+Audit records are linked by the hash chain of §7.2: each record's `hash_chain` commits
+to the record itself, to the previous chain value and to the chain context, providing
+bounded tamper evidence (modification, removal, insertion and reordering against an
+independently held head — see §7.2 for the construction, the verification procedure
+and the explicit exclusions) without external infrastructure. The chain is REQUIRED
+at the Compliance and Full conformance levels and RECOMMENDED at Core
+(ARSIA-Core.md §12). It enables offline tamper detection and cross-system audit
+verification; external anchoring of chain heads remains optional (§7.2).
 
 ---
 
@@ -3397,7 +4421,7 @@ and cross-system audit verification.
 
 ### 12.1 Normative References
 
-- **ARSIA-Core.md** — ARSIA Protocol Core Specification, Draft-01.1.
+- **ARSIA-Core.md** — ARSIA Protocol Core Specification, Draft-02.
   §3 (Agent Identifier Format), §4 (Message Envelope), §4.2.1 (Correlation ID),
   §4.2.2 (Expiration), §4.3.6 (Compliance Field Definition),
   §4.3.7 (Field Inheritance), §4.3.8 (Validation Rules),
@@ -3405,11 +4429,11 @@ and cross-system audit verification.
   §8.1 (HTTP/2 Transport), §8.3 (Timing),
   §9.2 (Brokered Routing — Data Residency), §11.2 (Error Codes).
 
-- **ARSIA-Identity.md** — ARSIA Identity Primitive, Draft-01.1.
+- **ARSIA-Identity.md** — ARSIA Identity Primitive, Draft-02.
   §1.2 (IdentityRecord — `owner_id`, `owner_name` for Art. 30 records),
   §2.1 (Key Pair Requirements — key management for encryption at rest).
 
-- **ARSIA-Actions.md** — ARSIA Actions Primitive, Draft-01.1.
+- **ARSIA-Actions.md** — ARSIA Actions Primitive, Draft-02.
   §1.1 (Capability Naming).
 
 - **RFC 2119** — Key words for use in RFCs to Indicate Requirement Levels.
@@ -3438,7 +4462,9 @@ and cross-system audit verification.
   - Art. 5(1)(e) — Storage limitation principle.
   - Art. 5(2) — Accountability principle.
   - Art. 6 — Lawfulness of processing.
-  - Art. 17 — Right to erasure ('right to be forgotten').
+  - Art. 17 — Right to erasure ('right to be forgotten'); Art. 17(3)(b) — compliance
+    with a legal obligation.
+  - Recital 26 — pseudonymised data.
   - Art. 20 — Right to data portability.
   - Art. 30 — Records of processing activities.
 
@@ -3446,21 +4472,52 @@ and cross-system audit verification.
   - Art. 13 — Transparency and provision of information to deployers.
   - Art. 14 — Human oversight.
   - Art. 26(6) — Obligations of deployers — automatic logging retention (6 months).
+  - Art. 113 — Entry into force and application (point (c) as amended by Regulation
+    (EU) 2026/1744).
+
+- **Regulation (EU) 2026/1744** of the European Parliament and of the Council of 8 July
+  2026 amending Regulations (EU) 2024/1689, (EU) 2018/1139 and (EU) 2023/1230 as regards
+  the simplification of the implementation of harmonised rules on artificial
+  intelligence (Digital Omnibus on AI).
+  - Art. 1(40) — Amendment of Article 113 of Regulation (EU) 2024/1689.
 
 - **MiFID II** — Directive 2014/65/EU.
-  - Art. 16(7) — Record retention for investment firms (5 years minimum).
+  - Art. 16(6) — records of all services, activities and transactions.
+  - Art. 16(7) — recording of telephone conversations and electronic communications
+    (five years; up to seven where requested by the competent authority).
+
+- **MiFIR** — Regulation (EU) No 600/2014 of the European Parliament and of the
+  Council of 15 May 2014 on markets in financial instruments.
+  - Art. 25(1) — obligation to maintain records (orders and transactions, five years).
 
 - **Common Agricultural Policy (CAP)** — Regulation (EU) 2021/2116.
   - Record-keeping requirements for agricultural subsidies and payments.
 
+- **Regulation (EU) 2025/2649** of the European Parliament and of the Council of
+  19 December 2025 amending Regulation (EU) 2021/2115 as regards the conditionality
+  system, types of intervention in the form of direct payment, types of intervention in
+  certain sectors and rural development and annual performance reports and Regulation
+  (EU) 2021/2116 as regards suspensions of payments, annual performance clearance and
+  controls and penalties.
+  - Art. 2, point (10) — Deletion of Article 54 of Regulation (EU) 2021/2116.
+  - Art. 4 — Entry into force and application.
+
 - **Commission Delegated Regulation (EU) 2017/565** — supplementing MiFID II as regards
   organisational requirements and operating conditions for investment firms.
-  - Art. 72 (retention of records — commonly cited as RTS 22).
+  - Art. 72 — retention of records: medium and form (Article 16(6) of Directive
+    2014/65/EU); sets no period.
 
 - **DORA** — Regulation (EU) 2022/2554 of the European Parliament and of the Council
   of 14 December 2022 on digital operational resilience for the financial sector.
   - Art. 17 (ICT-related incident management).
   - Art. 19 (reporting of major ICT-related incidents).
+
+- **Commission Delegated Regulation (EU) 2025/301** of 23 October 2024 supplementing
+  Regulation (EU) 2022/2554 with regard to regulatory technical standards specifying
+  the content and time limits for the initial notification of, and intermediate and
+  final report on, major ICT-related incidents, and the content of the voluntary
+  notification for significant cyber threats.
+  - Art. 5(1)(a) (time limit for the initial notification).
 
 - **PSD2** — Directive (EU) 2015/2366 of the European Parliament and of the Council of
   25 November 2015 on payment services in the internal market.

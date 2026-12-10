@@ -1,4 +1,3 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Authors
 

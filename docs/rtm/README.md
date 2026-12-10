@@ -1,4 +1,3 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # Requirements Traceability Matrix (RTM)
 
@@ -27,5 +26,14 @@ Each RTM uses an 8-column table:
 | Layer | Implementation layer (sdk, deployment, external, etc.) |
 | Kind | Requirement type (structural, behavioural, procedural, etc.) |
 | Requirement | Normative text |
-| Schema | Schema coverage status |
-| Vector | Test vector coverage (vector ID or gap marker) |
+| Schema | Schema referenced by the row, or `—` |
+| Vector | Test vectors cited by the row (vector IDs only), or `—` |
+
+The matrix links each requirement to the schemas and test vectors available for it. A schema
+reference names the schema that describes the structure the requirement applies to: it may
+cover only the structure of a behavioural requirement, and it does not assert that the schema
+enforces the requirement. A `—` in both columns means that no schema or test vector covers the
+row; the requirement binds the implementation, the deployment or the operator all the same.
+
+**Limit.** The matrices support a traceability claim, not a claim of complete behavioural
+coverage of the protocol.

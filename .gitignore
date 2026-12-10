@@ -15,3 +15,7 @@ docs/arsia_protocol_instructions.md
 docs/diagnostics/*
 docs/plans/*
 *.pyc
+
+# Local working files
+CLAUDE.md
+outputs/

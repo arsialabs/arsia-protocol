@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://arsiaprotocol.org/schemas/message/v1.0.json",
-  "$comment": "Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda). Licensed under Apache 2.0. See licenses/LICENSE-ARTIFACTS.md.",
+  "$id": "https://arsiaprotocol.org/schemas/v2.0/arsia-message.schema.json",
+  "$comment": "Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda). License terms: see LICENSE.md.",
   "title": "ARSIA Message",
-  "description": "Message envelope for the ARSIA Protocol v1.0. Runtime constraints not expressible in JSON Schema: (1) When a receiving agent downgrades capabilities (Actions \u00a71.3), the response MUST include effective_capabilities in payload.result. This array MUST be a subset of the original request's capabilities and MUST contain at least one capability. Enforced at runtime \u2014 schema cannot validate cross-message state. (2) Rollback requests (Actions \u00a74.2) use intent 'request' with payload.type formatted as '{action_id}/rollback'. The payload.args SHOULD include original_message_id. This is a naming convention, not a distinct wire format. (3) Long-running actions (Actions \u00a74.3) SHOULD use the asynchronous execution pattern. The initial response uses intent 'response' with payload.result containing status_url. Status polling responses are separate HTTP GET responses outside the ARSIA message envelope.",
+  "description": "Message envelope for the ARSIA Protocol wire version 2.0. Runtime constraints not expressible in JSON Schema: (1) When a receiving agent downgrades capabilities (Actions §1.3), the response MUST include effective_capabilities in payload.result. This array MUST be a subset of the original request's capabilities and MUST contain at least one capability. Enforced at runtime — schema cannot validate cross-message state. (2) Rollback requests (Actions §4.2) use intent 'request' with payload.type formatted as '{action_id}/rollback'. The payload.args SHOULD include original_message_id. This is a naming convention, not a distinct wire format. (3) Long-running actions (Actions §4.3) SHOULD use the asynchronous execution pattern. The initial response uses intent 'response' with payload.result containing status_url. Status polling responses are separate HTTP GET responses outside the ARSIA message envelope.",
   "type": "object",
   "$defs": {
     "transport-error-response": {
       "type": "object",
-      "description": "Machine-readable transport-level error body per Core \u00a711.1.1. Used for HTTP-level errors (401, 403, etc.) outside the ARSIA message envelope.",
+      "description": "Machine-readable transport-level error body per Core §11.1.1. Used for HTTP-level errors (401, 403, etc.) outside the ARSIA message envelope.",
       "required": [
         "status",
         "reason"
@@ -27,7 +27,7 @@
     },
     "error-details-forbidden": {
       "type": "object",
-      "description": "Error details for forbidden \u2014 Core \u00a76.4, \u00a711.2",
+      "description": "Error details for forbidden — Core §6.4, §11.2",
       "required": [
         "required_capabilities",
         "provided_capabilities"
@@ -51,7 +51,7 @@
     },
     "error-details-not-implemented": {
       "type": "object",
-      "description": "Error details for not_implemented \u2014 Core \u00a711.2",
+      "description": "Error details for not_implemented — Core §11.2",
       "required": [
         "supported_versions"
       ],
@@ -66,24 +66,24 @@
           "properties": {
             "min": {
               "type": "string",
-              "pattern": "^\\d+\\.\\d+$"
+              "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
             },
             "max": {
               "type": "string",
-              "pattern": "^\\d+\\.\\d+$"
+              "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
             }
           },
           "additionalProperties": false
         },
         "unsupported_type": {
           "type": "string",
-          "description": "SHOULD be included when error is due to unsupported payload type \u2014 Core \u00a711.2"
+          "description": "SHOULD be included when error is due to unsupported payload type — Core §11.2"
         }
       }
     },
     "error-details-service-unavailable-residency": {
       "type": "object",
-      "description": "Error details for service_unavailable caused by data residency violation \u2014 Core \u00a711.2, Routing \u00a71.2.2, \u00a77.3 Rule 2",
+      "description": "Error details for service_unavailable caused by data residency violation — Core §11.2, Routing §1.2.2, §7.3 Rule 2",
       "required": [
         "data_residency_violation",
         "required_zone"
@@ -102,7 +102,7 @@
               "$ref": "arsia-common.schema.json#/$defs/iso-3166-1-alpha-2"
             },
             {
-              "description": "Broker's actual jurisdiction when rejecting for zone mismatch \u2014 Routing \u00a77.3 Rule 2"
+              "description": "Broker's actual jurisdiction when rejecting for zone mismatch — Routing §7.3 Rule 2"
             }
           ]
         },
@@ -111,13 +111,13 @@
           "items": {
             "type": "string"
           },
-          "description": "Zones the implementation can serve \u2014 Routing \u00a71.2.2"
+          "description": "Zones the implementation can serve — Routing §1.2.2"
         }
       }
     },
     "error-details-certificate": {
       "type": "object",
-      "description": "Error details for certificate errors (certificate_invalid, certificate_expired, key_mismatch, certificate_revoked) \u2014 Identity \u00a76.4.3",
+      "description": "Error details for certificate errors (certificate_invalid, certificate_expired, key_mismatch, certificate_revoked) — Identity §6.4.3",
       "required": [
         "reason"
       ],
@@ -131,7 +131,7 @@
     },
     "error-details-relay-failed": {
       "type": "object",
-      "description": "Error details for broker relay failure \u2014 Routing \u00a72.3.3, \u00a77.3",
+      "description": "Error details for broker relay failure — Routing §2.3.3, §2.3.4, §7.3",
       "required": [
         "relay_failed",
         "relay_id"
@@ -147,13 +147,13 @@
               "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
             },
             {
-              "description": "Unique identifier for the relay operation"
+              "description": "Unique identifier for the relay operation in the broker's receipts and errors to the sender. attestation_id and relay_id have independent semantics; their values are not required to be equal or different (Routing §2.3.3)"
             }
           ]
         },
         "reason": {
           "type": "string",
-          "description": "Relay failure reason (e.g. relay_timeout) \u2014 Routing \u00a72.3.4"
+          "description": "Relay failure reason (e.g. relay_timeout, Routing §2.3.4; recipient_dpop_nonce, Routing §2.3.3)"
         },
         "original_error": {
           "type": "object",
@@ -166,12 +166,68 @@
               "type": "string"
             }
           }
+        },
+        "dpop_nonce": {
+          "type": "string",
+          "pattern": "^[\\x21\\x23-\\x5B\\x5D-\\x7E]+$",
+          "description": "The recipient's DPoP-Nonce value, unmodified, when the recipient answered with a DPoP nonce challenge. Syntax: nonce = 1*NQCHAR (RFC 9449 §8.1). Routing §2.3.3"
+        },
+        "dpop_nonce_htu": {
+          "type": "string",
+          "format": "uri",
+          "description": "The recipient inbox URL to which the broker forwarded — the htu of the sender's proof; identifies the server that issued dpop_nonce. Routing §2.3.3"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "recipient_dpop_nonce"
+              }
+            },
+            "required": [
+              "reason"
+            ]
+          },
+          "then": {
+            "required": [
+              "dpop_nonce",
+              "dpop_nonce_htu"
+            ]
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "dpop_nonce"
+                ]
+              },
+              {
+                "required": [
+                  "dpop_nonce_htu"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "recipient_dpop_nonce"
+              }
+            }
+          }
+        }
+      ]
     },
     "error-details-rate-limited": {
       "type": "object",
-      "description": "Error details for rate_limited \u2014 Core \u00a711.2. All fields SHOULD-level.",
+      "description": "Error details for rate_limited — Core §11.2. All fields SHOULD-level.",
       "properties": {
         "retry_after_seconds": {
           "type": "integer",
@@ -199,7 +255,7 @@
     },
     "error-details-payload-too-large": {
       "type": "object",
-      "description": "Error details for payload_too_large \u2014 Core \u00a711.2. All fields SHOULD-level.",
+      "description": "Error details for payload_too_large — Core §11.2. All fields SHOULD-level.",
       "properties": {
         "max_message_bytes": {
           "type": "integer",
@@ -213,13 +269,35 @@
     },
     "error-details-conflict-version": {
       "type": "object",
-      "description": "Error details for conflict caused by optimistic concurrency \u2014 State \u00a78.4",
+      "description": "Error details for a conflict on a live entry caused by an optimistic-concurrency precondition — State §8.4, §3.1.2 rule 4. Carries the live entry's current_generation, current_version, updated_at and updated_by, and each precondition the request stated (at least one of expected_version, expected_generation).",
       "required": [
+        "current_generation",
         "current_version",
-        "expected_version"
+        "updated_at",
+        "updated_by"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "expected_version"
+          ]
+        },
+        {
+          "required": [
+            "expected_generation"
+          ]
+        }
       ],
       "properties": {
+        "current_generation": {
+          "type": "integer",
+          "minimum": 1
+        },
         "current_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expected_generation": {
           "type": "integer",
           "minimum": 1
         },
@@ -239,9 +317,46 @@
         }
       }
     },
+    "error-details-conflict-absent": {
+      "type": "object",
+      "description": "Error details for a conditional SET on a key without a live entry — State §3.1.2 rule 4, §8.4. Consist of entry_live false and each precondition the request stated; no current_* or updated_* member and nothing that distinguishes a deleted key from a key never written. MAY also carry localized_description (Core §11.1).",
+      "required": [
+        "entry_live"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "expected_version"
+          ]
+        },
+        {
+          "required": [
+            "expected_generation"
+          ]
+        }
+      ],
+      "properties": {
+        "entry_live": {
+          "const": false
+        },
+        "expected_generation": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expected_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "localized_description": {
+          "type": "string",
+          "description": "Localized rendering of payload.error.description (Core §11.1); the English description remains authoritative. The schema permits the member: whether the originating request carried context.locale is not visible to it."
+        }
+      }
+    },
     "error-details-oversight-denied": {
       "type": "object",
-      "description": "Error details for forbidden caused by human oversight denial \u2014 Actions \u00a73.4 Path 2, \u00a76 ACTIONS-06",
+      "description": "Error details for forbidden caused by human oversight denial — Actions §3.4 Path 2, §6 ACTIONS-06",
       "required": [
         "oversight_decision",
         "approver_id",
@@ -268,7 +383,7 @@
     },
     "error-details-oversight-expired": {
       "type": "object",
-      "description": "Error details for forbidden caused by approval deadline expiry \u2014 Actions \u00a73.4 Path 3, \u00a76 ACTIONS-07",
+      "description": "Error details for forbidden caused by approval deadline expiry — Actions §3.4 Path 3, §6 ACTIONS-07",
       "required": [
         "oversight_decision",
         "deadline"
@@ -292,7 +407,7 @@
     },
     "error-details-rollback-conflict": {
       "type": "object",
-      "description": "Error details for conflict when rolling back an already rolled-back action \u2014 Actions \u00a74.2",
+      "description": "Error details for conflict when rolling back an already rolled-back action — Actions §4.2",
       "required": [
         "already_rolled_back"
       ],
@@ -305,7 +420,7 @@
     },
     "error-details-rollback-partial": {
       "type": "object",
-      "description": "Details for partial rollback response \u2014 Actions \u00a74.2",
+      "description": "Details for partial rollback response — Actions §4.2",
       "required": [
         "partial_rollback",
         "rolled_back",
@@ -334,14 +449,15 @@
     },
     "pending-approval-args": {
       "type": "object",
-      "description": "Payload args for pending_approval intent \u2014 Actions \u00a73.2",
+      "description": "Payload args for pending_approval intent — exactly the closed field set of Actions §3.2",
       "required": [
         "action_id",
         "original_request_id",
         "approval_deadline",
         "approver_capability",
         "context",
-        "risk_level"
+        "risk_level",
+        "request_payload_hash"
       ],
       "properties": {
         "action_id": {
@@ -365,7 +481,7 @@
               "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
             },
             {
-              "description": "Latest time approval will be accepted \u2014 must equal envelope expires_at"
+              "description": "Latest time approval will be accepted — must equal envelope expires_at"
             }
           ]
         },
@@ -382,24 +498,30 @@
         },
         "risk_level": {
           "type": "integer",
-          "minimum": 1,
+          "minimum": 0,
           "maximum": 10,
           "description": "Risk level from the ActionDescriptor"
         },
-        "summary": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 1024,
-          "description": "Human-readable summary of the operation for the approver. MUST be present for financial operations per ARSIA-Assets.md \u00a75.2."
+        "request_payload_hash": {
+          "allOf": [
+            {
+              "$ref": "arsia-common.schema.json#/$defs/sha256-hex"
+            },
+            {
+              "description": "SHA-256 of the original request's payload, computed as payload_hash in ARSIA-State.md §7.1; binds the approval to the parameters presented — Actions §3.2"
+            }
+          ]
         }
-      }
+      },
+      "additionalProperties": false
     },
     "approval-decision-result": {
       "type": "object",
-      "description": "Payload result for approval_decision intent (oversight) \u2014 Actions \u00a73.3",
+      "description": "Payload result for approval_decision intent (oversight) — Actions §3.3",
       "required": [
         "decision",
-        "approver_id"
+        "approver_id",
+        "request_payload_hash"
       ],
       "properties": {
         "decision": {
@@ -418,7 +540,7 @@
         "reason": {
           "type": "string",
           "maxLength": 512,
-          "description": "Human-readable explanation \u2014 RECOMMENDED when decision is denied"
+          "description": "Human-readable explanation — RECOMMENDED when decision is denied"
         },
         "conditions": {
           "type": "array",
@@ -426,12 +548,22 @@
             "type": "string"
           },
           "description": "Conditions attached to the approval"
+        },
+        "request_payload_hash": {
+          "allOf": [
+            {
+              "$ref": "arsia-common.schema.json#/$defs/sha256-hex"
+            },
+            {
+              "description": "The request_payload_hash of the pending_approval decided — Actions §3.3"
+            }
+          ]
         }
       }
     },
     "long-running-status": {
       "type": "object",
-      "description": "Status response for long-running actions \u2014 Actions \u00a74.3",
+      "description": "Status response for long-running actions — Actions §4.3",
       "required": [
         "status"
       ],
@@ -444,6 +576,416 @@
             "failed"
           ],
           "description": "Current execution status"
+        }
+      }
+    },
+    "review-pending-data": {
+      "type": "object",
+      "description": "Payload data of arsiaprotocol.oversight/review-pending — Actions §3.9.3",
+      "required": [
+        "action_id",
+        "original_request_id",
+        "execution_message_id",
+        "executed_at",
+        "outcome",
+        "result_hash",
+        "obligations",
+        "review_deadline",
+        "reviewer_capability",
+        "context",
+        "risk_level"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "original_request_id": {
+          "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
+        },
+        "execution_message_id": {
+          "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
+        },
+        "executed_at": {
+          "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+        },
+        "outcome": {
+          "enum": [
+            "success",
+            "error"
+          ]
+        },
+        "result_hash": {
+          "$ref": "arsia-common.schema.json#/$defs/sha256-hex"
+        },
+        "obligations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "mode",
+              "deadline",
+              "period_source"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "enum": [
+                  "required_within_24h",
+                  "required_post_execution"
+                ]
+              },
+              "deadline": {
+                "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+              },
+              "period_source": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "arsia-audit-record.schema.json#/$defs/resolution-source"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "review_deadline": {
+          "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+        },
+        "reviewer_capability": {
+          "const": "arsiaprotocol.oversight.approve"
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "risk_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        }
+      }
+    },
+    "review-decision-data": {
+      "type": "object",
+      "description": "Payload data of arsiaprotocol.oversight/review-decision — Actions §3.9.3",
+      "required": [
+        "decision",
+        "reviewer_id",
+        "execution_message_id",
+        "result_hash",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "enum": [
+            "confirmed",
+            "objected"
+          ]
+        },
+        "reviewer_id": {
+          "$ref": "arsia-common.schema.json#/$defs/agent-id"
+        },
+        "execution_message_id": {
+          "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
+        },
+        "result_hash": {
+          "$ref": "arsia-common.schema.json#/$defs/sha256-hex"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 512
+        }
+      }
+    },
+    "review-overdue-data": {
+      "type": "object",
+      "description": "Payload data of arsiaprotocol.oversight/review-overdue — Actions §3.9.3",
+      "required": [
+        "action_id",
+        "original_request_id",
+        "execution_message_id",
+        "mode",
+        "deadline"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "action_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "original_request_id": {
+          "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
+        },
+        "execution_message_id": {
+          "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
+        },
+        "mode": {
+          "enum": [
+            "required_within_24h",
+            "required_post_execution"
+          ]
+        },
+        "deadline": {
+          "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+        }
+      }
+    },
+    "error-details-retention-override": {
+      "type": "object",
+      "description": "Error details for a PURGE rejected because it is within retention and carries no retention_override — ARSIA-State.md §3.2.2, §8.4. Consist of within_retention (true) and entry_retained_until, both determined by the implementation from stored state. MAY also carry localized_description (Core §11.1).",
+      "required": [
+        "within_retention",
+        "entry_retained_until"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "within_retention": {
+          "const": true
+        },
+        "entry_retained_until": {
+          "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+        },
+        "localized_description": {
+          "type": "string",
+          "description": "Localized rendering of payload.error.description (Core §11.1); the English description remains authoritative. The schema permits the member: whether the originating request carried context.locale is not visible to it."
+        }
+      }
+    },
+    "error-details-retention-fixed": {
+      "type": "object",
+      "description": "Error details for a SET that updates an entry and is rejected because the retention preserved for the generation is fixed — ARSIA-State.md §3.1.2 rule 7, §8.4. Consist of retention_fixed (true), entry_retained_until (created_at + the preserved retention, or null when the generation has no retention period) and required_retained_until (the instant that the value or the floor that failed produces from the same created_at). MAY also carry localized_description (Core §11.1).",
+      "required": [
+        "retention_fixed",
+        "entry_retained_until",
+        "required_retained_until"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "retention_fixed": {
+          "const": true
+        },
+        "entry_retained_until": {
+          "oneOf": [
+            {
+              "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "required_retained_until": {
+          "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+        },
+        "localized_description": {
+          "type": "string",
+          "description": "Localized rendering of payload.error.description (Core §11.1); the English description remains authoritative. The schema permits the member: whether the originating request carried context.locale is not visible to it."
+        }
+      }
+    },
+    "error-details-unknown-profile": {
+      "type": "object",
+      "description": "Error details for invalid_request: unknown profile in strict mode — Core §4.3.8 Rule 1, §4.3.10.6. Consist of unknown_profile (true). MAY also carry localized_description (Core §11.1).",
+      "required": [
+        "unknown_profile"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "unknown_profile": {
+          "const": true
+        },
+        "localized_description": {
+          "type": "string",
+          "description": "Localized rendering of payload.error.description (Core §11.1); the English description remains authoritative. The schema permits the member: whether the originating request carried context.locale is not visible to it."
+        }
+      }
+    },
+    "error-details-missing-legal-basis": {
+      "type": "object",
+      "description": "Error details for invalid_request: personal data without a legal basis — Core §4.3.8 Rule 2, §4.3.10.6; ARSIA-State.md §5.2. Consist of missing_legal_basis (true) and, for a SET of a personal or sensitive entry, OPTIONAL pii_classification, the classification of the entry the SET declares. MAY also carry localized_description (Core §11.1).",
+      "required": [
+        "missing_legal_basis"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "missing_legal_basis": {
+          "const": true
+        },
+        "pii_classification": {
+          "enum": [
+            "personal",
+            "sensitive"
+          ],
+          "description": "The pii_classification of the entry the SET declares (ARSIA-State.md §5.2)."
+        },
+        "localized_description": {
+          "type": "string",
+          "description": "Localized rendering of payload.error.description (Core §11.1); the English description remains authoritative. The schema permits the member: whether the originating request carried context.locale is not visible to it."
+        }
+      }
+    },
+    "error-details-high-risk-missing-oversight": {
+      "type": "object",
+      "description": "Error details for invalid_request: high-risk oversight restriction unmet — Core §4.3.8 Rule 3, §4.3.10.6. Consist of high_risk_missing_oversight (true), declared (the declared human_oversight value or null) and sources (the requirement sources). MAY also carry localized_description (Core §11.1).",
+      "required": [
+        "high_risk_missing_oversight",
+        "declared",
+        "sources"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "high_risk_missing_oversight": {
+          "const": true
+        },
+        "declared": {
+          "oneOf": [
+            {
+              "$ref": "arsia-compliance-field.schema.json#/properties/human_oversight"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "arsia-audit-record.schema.json#/$defs/resolution-source"
+          }
+        },
+        "localized_description": {
+          "type": "string",
+          "description": "Localized rendering of payload.error.description (Core §11.1); the English description remains authoritative. The schema permits the member: whether the originating request carried context.locale is not visible to it."
+        }
+      }
+    },
+    "error-details-insufficient-retention": {
+      "type": "object",
+      "description": "Error details for invalid_request: declared retention below the profile floor — Core §4.3.8 Rule 4, §4.3.10.6. Consist of the eight members of Rule 4. MAY also carry localized_description (Core §11.1).",
+      "required": [
+        "insufficient_retention",
+        "profile",
+        "declared_retention",
+        "minimum_retention",
+        "retention_anchor",
+        "declared_retained_until",
+        "minimum_retained_until",
+        "resolution_source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "insufficient_retention": {
+          "const": true
+        },
+        "profile": {
+          "type": "string"
+        },
+        "declared_retention": {
+          "type": "string",
+          "pattern": "^P(?=[0-9])([0-9]+Y)?([0-9]+M)?([0-9]+D)?$"
+        },
+        "minimum_retention": {
+          "type": "string",
+          "pattern": "^P(?=[0-9])([0-9]+Y)?([0-9]+M)?([0-9]+D)?$"
+        },
+        "retention_anchor": {
+          "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+        },
+        "declared_retained_until": {
+          "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+        },
+        "minimum_retained_until": {
+          "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+        },
+        "resolution_source": {
+          "const": "per-message"
+        },
+        "localized_description": {
+          "type": "string",
+          "description": "Localized rendering of payload.error.description (Core §11.1); the English description remains authoritative. The schema permits the member: whether the originating request carried context.locale is not visible to it."
+        }
+      }
+    },
+    "error-details-classification-escalation": {
+      "type": "object",
+      "description": "Error details for invalid_request: classification escalation — Core §4.3.8 Rule 6, §4.3.10.6. Consist of classification_escalation (true). MAY also carry localized_description (Core §11.1).",
+      "required": [
+        "classification_escalation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "classification_escalation": {
+          "const": true
+        },
+        "localized_description": {
+          "type": "string",
+          "description": "Localized rendering of payload.error.description (Core §11.1); the English description remains authoritative. The schema permits the member: whether the originating request carried context.locale is not visible to it."
+        }
+      }
+    },
+    "error-details-sensitive-requires-art9-basis": {
+      "type": "object",
+      "description": "Error details for invalid_request: special-category data without an Art. 9(2) basis — Core §4.3.8 Rule 8, §4.3.10.6. Consist of sensitive_requires_art9_basis (true). MAY also carry localized_description (Core §11.1).",
+      "required": [
+        "sensitive_requires_art9_basis"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "sensitive_requires_art9_basis": {
+          "const": true
+        },
+        "localized_description": {
+          "type": "string",
+          "description": "Localized rendering of payload.error.description (Core §11.1); the English description remains authoritative. The schema permits the member: whether the originating request carried context.locale is not visible to it."
+        }
+      }
+    },
+    "error-details-obligation-conflict": {
+      "type": "object",
+      "description": "Error details for invalid_request: any other obligation conflict — Core §4.3.10.5, §4.3.10.6. Consist of obligation_conflict (true), axis, declared, required and sources. MAY also carry localized_description (Core §11.1).",
+      "required": [
+        "obligation_conflict",
+        "axis",
+        "declared",
+        "required",
+        "sources"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "obligation_conflict": {
+          "const": true
+        },
+        "axis": {
+          "enum": [
+            "oversight",
+            "audit",
+            "explainability",
+            "retention",
+            "residency"
+          ]
+        },
+        "declared": {},
+        "required": {},
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "arsia-audit-record.schema.json#/$defs/resolution-source"
+          }
+        },
+        "localized_description": {
+          "type": "string",
+          "description": "Localized rendering of payload.error.description (Core §11.1); the English description remains authoritative. The schema permits the member: whether the originating request carried context.locale is not visible to it."
         }
       }
     }
@@ -459,14 +1001,13 @@
   "additionalProperties": false,
   "properties": {
     "v": {
-      "type": "string",
-      "pattern": "^\\d+\\.\\d+$",
-      "description": "Protocol version"
+      "const": "2.0",
+      "description": "Protocol version — this schema validates the 2.0 wire exactly (Core §4.1.1 version handling model)"
     },
     "id": {
       "type": "string",
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-      "description": "Message identifier (UUID v4)"
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+      "description": "Message identifier (UUID v4) Uppercase hex accepted; implementations SHOULD produce lowercase (Core §4.1.2)."
     },
     "ts": {
       "allOf": [
@@ -511,7 +1052,18 @@
           "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
         },
         {
-          "description": "Correlation identifier for request-response pairs (UUID v4)"
+          "description": "Correlation identifier: the id of the message this message directly replies to (its immediate causal parent), per Core §4.2.1"
+        }
+      ]
+    },
+    "root_request_id": {
+      "allOf": [
+        {
+          "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
+        },
+        {
+          "$comment": "Draft-02: REQUIRED whenever correlation_id is required; the conditional requirement is enforced from the v2 vector regeneration onward (Core §4.2.4)",
+          "description": "Root request identifier: the id of the request that initiated the interaction, per Core §4.2.4"
         }
       ]
     },
@@ -527,7 +1079,7 @@
     },
     "min_v": {
       "type": "string",
-      "pattern": "^\\d+\\.\\d+$",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
       "description": "Minimum protocol version supported"
     },
     "capabilities": {
@@ -571,11 +1123,19 @@
       "properties": {
         "trace_id": {
           "type": "string",
-          "pattern": "^[0-9a-f]{32}$"
+          "pattern": "^[0-9a-f]{32}$",
+          "not": {
+            "const": "00000000000000000000000000000000"
+          },
+          "description": "W3C Trace Context trace-id: 32 lowercase hex characters; the all-zero value is invalid. ARSIA-Core.md §4.3.3."
         },
         "span_id": {
           "type": "string",
-          "pattern": "^[0-9a-f]{16}$"
+          "pattern": "^[0-9a-f]{16}$",
+          "not": {
+            "const": "0000000000000000"
+          },
+          "description": "W3C Trace Context parent-id (span id): 16 lowercase hex characters; the all-zero value is invalid. ARSIA-Core.md §4.3.3."
         },
         "flags": {
           "type": "integer",
@@ -617,15 +1177,16 @@
         },
         "encrypted": {
           "type": "boolean",
-          "default": false
+          "default": false,
+          "description": "Whether `payload` is a JWE Compact Serialization string (Core §5.3). When true, the requirements on the payload are validated on the decrypted view: the envelope with `payload` replaced by the decrypted object and `encrypted` taken as false."
         },
         "enc_alg": {
           "type": "string",
-          "description": "JWE key agreement algorithm (Core \u00a75.3). RECOMMENDED: ECDH-ES. Also permitted: ECDH-ES+A256KW (MAY), RSA-OAEP-256 (MAY). Implementations SHOULD default to ECDH-ES unless interoperability requires an alternative."
+          "description": "JWE key agreement algorithm (Core §5.3). RECOMMENDED: ECDH-ES. Also permitted: ECDH-ES+A256KW (MAY), RSA-OAEP-256 (MAY). Implementations SHOULD default to ECDH-ES unless interoperability requires an alternative."
         },
         "enc_method": {
           "type": "string",
-          "description": "JWE content encryption algorithm (Core \u00a75.3). The only defined value is A256GCM. Future spec versions may define additional methods."
+          "description": "JWE content encryption algorithm (Core §5.3). The only defined value is A256GCM. Future spec versions may define additional methods."
         }
       },
       "allOf": [
@@ -653,164 +1214,8 @@
       ]
     },
     "compliance": {
-      "type": "object",
-      "description": "Compliance metadata for this message. See arsia-compliance-field.schema.json for the full definition. additionalProperties is enabled by design to support profile-specific extension fields.",
-      "additionalProperties": true,
-      "properties": {
-        "profile": {
-          "type": "string"
-        },
-        "data_residency": {
-          "$ref": "arsia-common.schema.json#/$defs/iso-3166-1-alpha-2"
-        },
-        "audit_required": {
-          "type": "boolean"
-        },
-        "retention_days": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "human_oversight": {
-          "type": "string",
-          "enum": [
-            "not_required",
-            "required_before_execution",
-            "required_within_24h",
-            "required_post_execution"
-          ]
-        },
-        "explainability_required": {
-          "type": "boolean"
-        },
-        "pii_involved": {
-          "type": "boolean"
-        },
-        "legal_basis": {
-          "type": "string",
-          "enum": [
-            "consent",
-            "contract",
-            "legal_obligation",
-            "vital_interests",
-            "public_task",
-            "legitimate_interests",
-            "explicit_consent",
-            "employment_social_security",
-            "vital_interests_incapacity",
-            "legitimate_activities",
-            "manifestly_public",
-            "legal_claims",
-            "substantial_public_interest",
-            "health_medicine",
-            "public_health",
-            "archiving_research"
-          ]
-        },
-        "ai_system_classification": {
-          "type": "string",
-          "enum": [
-            "minimal-risk",
-            "limited-risk",
-            "high-risk",
-            "unacceptable-risk"
-          ]
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "pii_involved": {
-                "const": true
-              }
-            },
-            "required": [
-              "pii_involved"
-            ]
-          },
-          "then": {
-            "required": [
-              "legal_basis"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "profile": {
-                "const": "MIFID-II"
-              }
-            },
-            "required": [
-              "profile"
-            ]
-          },
-          "then": {
-            "properties": {
-              "retention_days": {
-                "minimum": 1827
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "profile": {
-                "const": "PAC-AGRICULTURE"
-              }
-            },
-            "required": [
-              "profile"
-            ]
-          },
-          "then": {
-            "properties": {
-              "retention_days": {
-                "minimum": 1096
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "profile": {
-                "const": "DSA-VLOP"
-              }
-            },
-            "required": [
-              "profile"
-            ]
-          },
-          "then": {
-            "properties": {
-              "retention_days": {
-                "minimum": 730
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "profile": {
-                "const": "DORA"
-              }
-            },
-            "required": [
-              "profile"
-            ]
-          },
-          "then": {
-            "properties": {
-              "retention_days": {
-                "minimum": 1827
-              }
-            }
-          }
-        }
-      ]
+      "$ref": "arsia-compliance-field.schema.json",
+      "description": "Compliance metadata (Core §4.3.6) — single source: arsia-compliance-field.schema.json (Draft-02 dedup; envelope-level cross-field rules remain in this schema's allOf)"
     },
     "payload": {
       "oneOf": [
@@ -826,13 +1231,17 @@
             },
             "version": {
               "type": "string",
-              "pattern": "^\\d+\\.\\d+$"
+              "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
             },
             "args": {},
             "result": {},
             "data": {},
             "explanation": {
               "$ref": "arsia-explanation.schema.json"
+            },
+            "obligation_resolution": {
+              "$ref": "arsia-audit-record.schema.json#/$defs/obligation-resolution",
+              "description": "Executor provenance — the effective obligation resolution computed by the executing agent (Core §4.4.8). Not a content field."
             }
           },
           "not": {
@@ -903,7 +1312,7 @@
                       "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9-]*)+$"
                     }
                   ],
-                  "description": "Standard ARSIA error code or application-specific code in reverse domain notation. Standard codes use snake_case (e.g. invalid_request). Custom codes use dot-separated reverse domain notation with hyphens (e.g. com.example.insufficient-funds). Per ARSIA-Core.md \u00a711.2."
+                  "description": "Standard ARSIA error code or application-specific code in reverse domain notation. Standard codes use snake_case (e.g. invalid_request). Custom codes use dot-separated reverse domain notation with hyphens (e.g. com.example.insufficient-funds). Per ARSIA-Core.md §11.2."
                 },
                 "description": {
                   "type": "string"
@@ -1074,8 +1483,9 @@
                         "const": "conflict"
                       },
                       "details": {
+                        "type": "object",
                         "required": [
-                          "current_version"
+                          "entry_live"
                         ]
                       }
                     },
@@ -1087,7 +1497,301 @@
                   "then": {
                     "properties": {
                       "details": {
+                        "$ref": "#/$defs/error-details-conflict-absent"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "code": {
+                        "const": "conflict"
+                      },
+                      "details": {
+                        "type": "object",
+                        "anyOf": [
+                          {
+                            "required": [
+                              "current_generation"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "current_version"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "expected_generation"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "expected_version"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "updated_at"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "updated_by"
+                            ]
+                          }
+                        ],
+                        "not": {
+                          "required": [
+                            "entry_live"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "details"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "details": {
                         "$ref": "#/$defs/error-details-conflict-version"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "code": {
+                        "const": "invalid_request"
+                      },
+                      "details": {
+                        "type": "object",
+                        "required": [
+                          "within_retention"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "details"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "details": {
+                        "$ref": "#/$defs/error-details-retention-override"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "code": {
+                        "const": "invalid_request"
+                      },
+                      "details": {
+                        "type": "object",
+                        "required": [
+                          "retention_fixed"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "details"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "details": {
+                        "$ref": "#/$defs/error-details-retention-fixed"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "code": {
+                        "const": "invalid_request"
+                      },
+                      "details": {
+                        "type": "object",
+                        "required": [
+                          "unknown_profile"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "details"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "details": {
+                        "$ref": "#/$defs/error-details-unknown-profile"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "code": {
+                        "const": "invalid_request"
+                      },
+                      "details": {
+                        "type": "object",
+                        "required": [
+                          "missing_legal_basis"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "details"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "details": {
+                        "$ref": "#/$defs/error-details-missing-legal-basis"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "code": {
+                        "const": "invalid_request"
+                      },
+                      "details": {
+                        "type": "object",
+                        "required": [
+                          "high_risk_missing_oversight"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "details"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "details": {
+                        "$ref": "#/$defs/error-details-high-risk-missing-oversight"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "code": {
+                        "const": "invalid_request"
+                      },
+                      "details": {
+                        "type": "object",
+                        "required": [
+                          "insufficient_retention"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "details"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "details": {
+                        "$ref": "#/$defs/error-details-insufficient-retention"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "code": {
+                        "const": "invalid_request"
+                      },
+                      "details": {
+                        "type": "object",
+                        "required": [
+                          "classification_escalation"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "details"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "details": {
+                        "$ref": "#/$defs/error-details-classification-escalation"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "code": {
+                        "const": "invalid_request"
+                      },
+                      "details": {
+                        "type": "object",
+                        "required": [
+                          "sensitive_requires_art9_basis"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "details"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "details": {
+                        "$ref": "#/$defs/error-details-sensitive-requires-art9-basis"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "code": {
+                        "const": "invalid_request"
+                      },
+                      "details": {
+                        "type": "object",
+                        "required": [
+                          "obligation_conflict"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "details"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "details": {
+                        "$ref": "#/$defs/error-details-obligation-conflict"
                       }
                     }
                   }
@@ -1244,6 +1948,10 @@
                   }
                 }
               ]
+            },
+            "obligation_resolution": {
+              "$ref": "arsia-audit-record.schema.json#/$defs/obligation-resolution",
+              "description": "Executor provenance — the effective obligation resolution computed by the executing agent (Core §4.4.8). Not a content field."
             }
           }
         },
@@ -1252,6 +1960,29 @@
           "description": "JWE compact serialization when security.encrypted = true"
         }
       ]
+    },
+    "authorization": {
+      "type": "object",
+      "description": "Authorization binding per Core §4.3.9: hash-binds the signed envelope to the sender's end-to-end access token. REQUIRED when compliance.data_residency is set (runtime rule; enforced with the v2 regeneration).",
+      "required": [
+        "token_hash",
+        "proof_type"
+      ],
+      "properties": {
+        "token_hash": {
+          "type": "string",
+          "pattern": "^sha-256:[0-9a-f]{64}$",
+          "description": "SHA-256 over the exact octets of the presented access token"
+        },
+        "proof_type": {
+          "type": "string",
+          "enum": [
+            "bearer",
+            "dpop"
+          ]
+        }
+      },
+      "additionalProperties": false
     }
   },
   "allOf": [
@@ -1286,7 +2017,8 @@
       },
       "then": {
         "required": [
-          "correlation_id"
+          "correlation_id",
+          "root_request_id"
         ]
       }
     },
@@ -1303,7 +2035,8 @@
       },
       "then": {
         "required": [
-          "correlation_id"
+          "correlation_id",
+          "root_request_id"
         ]
       }
     },
@@ -1316,7 +2049,25 @@
         },
         "required": [
           "intent"
-        ]
+        ],
+        "not": {
+          "properties": {
+            "security": {
+              "type": "object",
+              "properties": {
+                "encrypted": {
+                  "const": true
+                }
+              },
+              "required": [
+                "encrypted"
+              ]
+            }
+          },
+          "required": [
+            "security"
+          ]
+        }
       },
       "then": {
         "properties": {
@@ -1342,7 +2093,8 @@
       },
       "then": {
         "required": [
-          "correlation_id"
+          "correlation_id",
+          "root_request_id"
         ]
       }
     },
@@ -1360,7 +2112,8 @@
       "then": {
         "required": [
           "expires_at",
-          "correlation_id"
+          "correlation_id",
+          "root_request_id"
         ]
       }
     },
@@ -1415,35 +2168,6 @@
           "compliance": {
             "required": [
               "legal_basis"
-            ]
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "compliance": {
-            "type": "object",
-            "properties": {
-              "ai_system_classification": {
-                "const": "high-risk"
-              }
-            },
-            "required": [
-              "ai_system_classification"
-            ]
-          }
-        },
-        "required": [
-          "compliance"
-        ]
-      },
-      "then": {
-        "properties": {
-          "compliance": {
-            "required": [
-              "human_oversight"
             ]
           }
         }
@@ -1830,51 +2554,6 @@
     {
       "if": {
         "properties": {
-          "intent": {
-            "const": "pending_approval"
-          },
-          "payload": {
-            "type": "object",
-            "properties": {
-              "args": {
-                "type": "object",
-                "properties": {
-                  "action_id": {
-                    "pattern": "^arsiaprotocol\\.assets/"
-                  }
-                },
-                "required": [
-                  "action_id"
-                ]
-              }
-            },
-            "required": [
-              "args"
-            ]
-          }
-        },
-        "required": [
-          "intent",
-          "payload"
-        ]
-      },
-      "then": {
-        "properties": {
-          "payload": {
-            "properties": {
-              "args": {
-                "required": [
-                  "summary"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
           "payload": {
             "type": "object",
             "properties": {
@@ -1911,113 +2590,417 @@
           }
         }
       }
-    }
-  ],
-  "examples": [
+    },
     {
-      "v": "1.0",
-      "id": "550e8400-e29b-41d4-a716-446655440000",
-      "ts": "2026-03-24T10:15:30.000Z",
-      "from": "agent:acme.billing",
-      "to": "agent:acme.payments",
-      "intent": "request",
-      "expires_at": "2026-03-24T10:16:00.000Z",
-      "capabilities": [
-        "payments.charge"
-      ],
-      "payload": {
-        "type": "com.acme.payments/charge",
-        "args": {
-          "amount": 100.0,
-          "currency": "EUR"
-        }
+      "$comment": "Core §4.3.8 Rule 8: a SET of a sensitive entry that declares a legal basis declares an Art. 9(2) ground (an absent basis is Rule 2 / State §5.2)",
+      "if": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "arsiaprotocol.state/set"
+              },
+              "args": {
+                "type": "object",
+                "properties": {
+                  "pii_classification": {
+                    "const": "sensitive"
+                  }
+                },
+                "required": [
+                  "pii_classification"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "args"
+            ]
+          },
+          "compliance": {
+            "type": "object",
+            "required": [
+              "legal_basis"
+            ]
+          }
+        },
+        "required": [
+          "payload",
+          "compliance"
+        ]
       },
-      "security": {
-        "alg": "EdDSA",
-        "kid": "agent:acme.billing#key1",
-        "sig": "base64url-encoded-signature-placeholder"
+      "then": {
+        "properties": {
+          "compliance": {
+            "properties": {
+              "legal_basis": {
+                "$ref": "arsia-compliance-field.schema.json#/$defs/art9-legal-basis"
+              }
+            }
+          }
+        }
       }
     },
     {
-      "v": "1.0",
-      "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-      "ts": "2026-03-24T14:30:00.000Z",
-      "from": "agent:arsialabs.demo.risk-assessor",
-      "to": "agent:arsialabs.demo.compliance-checker",
-      "intent": "request",
-      "expires_at": "2026-03-24T14:30:30.000Z",
-      "min_v": "1.0",
-      "capabilities": [
-        "compliance.check",
-        "risk.assess"
-      ],
-      "idempotency": {
-        "key": "risk-check-2026-03-24-001",
-        "expires_at": "2026-03-24T15:30:00.000Z"
+      "$comment": "State §2.1.11: a SET carries pii_special_categories exactly when it declares a sensitive entry",
+      "if": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "arsiaprotocol.state/set"
+              },
+              "args": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "type",
+              "args"
+            ]
+          }
+        },
+        "required": [
+          "payload"
+        ]
       },
-      "context": {
-        "trace_id": "0af7651916cd43dd8448eb211c80319c",
-        "span_id": "b7ad6b7169203331",
-        "flags": 1,
-        "locale": "pt-PT",
-        "priority": 8
-      },
-      "payload": {
-        "type": "arsiaprotocol.compliance/check",
-        "version": "1.0",
-        "args": {
-          "client_id": "C-2026-0042",
-          "instrument": "equity",
-          "amount": 50000.0,
-          "currency": "EUR"
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "args": {
+                "$ref": "arsia-state-operations.schema.json#/$defs/pii-special-categories"
+              }
+            }
+          }
         }
-      },
-      "security": {
-        "alg": "EdDSA",
-        "kid": "agent:arsialabs.demo.risk-assessor#key1",
-        "sig": "base64url-encoded-signature-placeholder"
-      },
-      "compliance": {
-        "profile": "EU-AI-ACT-HIGH-RISK",
-        "data_residency": "EU",
-        "audit_required": true,
-        "retention_days": 180,
-        "human_oversight": "required_before_execution",
-        "explainability_required": true,
-        "pii_involved": true,
-        "legal_basis": "contract",
-        "ai_system_classification": "high-risk"
       }
     },
     {
-      "v": "1.0",
-      "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
-      "ts": "2026-03-24T10:15:30.500Z",
-      "from": "agent:acme.payments",
-      "to": "agent:acme.billing",
-      "intent": "error",
-      "correlation_id": "550e8400-e29b-41d4-a716-446655440000",
-      "payload": {
-        "type": "arsiaprotocol.error",
-        "error": {
-          "code": "forbidden",
-          "description": "Insufficient capabilities for requested action",
-          "details": {
-            "required_capabilities": [
-              "payments.charge",
-              "payments.refund"
+      "if": {
+        "properties": {
+          "compliance": {
+            "type": "object",
+            "required": [
+              "data_residency"
             ],
-            "provided_capabilities": [
-              "payments.charge"
+            "properties": {
+              "data_residency": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "compliance"
+        ]
+      },
+      "then": {
+        "required": [
+          "authorization"
+        ]
+      },
+      "$comment": "Core §4.3.9: authorization binding REQUIRED for residency-constrained (brokered) messages"
+    },
+    {
+      "if": {
+        "properties": {
+          "intent": {
+            "const": "request"
+          }
+        },
+        "required": [
+          "intent"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "root_request_id"
+          ]
+        }
+      },
+      "$comment": "Core §4.2.4: root_request_id MUST be absent on the interaction-initiating request"
+    },
+    {
+      "if": {
+        "properties": {
+          "intent": {
+            "const": "pending_approval"
+          }
+        },
+        "required": [
+          "intent"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "required": [
+              "obligation_resolution"
             ]
           }
         }
       },
+      "$comment": "Core §4.4.8: a pending_approval carries the executor's obligation_resolution"
+    },
+    {
+      "if": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "obligation_resolution"
+            ]
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      },
+      "then": {
+        "required": [
+          "security"
+        ]
+      },
+      "$comment": "Core §4.4.8: a message carrying obligation_resolution MUST be signed, whatever its intent"
+    },
+    {
+      "if": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "arsiaprotocol.oversight/review-pending"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      },
+      "then": {
+        "required": [
+          "correlation_id",
+          "root_request_id",
+          "security"
+        ],
+        "properties": {
+          "intent": {
+            "const": "event"
+          },
+          "payload": {
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/review-pending-data"
+              }
+            }
+          }
+        }
+      },
+      "$comment": "Actions §3.9.3 review notice"
+    },
+    {
+      "if": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "arsiaprotocol.oversight/review-decision"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      },
+      "then": {
+        "required": [
+          "correlation_id",
+          "root_request_id",
+          "security",
+          "capabilities"
+        ],
+        "properties": {
+          "intent": {
+            "const": "event"
+          },
+          "capabilities": {
+            "contains": {
+              "const": "arsiaprotocol.oversight.approve"
+            }
+          },
+          "payload": {
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/review-decision-data"
+              }
+            }
+          }
+        }
+      },
+      "$comment": "Actions §3.9.3 review decision"
+    },
+    {
+      "if": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "arsiaprotocol.oversight/review-overdue"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      },
+      "then": {
+        "required": [
+          "correlation_id",
+          "root_request_id",
+          "security"
+        ],
+        "properties": {
+          "intent": {
+            "const": "event"
+          },
+          "payload": {
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/review-overdue-data"
+              }
+            }
+          }
+        }
+      },
+      "$comment": "Actions §3.9.3 overdue notice"
+    }
+  ],
+  "examples": [
+    {
+      "v": "2.0",
+      "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "ts": "2026-03-24T10:00:00.000Z",
+      "from": "agent:acme.echo-client",
+      "to": "agent:acme.echo-server",
+      "intent": "request",
+      "expires_at": "2026-03-24T10:00:30.000Z",
+      "capabilities": [
+        "echo.ping"
+      ],
+      "payload": {
+        "type": "com.acme.echo/ping",
+        "args": {
+          "message": "hello"
+        }
+      },
       "security": {
         "alg": "EdDSA",
-        "kid": "agent:acme.payments#key1",
-        "sig": "base64url-encoded-signature-placeholder"
+        "kid": "agent:acme.echo-client#key1",
+        "sig": "OnGht3pNUzR5AQmXkaAYYjXjsNluj94ApWBXtzTjQDQB9pwmqH9PSapA9xEv7ixXQljGxhNscfO_sDLj6_5-Ag"
       }
+    },
+    {
+      "v": "2.0",
+      "id": "d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a",
+      "ts": "2026-03-24T09:00:00.000Z",
+      "from": "agent:arsialabs.demo.risk-assessor",
+      "to": "agent:arsialabs.demo.settlement-agent",
+      "intent": "request",
+      "expires_at": "2026-03-24T09:00:30.000Z",
+      "min_v": "1.0",
+      "capabilities": [
+        "assets.transfer",
+        "assets.settle"
+      ],
+      "context": {
+        "trace_id": "1bf8651916cd43dd8448eb211c80320d",
+        "span_id": "c8be7c8270314442",
+        "flags": 1,
+        "locale": "en-GB",
+        "priority": 9
+      },
+      "payload": {
+        "type": "arsiaprotocol.assets/transfer-request",
+        "version": "1.0",
+        "args": {
+          "asset_type": "equity",
+          "isin": "DE0007164600",
+          "quantity": 100,
+          "unit_price": 85.42,
+          "currency": "EUR",
+          "counterparty": "agent:arsialabs.demo.clearing-house"
+        }
+      },
+      "compliance": {
+        "profile": "MIFID-II",
+        "data_residency": "EU",
+        "audit_required": true,
+        "human_oversight": "required_before_execution",
+        "explainability_required": true,
+        "pii_involved": true,
+        "legal_basis": "contract",
+        "ai_system_classification": "high-risk",
+        "retention": "P1827D"
+      },
+      "security": {
+        "alg": "EdDSA",
+        "kid": "agent:arsialabs.demo.risk-assessor#key1",
+        "sig": "VF_2U9xDD94lyMPKfe3HPD56Aoj7XFyAylgRI4Zb5ZHQWu-nuYQrnh1qdE6qQFOL-EFYkn5oBRmxPs-NINLEAw"
+      },
+      "authorization": {
+        "token_hash": "sha-256:0a9e678b24f71692b71b6dfaec666f9856859b9934218d8a022806c85512b068",
+        "proof_type": "bearer"
+      }
+    },
+    {
+      "v": "2.0",
+      "id": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "ts": "2026-03-24T10:00:01.000Z",
+      "from": "agent:arsialabs.demo.compliance-checker",
+      "to": "agent:acme.echo-client",
+      "intent": "response",
+      "correlation_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "payload": {
+        "type": "com.acme.echo/ping",
+        "result": {
+          "echo": "hello",
+          "server_ts": "2026-03-24T10:00:00.500Z"
+        }
+      },
+      "security": {
+        "alg": "EdDSA",
+        "kid": "agent:arsialabs.demo.compliance-checker#key1",
+        "sig": "_kKuFPNFPHMtbljc9CCcStSI1R-fMKateuxqyYNJ_MuOuvdP9k5ZdVAFdKWxnVeJXLi5ev8WtuvLbtwy3IcxAA"
+      },
+      "root_request_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
     }
   ]
 }

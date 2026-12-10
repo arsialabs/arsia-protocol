@@ -1,15 +1,14 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA-Actions — Actions Primitive Specification
 
 **Protocol:** ARSIA Protocol
-**Version:** 1.0
+**Version:** 2.0
 **Status:** Draft
 **Authors:**
 - Kirk Patrick (Arsia Labs) — kirk@arsialabs.ai
 - Greici Savoldi (Arsia Labs) — greici@arsialabs.ai
 
-**Draft-01.1 | September 2026 | References: ARSIA-Core.md §4.1 (intent enum), §4.2 (conditional
+**Draft-02 | July 2026 | References: ARSIA-Core.md §4.1 (intent enum), §4.2 (conditional
 required fields), §4.4 (payload structure), §6.4 (capability enforcement)**
 **Arsia Labs — arsiaprotocol.org**
 
@@ -35,13 +34,13 @@ accountability.
 
 ## Status of This Memo
 
-This document specifies Draft-01.1 of the ARSIA Actions Primitive. This specification is
+This document specifies Draft-02 of the ARSIA Actions Primitive. This specification is
 a working draft published by Arsia Labs for review and comment. Implementors should
 expect breaking changes between draft revisions.
 
 The canonical location for this specification is:
 
-    https://arsiaprotocol.org/spec/actions/draft-01
+    https://arsiaprotocol.org/spec/actions/draft-02
 
 Comments and issues should be directed to:
 
@@ -53,8 +52,10 @@ Comments and issues should be directed to:
 
 Copyright (c) 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda).
 This specification is licensed under the Creative Commons
-Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0).
-See LICENSE-SPEC.md for full terms.
+Attribution-NonCommercial-NoDerivatives 4.0 International License
+(CC BY-NC-ND 4.0), with the additional permissions stated in
+[LICENSE-SPEC.md](../licenses/LICENSE-SPEC.md).
+Source: https://github.com/arsialabs/arsia-protocol
 
 ---
 
@@ -64,7 +65,7 @@ See LICENSE-SPEC.md for full terms.
    1. [Capability Naming](#11-capability-naming)
    2. [Capability Hierarchy](#12-capability-hierarchy)
    3. [Capability Downgrading](#13-capability-downgrading)
-   4. [Reserved System Capabilities](#14-reserved-system-capabilities)
+   4. [Reserved System Capabilities](#14-reserved-system-capabilities-normative-registry)
 2. [Action Registry](#2-action-registry)
    1. [Action Descriptor](#21-action-descriptor)
    2. [Risk Level to EU AI Act Mapping](#22-risk-level-to-eu-ai-act-mapping)
@@ -77,8 +78,9 @@ See LICENSE-SPEC.md for full terms.
    4. [Execution After Approval](#34-execution-after-approval)
    5. [Audit Trail for Oversight](#35-audit-trail-for-oversight)
    6. [Multiple Approval Levels (OPTIONAL)](#36-multiple-approval-levels-optional)
-   7. [Execution Without Oversight](#37-execution-without-oversight)
+   7. [Execution Without Prior Approval](#37-execution-without-prior-approval)
    8. [Implementation Guidance: Approval Rate Management](#38-implementation-guidance-approval-rate-management)
+   9. [Post-Execution Review](#39-post-execution-review)
 4. [Action Execution Semantics](#4-action-execution-semantics)
    1. [Execution Lifecycle States](#41-execution-lifecycle-states)
    2. [Rollback (Reversible Actions)](#42-rollback-reversible-actions)
@@ -158,7 +160,7 @@ capabilities are used in access token scopes to grant broad access (§1.2).
 arsiaprotocol.broker.relay
 ```
 
-A multi-segment capability in the reserved `arsia` namespace. This capability grants
+A multi-segment capability in the reserved `arsiaprotocol.` namespace. This capability grants
 authority to relay messages as a Compliance Broker (ARSIA-Routing.md §7).
 
 ```
@@ -173,7 +175,7 @@ payments.charge
 ```
 
 An application-defined capability for initiating payment charges. Application developers
-define their own capability namespaces outside the reserved `arsia` prefix.
+define their own capability namespaces outside the reserved `arsiaprotocol.` prefix.
 
 ```
 eu.mifid.risk.assess
@@ -247,12 +249,16 @@ only if one of the following conditions holds:
    expression `^{P}\..*$` where `{P}` is the literal prefix with any regex-special
    characters escaped.
 
-3. **Non-delegable exception.** If `R` is designated as non-delegable (§1.4), then
-   `S` satisfies `R` if and only if condition 1 holds (exact match). Wildcard
-   matching (condition 2) MUST NOT satisfy a non-delegable capability. A token scope
-   entry `arsiaprotocol.*` does NOT satisfy a request for
-   `arsiaprotocol.state.purge`, `arsiaprotocol.state.snapshot`, or
-   `arsiaprotocol.oversight.approve`.
+3. **Reserved-namespace exception (non-delegable capabilities).** If `R` is in the
+   reserved `arsiaprotocol.` namespace (§1.4), then `S` satisfies `R` if and only
+   if condition 1 holds (exact match). Every reserved capability is non-delegable
+   in this sense: wildcard matching (condition 2) MUST NOT satisfy any
+   `arsiaprotocol.` capability. Authorization Servers MUST NOT issue scope entries
+   containing a wildcard within the reserved namespace (e.g. `arsiaprotocol.*`,
+   `arsiaprotocol.state.*`); receiving agents MUST treat such scope entries as
+   satisfying nothing. Rationale: each reserved capability carries role-restricted
+   authority (§1.4) — approver, broker, gateway, administrator — and a wildcard
+   grant would silently confer roles the Authorization Server never evaluated.
 
 **Direction of matching.** The token scope is the AUTHORITY. The message's `capabilities`
 field is the REQUEST. The receiving agent compares each requested capability against the
@@ -270,9 +276,9 @@ request.
 | `notes.read`      | `notes.read`         | ACCEPTED | Exact string match                        |
 | `notes.read`      | `notes.*`            | REJECTED | Specific scope does not grant wildcard    |
 | `notes.read`      | `notes.write`        | REJECTED | No match — different terminal segment     |
-| `arsiaprotocol.*`         | `arsiaprotocol.broker.relay` | ACCEPTED | Wildcard `arsiaprotocol.*` covers all delegable `arsiaprotocol.` capabilities |
-| `arsiaprotocol.*`         | `arsiaprotocol.state.purge` | REJECTED | Non-delegable — requires exact match (§1.4) |
-| `arsiaprotocol.*`         | `arsiaprotocol.oversight.approve` | REJECTED | Non-delegable — requires exact match (§1.4) |
+| `arsiaprotocol.*`         | `arsiaprotocol.broker.relay` | REJECTED | Reserved namespace — wildcard never satisfies `arsiaprotocol.` capabilities (condition 3) |
+| `arsiaprotocol.*`         | `arsiaprotocol.state.purge` | REJECTED | Reserved namespace — requires exact match (condition 3) |
+| `arsiaprotocol.*`         | `arsiaprotocol.oversight.approve` | REJECTED | Reserved namespace — requires exact match (condition 3) |
 | `payments.*`      | `payments.charge`    | ACCEPTED | Wildcard covers `payments.charge`         |
 | `payments.charge` | `payments.refund`    | REJECTED | Exact match fails                         |
 
@@ -326,6 +332,7 @@ agent to accept a request with reduced permissions rather than rejecting it outr
 
 **Example.** Agent A sends a request with:
 
+<!-- example: arsia-message.schema.json; partial=/v,/id,/ts,/from,/to,/intent -->
 ```json
 {
   "capabilities": ["notes.read", "notes.write", "notes.delete"]
@@ -354,18 +361,29 @@ delete operations within this interaction without issuing a new request.
 the effective capabilities that were granted. This provides auditors with visibility
 into authorization decisions.
 
-### 1.4 Reserved System Capabilities
+### 1.4 Reserved System Capabilities (Normative Registry)
 
-The following capabilities are defined by the ARSIA Protocol and use the reserved
-`arsiaprotocol.` prefix. Application-defined capabilities MUST NOT use this prefix.
-Implementations MUST recognise these capabilities and enforce their semantics as
-described below.
+This section is the **single normative registry** of capabilities in the reserved
+`arsiaprotocol.` namespace. A capability with the `arsiaprotocol.` prefix is valid if
+and only if it appears in this registry; per §1.1 Rule 5, implementations MUST reject
+capability requests using the `arsiaprotocol.` prefix for any name not registered
+here. Application-defined capabilities MUST NOT use this prefix. Implementations MUST
+recognise the registered capabilities and enforce their semantics as described below.
+
+**Extension rule.** New `arsiaprotocol.` capabilities are registered only by a
+revision of this specification. There is no runtime or out-of-band extension
+mechanism for the reserved namespace: a name not in this registry is unknown, and
+unknown reserved names are rejected — never ignored, never treated as
+application-defined. Examples and conformance materials in the ARSIA specifications
+MUST only use reserved names from this registry; illustrative application
+capabilities use unreserved names (e.g. `code.review`, `com.example.notes.read`).
 
 #### `arsiaprotocol.oversight.approve`
 
-Grants authority to issue `approval_decision` messages (§3.3). This is the most
-security-sensitive capability in the ARSIA Protocol because it controls whether
-high-risk actions proceed to execution.
+Grants authority to issue `approval_decision` messages (§3.3) and post-execution
+review decisions (§3.9.3). This is the most security-sensitive capability in the ARSIA
+Protocol because it controls whether high-risk actions proceed to execution and
+records the human review of executed actions.
 
 **Constraints:**
 
@@ -375,7 +393,8 @@ high-risk actions proceed to execution.
   that collects human input and translates it into `approval_decision` messages).
 - MUST NOT be granted to fully autonomous agents acting without human supervision.
   The purpose of this capability is to ensure that a natural person is in the decision
-  loop, as required by EU AI Act Article 14(1).
+  loop, consistent with EU AI Act Article 14(1), which applies to Annex III high-risk
+  systems from 2 December 2027.
 - The Authorization Server MUST implement additional verification before issuing
   tokens with this scope. The specific verification mechanism (e.g., multi-factor
   authentication, organizational role binding) is implementation-defined.
@@ -462,20 +481,24 @@ containing personal data. The purge mechanism is defined in ARSIA-State.md §3.2
 
 #### Non-Delegable Capabilities
 
-The following capabilities are designated as **non-delegable**. They MUST NOT be
-satisfied by wildcard matching (§1.2, condition 3). They MUST be explicitly listed in
-the access token's `scope` claim as exact strings.
+**Every capability in the reserved `arsiaprotocol.` namespace is non-delegable**
+(§1.2, condition 3): none may be satisfied by wildcard matching, and each MUST be
+explicitly listed in the access token's `scope` claim as an exact string.
+Particularly sensitive examples and their rationale:
 
 | Capability | Rationale |
 |------------|-----------|
-| `arsiaprotocol.state.purge` | Irreversible physical erasure that bypasses retention safeguards. |
+| `arsiaprotocol.state.purge` | Irreversible physical erasure; within retention only under a recorded retention override (ARSIA-State.md §3.2.2). |
 | `arsiaprotocol.state.snapshot` | Access to historical data that may have been logically deleted. |
 | `arsiaprotocol.oversight.approve` | Authorises approval of human oversight decisions for high-risk actions. |
+| `arsiaprotocol.broker.relay` | Confers the Compliance Broker role (Routing §7). |
+| `arsiaprotocol.identity.admin` | Key rotation and IdentityRecord control — identity takeover if abused. |
 
-Authorization Servers MUST NOT issue tokens that rely on wildcard expansion to grant
-non-delegable capabilities. Receiving agents (PEP) MUST reject capability requests for
-non-delegable capabilities unless the exact capability string is present in the token's
-`scope` claim.
+Authorization Servers MUST NOT issue scope entries containing a wildcard within the
+reserved namespace and MUST NOT rely on wildcard expansion to grant reserved
+capabilities. Receiving agents (PEP) MUST reject capability requests for reserved
+capabilities unless the exact capability string is present in the token's `scope`
+claim.
 
 #### `arsiaprotocol.state.snapshot`
 
@@ -487,7 +510,8 @@ defined in ARSIA-State.md §3.2.1 (forward reference).
 - Snapshots are read-only, immutable captures of state at a specific timestamp.
 - Typically granted alongside `arsiaprotocol.audit.read` for regulatory inspection workflows.
 - Snapshot responses MUST include the timestamp of the snapshot and a cryptographic
-  hash of the state data for integrity verification.
+  hash of the state data for integrity verification (construction:
+  ARSIA-State.md §3.2.1).
 
 #### `arsiaprotocol.assets.transfer.initiate`
 
@@ -558,9 +582,11 @@ non-currency escrows above an implementation-defined threshold.
 
 **Constraints:**
 
-- Only the `release_agent` specified in the EscrowConditions may release the escrow.
-  Possessing this capability alone is necessary but not sufficient — the agent's
-  identity MUST also match the `release_agent` field.
+- Only the `release_agent` specified in the EscrowConditions may release the escrow
+  (or, while the escrow is `DISPUTED`, the `arbitration_agent` — ARSIA-Assets.md §4.1
+  dispute resolution exception). Possessing this capability alone is necessary but
+  not sufficient — the agent's identity MUST also match the `release_agent` field (or
+  that `arbitration_agent`).
 - The release message MUST be signed by the releasing agent's Ed25519 key.
 
 #### `arsiaprotocol.assets.escrow.cancel`
@@ -622,6 +648,62 @@ notification mechanism is defined in ARSIA-State.md §5.7.
 
 ---
 
+#### `arsiaprotocol.echo`
+
+The ARSIA echo capability, used for connectivity checks and conformance testing
+(ARSIA-Core.md §12, Appendix A.1). A request declaring this capability asks the
+recipient to return the request payload unchanged in the response.
+
+**Constraints:**
+
+- Implementations at Core conformance level MUST support `arsiaprotocol.echo`.
+- Echo handling MUST NOT have side effects beyond standard message processing
+  (audit, idempotency); it MUST NOT read or write agent state.
+- Authorization Servers MAY grant this capability freely; it carries no elevated
+  authority.
+
+#### `arsiaprotocol.health`
+
+Grants access to an agent's health/liveness check (ARSIA-Core.md Appendix A.3). A
+request declaring this capability asks the recipient to report its operational
+status.
+
+**Constraints:**
+
+- Health responses MUST NOT disclose internal configuration, key material, or
+  deployment topology; they report liveness and protocol-level readiness only.
+- Authorization Servers MAY grant this capability freely; it carries no elevated
+  authority.
+
+#### `arsiaprotocol.onboarding.evaluate`
+
+Grants authority to evaluate onboarding requests as an Onboarding Gateway
+(ARSIA-Identity.md §7). The gateway declares this capability when processing an
+agent's onboarding flow.
+
+**Constraints:**
+
+- MUST only be granted to agents that operate as Onboarding Gateways for an
+  organisation's agent infrastructure.
+- Agents with this capability MUST apply the deny-by-default policy of
+  ARSIA-Identity.md §7 and MUST record onboarding decisions in the audit trail.
+
+#### `arsiaprotocol.broker.use`
+
+Grants authority to **submit** messages to a Compliance Broker for relay
+(ARSIA-Routing.md §2.3). This capability is intentionally distinct from
+`arsiaprotocol.broker.relay`: `broker.use` authorises an agent to *use* a broker as
+a sender; `broker.relay` authorises an agent to *operate as* a broker.
+
+**Constraints:**
+
+- Delegable: MAY be granted to any agent whose compliance context requires brokered
+  routing (e.g. `compliance.data_residency` set).
+- Possession of `broker.use` grants no authority to relay, read, or re-sign other
+  agents' messages.
+- The full brokered-authorization model, including the token audiences and the relay
+  attestation, is defined in ARSIA-Routing.md §2.3.
+
 ## 2. Action Registry
 
 The Action Registry is the mechanism through which ARSIA-conformant agents advertise
@@ -651,7 +733,8 @@ semantics.
 - **Pattern:** `^[a-zA-Z][a-zA-Z0-9]*(\.[a-zA-Z][a-zA-Z0-9]*)*(\/[a-zA-Z][a-zA-Z0-9_-]*)*$`
 - **Examples:**
   - `"com.example.notes/delete"` — Delete a note in the example.com notes service.
-  - `"arsiaprotocol.compliance/check"` — Run a compliance check (ARSIA-defined action).
+  - `"com.example.compliance/check"` — Run a compliance check (an action defined by the
+    application).
   - `"eu.mifid.risk/assess"` — Perform a MiFID II risk assessment.
   - `"com.acme.billing/create-invoice"` — Create an invoice.
 - **Constraints:** The `action_id` uniquely identifies this action within the agent's
@@ -753,11 +836,25 @@ semantics.
 
 - **Type:** boolean
 - **REQUIRED.**
-- **Constraints:** When `true`, the action MUST go through the `pending_approval` flow
-  defined in §3 before execution. The agent MUST NOT execute the action until a
-  corresponding `approval_decision` message with `decision: "approved"` is received
-  from an identity with the `arsiaprotocol.oversight.approve` capability. When `false`, the
-  action MAY be executed immediately upon successful authorization and validation.
+- **Constraints:** When `true`, the ActionDescriptor demands the oversight mode
+  `"required_before_execution"` for every invocation of the action: it is an
+  `executor-policy` requirement source (ARSIA-Core.md §4.3.10.2), and the action
+  follows the `pending_approval` flow of §3 before execution. When `false`, the
+  descriptor demands nothing. It is not a dispensation: the action still requires
+  prior approval when another source of the effective oversight set demands it
+  (§3.7).
+
+#### `post_execution_review_period` — Post-Execution Review Period
+
+- **Type:** string
+- **OPTIONAL.**
+- **Format:** ISO 8601 calendar duration per ARSIA-Core.md §4.3.6.4.
+- **Constraints:** The period within which a post-execution review required by
+  `"required_post_execution"` must be decided, counted from the execution instant with
+  the calendar arithmetic of ARSIA-Core.md §4.3.6.4.1 (§3.9.2). It is the executing
+  agent's announced review policy for the action. When absent, the action cannot be
+  executed under `"required_post_execution"` (§3.9.1). It does not apply to
+  `"required_within_24h"`, whose deadline is fixed.
 
 #### `audit_required` — Audit Requirement Flag
 
@@ -771,16 +868,35 @@ semantics.
   audit logging is OPTIONAL for this action, though the agent's compliance profile
   MAY still require it.
 
-#### `retention_days` — Audit Retention Override
+#### `retention` — Audit Retention Override
 
-- **Type:** integer
+- **Type:** string
 - **OPTIONAL.**
-- **Minimum:** 1
-- **Constraints:** When present, this value overrides the default retention period from
-  the applicable compliance profile for audit records generated by this action. This
-  field is only meaningful when `audit_required` is `true`. If absent, the retention
-  period is determined by the compliance profile. If no compliance profile is active,
-  the default retention period is 90 days.
+- **Format:** ISO 8601 calendar duration per ARSIA-Core.md §4.3.6.4 (e.g. `"P1827D"`,
+  `"P6M"`).
+- **Constraints:** When present, this value overrides the retention minimum from
+  the applicable compliance profile for audit records generated by this action —
+  upward only: a value explicitly below the profile's `retention_minimum` (calendar
+  comparison per ARSIA-Core.md §4.3.6.4.1) MUST cause the action registration or the
+  message to be rejected per ARSIA-Core.md §4.3.8 Rule 4; it is never silently
+  clamped. This field is only meaningful when `audit_required` is `true`. If absent,
+  the retention period is determined by the compliance profile. If no compliance
+  profile is active, a retention of `"P90D"` is the RECOMMENDED platform default.
+
+#### `supported_versions` — Supported Payload Versions
+
+- **Type:** array of strings
+- **OPTIONAL.** Default: `["1.0"]`.
+- **Format:** Each entry matches `^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`; entries MUST be
+  unique.
+- **Constraints:** The payload schema versions this agent accepts for this action.
+  This is the **proactive discovery surface** for action versioning (§2.4): during
+  a migration window the agent lists both versions here (e.g. `["1.0", "2.0"]`) in
+  a SINGLE descriptor entry — the version distinction is carried in
+  `payload.version`, never in `action_id`. Requests declaring a version not in
+  this list are rejected with `not_implemented` and
+  `details.supported_versions` (§2.4). Senders SHOULD consult this field before
+  invoking a non-base version rather than relying on the reactive error.
 
 #### `explainability_required` — Explainability Flag
 
@@ -810,6 +926,7 @@ semantics.
 The following example shows a complete ActionDescriptor for a MiFID II risk assessment
 action:
 
+<!-- example: arsia-action-descriptor.schema.json -->
 ```json
 {
   "action_id": "eu.mifid.risk/assess",
@@ -822,7 +939,7 @@ action:
   "optional_capabilities": ["mifid.client.read"],
   "human_oversight_required": true,
   "audit_required": true,
-  "retention_days": 1825,
+  "retention": "P1827D",
   "explainability_required": true,
   "max_execution_ms": 60000
 }
@@ -861,7 +978,7 @@ Actions in this range have moderate impact but do not approach the high-risk thr
 | `human_oversight_required` | MAY be false   | Oversight is optional at this level.     |
 | `explainability_required`  | MAY be true    | Transparency aids trust but is optional. |
 
-**EU AI Act mapping:** Limited risk — transparency obligations apply per Article 52.
+**EU AI Act mapping:** Limited risk — transparency obligations apply per Article 50.
 Agents SHOULD inform counterparties that they are interacting with an AI system.
 Actions that modify non-critical data, send non-binding notifications, or produce
 advisory outputs typically fall in this range.
@@ -885,24 +1002,29 @@ this range.
 
 #### Risk 7–8 — High Risk
 
-Actions in this range are classified as high-risk and are subject to the full set of
-EU AI Act obligations for high-risk AI systems.
+Actions in this range are classified as high-risk. The EU AI Act obligations for
+high-risk AI systems (Chapter III, Sections 2 and 3) apply from 2 December 2027 for
+Annex III systems (Article 113(c)); the protocol requirements below apply now as ARSIA
+controls.
 
 | Requirement                | Level           | Notes                                   |
 |----------------------------|-----------------|-----------------------------------------|
 | `audit_required`           | MUST be true    | Full audit trail is mandatory.          |
-| `human_oversight_required` | SHOULD be true  | Article 14 human oversight applies.     |
-| `explainability_required`  | MUST be true    | Article 13 transparency is mandatory.   |
+| `human_oversight_required` | SHOULD be true  | ARSIA control anticipating Art. 14 (from 2 Dec 2027). |
+| `explainability_required`  | MUST be true    | ARSIA control anticipating Art. 13 (from 2 Dec 2027). |
 
 **EU AI Act mapping:** High-risk per Annex III. Article 14 human oversight obligations
-apply: the AI system must be designed such that it can be effectively overseen by
-natural persons during the period in which it is in use. Article 13 transparency
-obligations apply: the system's operation must be sufficiently transparent to enable
-deployers to interpret its output. Article 17 quality management obligations apply:
-procedures for record-keeping and documentation, including logging of agent decisions
-and actions. Actions that make financial recommendations, assess risk profiles, process
-personal data for automated decision-making, or affect access to essential services
-typically fall in this range.
+apply from 2 December 2027 for Annex III systems (Article 113(c)): the AI system must
+be designed such that it can be effectively overseen by natural persons during the
+period in which it is in use. Article 13 transparency obligations apply from
+2 December 2027 for Annex III systems (Article 113(c)): the system's operation must be
+sufficiently transparent to enable deployers to interpret its output. Article 17
+quality management obligations apply from 2 December 2027 for Annex III systems
+(Article 113(c)), including systems and procedures for record-keeping of all
+relevant documentation and information (Article 17(1)(k)); the automatic recording of
+events (logs) is required by Article 12(1). Actions that make financial
+recommendations, assess risk profiles, process personal data for automated
+decision-making, or affect access to essential services typically fall in this range.
 
 #### Risk 9–10 — Critical Risk
 
@@ -992,6 +1114,11 @@ authentication. If the agent operator wishes to restrict visibility of the actio
 registry, the endpoint MAY require authentication, in which case a `401 Unauthorized`
 response MUST be returned for unauthenticated requests.
 
+**Identification.** A descriptor returned by this endpoint is identified by its
+`action_id` and the SHA-256 of its RFC 8785 canonical form. This identification is
+recorded when the descriptor acts as a requirement source (ARSIA-Core.md §4.3.10.2),
+and each published revision is retained per that section.
+
 ### 2.4 Action Versioning
 
 Actions are versioned through the combination of the `payload.type` field (ARSIA-Core.md
@@ -1018,7 +1145,8 @@ components are non-negative integers. For example: `"1.0"`, `"2.3"`, `"1.12"`.
 **Coexistence during migration.** When a major version bump occurs:
 
 - Both versions of the action MAY coexist in the action registry during a migration
-  period. The agent advertises both versions as separate ActionDescriptor entries.
+  period. The agent advertises both versions in the `supported_versions` array of the
+action's single ActionDescriptor entry (§2.1).
 - The old version's `action_id` remains unchanged. The new version's `action_id` also
   remains unchanged — the version distinction is carried in `payload.version`, not in
   `action_id`.
@@ -1026,12 +1154,15 @@ components are non-negative integers. For example: `"1.0"`, `"2.3"`, `"1.12"`.
 - The migration period SHOULD be documented in the action's `description` field.
 
 **Version negotiation.** When a requesting agent sends a message without a
-`payload.version` field, the receiving agent MUST process the message using the latest
-supported version of the action. When a `payload.version` field is present and the
+`payload.version` field, the version is exactly `"1.0"` (ARSIA-Core.md §4.4.2) — the
+receiving agent MUST process the message under version `1.0` semantics, and MUST
+respond with `not_implemented` if it no longer supports `1.0`. (Draft-01's "latest
+supported version" default was non-deterministic between peers and is removed.) When a `payload.version` field is present and the
 receiving agent does not support that version, it MUST respond with error code
 `not_implemented` (ARSIA-Core.md §11.2) and include the supported version range in the
 error details:
 
+<!-- example: arsia-message.schema.json; partial=/v,/id,/ts,/from,/to,/intent -->
 ```json
 {
   "payload": {
@@ -1060,9 +1191,9 @@ The EU AI Act (Regulation 2024/1689) establishes human oversight as a fundamenta
 requirement for high-risk AI systems. Article 14(1) states: "High-risk AI systems
 shall be designed and developed in such a way, including with appropriate
 human-machine interface tools, that they can be effectively overseen by natural persons
-during the period in which they are in use." This is not a suggestion — it is a legal
-obligation that applies to all high-risk AI systems deployed in the European Union,
-with compliance deadlines phased through 2027.
+during the period in which they are in use." This is a legal obligation for high-risk
+AI systems, applicable from 2 December 2027 for Annex III systems and from 2 August 2028
+for Annex I systems (Article 113(c)).
 
 Article 14(4) further specifies the concrete capabilities that oversight measures must
 provide. The oversight measures must enable the natural person to whom oversight is
@@ -1101,9 +1232,15 @@ through conformance testing (§6) and audit trail analysis.
 
 ### 3.2 The `pending_approval` Message
 
-When an agent receives a `request` message for an action whose ActionDescriptor has
-`human_oversight_required: true`, the agent MUST follow the procedure defined in this
-section. Deviation from this procedure is a conformance violation.
+When an agent receives a `request` message for an action whose effective oversight
+set (ARSIA-Core.md §4.3.10.5, with the `executor-policy` sources of §4.3.10.2)
+includes `"required_before_execution"`, the agent MUST follow the procedure defined
+in this section. Deviation from this procedure is a conformance violation. The
+sources that can demand prior approval are the message's declared or profile-filled
+mode, the ActionDescriptor (§2.1), the gateway CapabilityPolicy carried by the access
+token (ARSIA-Core.md §6.1) and the executing agent's risk assessment
+(ARSIA-Assets.md §5.2). A requirement from a dynamic source is communicated by the
+`pending_approval` itself, before any effect of the action.
 
 #### Step 1: Do not execute the action.
 
@@ -1121,13 +1258,14 @@ characteristics:
 
 | Field             | Value                                                         |
 |-------------------|---------------------------------------------------------------|
-| `v`               | `"1.0"` (current protocol version)                           |
+| `v`               | `"2.0"` (current protocol version)                           |
 | `id`              | A new UUID v4 (unique identifier for this pending_approval)   |
 | `ts`              | Current UTC timestamp with millisecond precision              |
 | `from`            | The receiving agent's agent-id                                |
 | `to`              | The original sender's agent-id (from the request's `from`)    |
 | `intent`          | `"pending_approval"`                                          |
-| `correlation_id`  | The `id` of the original request message                      |
+| `correlation_id`  | The `id` of the original request message (its immediate causal parent) |
+| `root_request_id` | The `id` of the original request message (ARSIA-Core.md §4.2.4) |
 | `expires_at`      | The approval deadline (see Step 3 below)                      |
 | `security`        | Signed by the receiving agent's Ed25519 key                   |
 
@@ -1141,12 +1279,14 @@ The `payload` object MUST have the following structure:
   "args": {
     "action_id": "<the action_id from the ActionDescriptor>",
     "original_request_id": "<the id of the original request message>",
-    "approval_deadline": "<RFC 3339 timestamp — latest time approval will be accepted>",
+    "approval_deadline": "<RFC 3339 timestamp — decisions received from this instant are late>",
     "approver_capability": "arsiaprotocol.oversight.approve",
     "context": "<human-readable description of what will happen if approved>",
-    "risk_level": <integer — the action's risk_level from its ActionDescriptor>
+    "risk_level": <integer — the action's risk_level from its ActionDescriptor>,
+    "request_payload_hash": "<SHA-256 of the original request's payload>"
   },
-  "explanation": <object or null — preliminary explanation if explainability_required (§5.2)>
+  "explanation": <object or null — preliminary explanation if explainability_required (§5.2)>,
+  "obligation_resolution": { <effective obligation resolution — ARSIA-Core.md §4.4.8> }
 }
 ```
 
@@ -1157,16 +1297,21 @@ action being held for approval. This tells the approver which action is pending.
 
 **`original_request_id`** (string, REQUIRED): The `id` field from the original request
 message that triggered this oversight flow. This provides traceability from the
-approval back to the originating request.
+approval back to the originating request. It MUST equal the envelope's
+`root_request_id` (ARSIA-Core.md §4.2.4); receivers MUST reject a `pending_approval`
+whose two values differ with error code `invalid_request`.
 
 **`approval_deadline`** (string, REQUIRED): An RFC 3339 timestamp with millisecond
-precision (same format as ARSIA-Core.md §4.1.3) indicating the latest time at which
-an `approval_decision` will be accepted. After this deadline, the action is
-automatically denied (§3.4). The `approval_deadline` MUST equal the `expires_at` field
-of the `pending_approval` envelope.
+precision (same format as ARSIA-Core.md §4.1.3) indicating the instant from which an
+`approval_decision` is no longer accepted: a decision is in time only when received
+strictly before it, on the executing agent's clock (§3.4). From this instant, decisions
+newly received are late. Expiry is resolved under §3.4, Path 3, after verification of
+the decisions received before the deadline and only while the flow remains pending.
+The `approval_deadline` MUST equal the `expires_at` field of the `pending_approval`
+envelope. That equality grants no extension of the deadline.
 
 **`approver_capability`** (string, REQUIRED): The capability string required to approve
-this action. For v1.0, this MUST be `"arsiaprotocol.oversight.approve"`. This field exists to
+this action. For v2.0, this MUST be `"arsiaprotocol.oversight.approve"`. This field exists to
 support future versions where different actions may require different approval
 capabilities.
 
@@ -1182,6 +1327,23 @@ the relevant capacities and limitations of the AI system.
 ActionDescriptor. This allows the approver and the oversight system to apply
 risk-appropriate handling (e.g., different UI treatments for risk 7 vs. risk 10
 actions).
+
+**`request_payload_hash`** (string, REQUIRED): The SHA-256 (lowercase hex) of the
+original request's payload, computed as `payload_hash` in ARSIA-State.md §7.1 (RFC 8785
+form, or the JWE string when encrypted). It binds the approval to the parameters
+presented to the approver: an `approval_decision` applies only to the request whose
+payload has this hash (§3.4).
+
+**Closed field set.** `payload.args` contains exactly the members defined in this
+step. A receiver MUST reject a `pending_approval` with any other member in
+`payload.args` with error code `invalid_request`.
+
+**Field definition for `payload.obligation_resolution`:**
+
+**`obligation_resolution`** (object, REQUIRED): The effective obligation resolution of
+the held request (ARSIA-Core.md §4.4.8). Its oversight axis records the
+prior-approval requirement and every source that demanded it, so the requester learns
+the effective requirement and its origin before any effect of the action.
 
 **Field definition for `payload.explanation`:**
 
@@ -1236,13 +1398,14 @@ the human oversight decision: approve or deny.
 
 | Field             | Value                                                           |
 |-------------------|-----------------------------------------------------------------|
-| `v`               | `"1.0"` (current protocol version)                             |
+| `v`               | `"2.0"` (current protocol version)                             |
 | `id`              | A new UUID v4 (unique identifier for this decision)            |
 | `ts`              | Current UTC timestamp with millisecond precision                |
 | `from`            | The approver agent's agent-id                                   |
 | `to`              | The executing agent's agent-id (the agent that sent `pending_approval`) |
 | `intent`          | `"approval_decision"`                                           |
 | `correlation_id`  | The `id` of the `pending_approval` message (NOT the original request's `id`) |
+| `root_request_id` | The `id` of the original request that initiated the interaction (equal to the `pending_approval`'s `root_request_id`, ARSIA-Core.md §4.2.4) |
 | `capabilities`    | `["arsiaprotocol.oversight.approve"]`                                   |
 | `security`        | Signed by the APPROVER's Ed25519 key, NOT the original agent's key |
 
@@ -1250,14 +1413,14 @@ the human oversight decision: approve or deny.
 
 The `payload` object MUST have the following structure:
 
+<!-- example: arsia-message.schema.json#/$defs/approval-decision-result @/result; template=/request_payload_hash -->
 ```json
 {
   "type": "arsiaprotocol.oversight/decision",
   "result": {
     "decision": "approved",
     "approver_id": "agent:acme.oversight-dashboard",
-    "reason": null,
-    "conditions": null
+    "request_payload_hash": "<request_payload_hash of the pending_approval>"
   }
 }
 ```
@@ -1270,7 +1433,8 @@ The `payload` object MUST have the following structure:
 
 **`approver_id`** (string, REQUIRED): The agent-id of the approving agent or
 human-authorizing system. This MUST match the `from` field of the `approval_decision`
-envelope. This field provides an additional explicit record of who approved the action,
+envelope; a mismatch is rejected with `invalid_request` (§3.4, verification step 4).
+This field provides an additional explicit record of who approved the action,
 which is important for audit trail completeness.
 
 **`reason`** (string, OPTIONAL but RECOMMENDED when `decision` is `"denied"`): A
@@ -1287,9 +1451,13 @@ The executing agent MUST honour all conditions. Examples:
 - `"valid for single execution only"` — the approval does not carry over to retries.
 - `"notify compliance team after execution"` — a post-execution requirement.
 
+**`request_payload_hash`** (string, REQUIRED): The `request_payload_hash` of the
+`pending_approval` being decided, as presented to the approver. It binds the decision
+to the action, parameters and context presented.
+
 Conditions are free-text strings intended for the executing agent's operator to
 interpret and implement. The ARSIA Protocol does not define a structured condition
-language in v1.0. Implementations SHOULD document their supported condition formats.
+language in v2.0. Implementations SHOULD document their supported condition formats.
 
 **Capability requirement.** The `approval_decision` message MUST include
 `"arsiaprotocol.oversight.approve"` in its `capabilities` array. The receiving agent MUST
@@ -1309,69 +1477,113 @@ capability MUST be rejected with error code `forbidden` (ARSIA-Core.md §11.2).
 approver's Ed25519 key — NOT by the executing agent's key, and NOT by the original
 requester's key. This ensures that the approval is cryptographically attributable to
 the approving identity. The receiving agent MUST verify the signature per
-ARSIA-Identity.md §3.1.
+ARSIA-Identity.md §3.1 (§3.4, verification step 1).
 
 ### 3.4 Execution After Approval
 
 This section defines the normative behavior of the executing agent upon receiving an
-`approval_decision` message. Three paths are defined: approved, denied, and expired.
+`approval_decision` message: the verification every decision undergoes, then three
+paths — approved, denied, and expired.
+
+#### Verification of an `approval_decision`
+
+Before an `approval_decision` takes effect — whether its `decision` is `"approved"` or
+`"denied"` — the executing agent MUST verify, in this order:
+
+1. its signature (ARSIA-Core.md §5.2; ARSIA-Identity.md §3.1) — on failure,
+   `unauthorized`;
+2. the access token presented with it (ARSIA-Core.md §6.4 steps 2–3, §6.5): its
+   signature, a trusted issuer, `exp` and `iat`, `sub` equal to the decision's
+   `from`, and `aud` equal to the decision's `to` within the issuer's audience
+   policy — an invalid or expired token, or an untrusted issuer, gives
+   `unauthorized`;
+3. the approver's authority — `arsiaprotocol.oversight.approve` in the token's
+   scope, matched exactly as a reserved capability (ARSIA-Core.md §6.4 step 5), and
+   in the decision's `capabilities`; otherwise `forbidden`;
+4. correlation and binding — `correlation_id` matches the `id` of a
+   `pending_approval` the agent sent and still tracks (ARSIA-Core.md §4.2.1, rule
+   1); `root_request_id` equals that `pending_approval`'s `root_request_id`
+   (ARSIA-Core.md §4.2.4); `request_payload_hash` equals its `request_payload_hash`;
+   and `result.approver_id` equals `from`; otherwise `invalid_request`;
+5. deadline and pending state — the decision was received before the
+   `approval_deadline`, and the `pending_approval` is still pending; otherwise
+   `invalid_request`.
+
+**Receipt instant.** Step 5 compares the instant at which the executing agent
+receives the decision, on its own clock, with the `approval_deadline` it set: a
+decision received strictly before the deadline is in time; one received at or after
+the deadline is late. No clock-skew tolerance applies, since both instants are the
+agent's own, and the result depends neither on the decision's `ts` nor on when a
+timer runs. The tolerance of ARSIA-Core.md §8.3 still applies to the timestamps the
+agent validates from other parties, including the token claims of step 2.
+
+A decision received before the deadline keeps its eligibility as to the deadline
+however late it is verified: the agent resolves the `pending_approval` as expired
+(Path 3) only after every decision it received before the deadline has been
+verified, and only if the `pending_approval` is then still pending. This eligibility
+concerns the deadline only. Steps 1–3 — the signature with key resolution under
+ARSIA-Core.md §5.2, and the token — are evaluated at the instant of verification, on
+the agent's clock, never at the receipt instant: a decision received in time is not
+exempt from authentication, nor from a revocation or cache refresh that applies when
+it is verified.
+
+**Rejected decisions.** A decision that fails a step is rejected with the code of the
+first step it fails; a duplicate or late decision is rejected with `invalid_request`
+only when it failed no earlier step. It neither approves nor denies the action: it is
+not admitted to the flow, does not count toward the required approvals (§3.6), does
+not consume its approver, does not resolve the `pending_approval`, and does not
+change a recorded outcome. The executing agent MUST log it with an audit record of
+`event_type` `"decision_rejected"` (ARSIA-State.md §7.1), whether or not it replies,
+and SHOULD reply to the sender with an `error` carrying that code. A decision received
+at or after the deadline is further handled per *Late arrival of `approval_decision`*
+below; one for a `pending_approval` already resolved, per ARSIA-Core.md §4.2.1,
+rules 2 and 3.
+
+A decision that passes every step is admitted to the flow and follows Path 1 or
+Path 2.
 
 #### Path 1: Decision is `"approved"`
 
-Upon receiving an `approval_decision` message with `decision: "approved"`, the executing
-agent MUST perform the following verification steps before executing the action:
+**Step 1: Verify the decision.** The executing agent MUST NOT execute the action
+unless the decision was admitted by the verification above and, under §3.6, the
+required approvals have been admitted.
 
-**Step 1: Verify the approver's capability.**
+**Step 2: Execute the action.**
 
-The executing agent MUST verify that the approver's access token includes the
-`arsiaprotocol.oversight.approve` capability in its scope (ARSIA-Core.md §6.4). If the
-capability is not present, the executing agent MUST reject the `approval_decision`
-with error code `forbidden` and MUST NOT execute the action.
+If all verification steps pass, the executing agent MUST execute the action with the
+parameters of the original request — those whose hash the approval binds — applying
+the decision's `conditions` (e.g., reducing an amount, restricting scope). Conditions
+only restrict the approved execution. A change of the action or of its parameters
+other than one a condition imposes is a material change: the approval does not cover
+it, the agent MUST NOT execute the changed action under it, and a new
+`pending_approval` is required.
 
-**Step 2: Verify the approval deadline.**
-
-The executing agent MUST verify that the current time is before the `approval_deadline`
-declared in the original `pending_approval` message. Formally: `current_time <
-approval_deadline` (with a clock skew tolerance of ±300 seconds per ARSIA-Core.md §8.3).
-If the deadline has passed, the executing agent MUST treat the action as expired (Path 3
-below) and MUST NOT execute the action, even if the `approval_decision` was sent before
-the deadline but arrived after it.
-
-**Step 3: Verify the correlation chain.**
-
-The executing agent MUST verify that the `correlation_id` of the `approval_decision`
-matches the `id` of a `pending_approval` message that the executing agent previously
-sent. If no matching `pending_approval` is found — for example, because the pending
-state was already resolved or because the `correlation_id` is spurious — the executing
-agent MUST reject the `approval_decision` with error code `invalid_request` and MUST NOT
-execute the action.
-
-**Step 4: Execute the action.**
-
-If all verification steps pass, the executing agent MUST execute the action. The action
-is executed with the parameters from the original request message (not from the
-`approval_decision` message). If the `approval_decision` includes `conditions`, the
-executing agent MUST apply those conditions to the execution (e.g., reducing an amount,
-restricting scope).
-
-**Step 5: Respond to the original requester.**
+**Step 3: Respond to the original requester.**
 
 After execution completes (successfully or with an error), the executing agent MUST send
 a response to the ORIGINAL requester — that is, the agent identified in the `from` field
 of the original request message. The response is NOT sent to the approver (unless the
 approver and the requester happen to be the same agent). The response is a standard
 ARSIA response or error message (ARSIA-Core.md §4.1.6) with `correlation_id` set to the
-`id` of the original request message.
+`id` of the original request message. The response or error carries
+`payload.obligation_resolution` (ARSIA-Core.md §4.4.8); in the asynchronous pattern
+the terminal result of §4.3 carries it.
 
-**Step 6: Record in audit trail.**
+**Step 4: Record in audit trail.**
 
 The executing agent MUST log all messages in the audit trail: the original request, the
 `pending_approval`, the `approval_decision`, and the final response or error. See §3.5
 for the detailed audit requirements.
 
+**Step 5: Open the post-execution review.**
+
+If the effective oversight set also includes `"required_within_24h"` or
+`"required_post_execution"`, the executing agent opens the review of §3.9 when
+execution ends.
+
 #### Path 2: Decision is `"denied"`
 
-Upon receiving an `approval_decision` message with `decision: "denied"`:
+Upon admitting an `approval_decision` with `decision: "denied"` (verification above):
 
 **Step 1: Do not execute the action.**
 
@@ -1382,10 +1594,12 @@ The executing agent MUST NOT execute the action. No side effects may occur.
 The executing agent MUST send an error message to the original requester with the
 following structure:
 
+<!-- example: arsia-message.schema.json; template=/correlation_id,/root_request_id; partial=/v,/id,/ts,/from,/to -->
 ```json
 {
   "intent": "error",
   "correlation_id": "<id of the original request>",
+  "root_request_id": "<id of the original request>",
   "payload": {
     "type": "<original request's payload.type>",
     "error": {
@@ -1411,8 +1625,13 @@ The executing agent MUST log the denial in the audit trail. See §3.5.
 
 #### Path 3: Approval deadline expired
 
-When the `approval_deadline` elapses without the executing agent having received a valid
-`approval_decision`:
+Path 3 applies only to a `pending_approval` still pending: a flow already denied,
+expired or proceeding to execution is never resolved again by expiry.
+
+When the `approval_deadline` is reached, on the executing agent's clock, while the
+`pending_approval` is still pending — once every decision received before the deadline
+has been verified, no denial has been admitted and the required approvals have not been
+admitted:
 
 **Step 1: Do not execute the action.**
 
@@ -1424,10 +1643,12 @@ expired.
 The executing agent MUST send an error message to the original requester with the
 following structure:
 
+<!-- example: arsia-message.schema.json; template=/correlation_id,/root_request_id,/payload/type,/payload/error/details/deadline; partial=/v,/id,/ts,/from,/to -->
 ```json
 {
   "intent": "error",
   "correlation_id": "<id of the original request>",
+  "root_request_id": "<id of the original request>",
   "payload": {
     "type": "<original request's payload.type>",
     "error": {
@@ -1449,17 +1670,22 @@ The error code MUST be `"forbidden"`. The `details` object MUST include
 
 The executing agent MUST log the expiry in the audit trail. See §3.5.
 
-**Late arrival of `approval_decision`.** If an `approval_decision` arrives AFTER the
-`approval_deadline` has passed, the executing agent MUST NOT execute the action
-regardless of the decision value. The executing agent SHOULD respond to the approver
-with error code `invalid_request` and `details: { "deadline_exceeded": true }`. The
-late decision SHOULD still be logged in the audit trail for completeness.
+**Late arrival of `approval_decision`.** If an `approval_decision` is received at or
+after the `approval_deadline`, the executing agent MUST NOT execute the action
+regardless of the decision value. It MUST log the late decision as a rejected
+decision (`decision_rejected`, above), with the code the verification determines:
+`invalid_request` when no step before the deadline check failed. The executing agent
+SHOULD respond to the approver with an `error` carrying that code — for a decision
+that failed no earlier step, `invalid_request` with
+`details: { "deadline_exceeded": true }`.
 
 ### 3.5 Audit Trail for Oversight
 
 Every `pending_approval` → `approval_decision` cycle MUST generate a minimum of four
 audit records. These records form a complete, cryptographically linked chain that
-enables auditors to reconstruct the full oversight flow.
+enables auditors to reconstruct the full oversight flow. Each record is an
+`ArsiaAuditRecord` (ARSIA-State.md §7.1): the tables below list the fields specific to
+each step, and every record also carries the base fields defined there.
 
 #### Record 1: Original Request
 
@@ -1468,9 +1694,9 @@ enables auditors to reconstruct the full oversight flow.
 | `event_type`   | `"request"`                                                  |
 | `message_id`   | The `id` of the original request message                     |
 | `timestamp`    | The `ts` of the original request message                     |
-| `from`         | The requesting agent's agent-id                              |
-| `to`           | The executing agent's agent-id                               |
-| `action_id`    | The `payload.type` of the request                            |
+| `from_agent`   | The requesting agent's agent-id                              |
+| `to_agent`     | The executing agent's agent-id                               |
+| `payload_type` | The `payload.type` of the request                            |
 | `risk_level`   | The risk_level from the ActionDescriptor                     |
 | `payload_hash` | SHA-256 hash of the canonicalized request payload            |
 
@@ -1483,9 +1709,10 @@ This record captures the initiating event — what was requested, by whom, and w
 | `event_type`   | `"pending_approval"`                                         |
 | `message_id`   | The `id` of the pending_approval message                     |
 | `timestamp`    | The `ts` of the pending_approval message                     |
-| `from`         | The executing agent's agent-id                               |
-| `to`           | The original requester's agent-id                            |
+| `from_agent`   | The executing agent's agent-id                               |
+| `to_agent`     | The original requester's agent-id                            |
 | `correlation_id` | The `id` of the original request                           |
+| `root_request_id` | The `id` of the original request                          |
 | `approval_deadline` | The approval deadline timestamp                          |
 | `payload_hash` | SHA-256 hash of the canonicalized pending_approval payload   |
 
@@ -1500,9 +1727,10 @@ autonomously.
 | `event_type`   | `"approval_decision"`                                        |
 | `message_id`   | The `id` of the approval_decision message                    |
 | `timestamp`    | The `ts` of the approval_decision message                    |
-| `from`         | The approver's agent-id                                      |
-| `to`           | The executing agent's agent-id                               |
+| `from_agent`   | The approver's agent-id                                      |
+| `to_agent`     | The executing agent's agent-id                               |
 | `correlation_id` | The `id` of the pending_approval message                   |
+| `root_request_id` | The `id` of the original request                          |
 | `decision`     | `"approved"` or `"denied"`                                   |
 | `approver_id`  | The approver's agent-id (from payload.result.approver_id)    |
 | `reason`       | The reason field from the decision (if provided, else null)  |
@@ -1512,6 +1740,18 @@ This record captures who made the oversight decision, what they decided, and why
 case of a deadline expiry (Path 3), this record is replaced by a record with
 `event_type: "approval_expired"` and `decision: "expired"`.
 
+The expiry has no incoming message. The `approval_expired` record documents the
+`pending_approval` message whose deadline was reached: its `message_id`, `timestamp`,
+`from_agent`, `to_agent`, `intent`, `payload_type` and `payload_hash` MUST be those of
+that message, so Record 2 and the expiry record share `message_id` and remain distinct
+records (`record_id`, `event_type`). Its `correlation_id` MUST be the `id` of the
+`pending_approval` message and its `root_request_id` the `id` of the original request;
+`decision` is `"expired"`. Its `processed_at` is the processing of the expiry and MUST
+NOT be earlier than the `approval_deadline`.
+
+One Record 3 is written for each `approval_decision` verified and admitted to the flow
+(§3.4). A rejected decision is logged as `decision_rejected` and is not a Record 3.
+
 #### Record 4: Final Response or Error
 
 | Field          | Value                                                        |
@@ -1519,35 +1759,49 @@ case of a deadline expiry (Path 3), this record is replaced by a record with
 | `event_type`   | `"response"` or `"error"`                                    |
 | `message_id`   | The `id` of the final response or error message              |
 | `timestamp`    | The `ts` of the final response or error message              |
-| `from`         | The executing agent's agent-id                               |
-| `to`           | The original requester's agent-id                            |
+| `from_agent`   | The executing agent's agent-id                               |
+| `to_agent`     | The original requester's agent-id                            |
 | `correlation_id` | The `id` of the original request                           |
+| `root_request_id` | The `id` of the original request                          |
 | `outcome`      | `"success"`, `"denied"`, `"expired"`, or `"error"`           |
 | `payload_hash` | SHA-256 hash of the canonicalized response/error payload     |
 
 This record captures the final outcome — whether the action was executed and what
 result was produced.
 
-#### Regulatory satisfaction
+#### Regulatory support
 
-These four audit records satisfy the following regulatory requirements:
+These four audit records provide technical records that support the operator's
+compliance with the following regulatory requirements (statement subject to legal
+review). Whether they discharge any obligation in a given deployment is the
+operator's legal determination, made within the tamper-evidence scope defined by
+ARSIA-State.md §7.2:
 
-**EU AI Act Art. 17 (Quality management system).** Article 17(1)(d) requires that
-providers of high-risk AI systems establish a quality management system that includes
-procedures for record-keeping and documentation. The four-record chain provides a
-complete, tamper-evident record of every oversight decision, from request through
-approval to outcome.
+**EU AI Act Art. 17 (Quality management system).** Article 17(1)(k) requires that
+the quality management system of providers of high-risk AI systems include "systems
+and procedures for record-keeping of all relevant documentation and information". The
+four-record chain provides a
+record of every oversight decision, from request through approval to outcome, with
+tamper evidence within the scope defined by ARSIA-State.md §7.2 (mid-chain
+modification and removal against an independently held head; see its explicit
+exclusions).
 
 **EU AI Act Art. 26(6) (Deployer logging obligations).** Article 26(6) requires
 deployers to keep logs automatically generated by the high-risk AI system, to the
 extent such logs are under their control, for a period appropriate to the intended
 purpose of the high-risk AI system, of at least six months. The ARSIA audit trail
-retention mechanism (configured via `retention_days` in the ActionDescriptor or the
-compliance profile) ensures that these records are retained for the required duration.
-The minimum retention period for high-risk actions (risk_level ≥ 7) is 180 days.
+retention mechanism (configured via `retention` in the ActionDescriptor or the
+compliance profile's `retention_minimum`) ensures that these records are retained for
+the required duration — for EU-AI-ACT-HIGH-RISK, `"P6M"`: six calendar months per
+ARSIA-Core.md §4.3.6.4.1, preserving the calendar semantics of Article 26(6).
+There is no risk-level-based retention floor: retention minimums come exclusively
+from the applicable compliance profile (`retention_minimum`, ARSIA-State.md §6) or
+an explicit `retention` override. A high-risk action under EU-AI-ACT-HIGH-RISK is
+therefore retained for at least `"P6M"` because of the profile, not because of its
+`risk_level`.
 
 **EU AI Act Art. 14(4)(d) (Ability to override).** The denied path (Path 2 in §3.4)
-and the expired path (Path 3 in §3.4) prove that a human can prevent an AI system's
+and the expired path (Path 3 in §3.4) demonstrate that a human can prevent an AI system's
 action from executing. The audit record for a denied decision explicitly captures the
 `approver_id` and `reason`, providing evidence that a natural person exercised their
 override authority.
@@ -1568,20 +1822,23 @@ what happened, or backward from the response to verify that the oversight flow w
 followed. The `payload_hash` fields in each record enable integrity verification: any
 modification to a message after it was audited will produce a different hash.
 
+A post-execution review adds the records of §3.9.5; they are not part of the oversight
+cycle counted here.
+
 ### 3.6 Multiple Approval Levels (OPTIONAL)
 
 For actions with `risk_level` of 10, implementations MAY require multiple independent
 approvals before execution. This section defines the protocol-level semantics for
 multi-approval workflows. Support for multiple approval levels is OPTIONAL in ARSIA
-Protocol v1.0; implementations SHOULD support single-approval for all risk levels at
+Protocol v2.0; implementations SHOULD support single-approval for all risk levels at
 minimum.
 
 **ActionDescriptor extension.** To support multiple approvals, the ActionDescriptor MAY
 include an additional field:
 
 **`required_approvals`** (integer, OPTIONAL, default: 1): The number of independent
-`approval_decision` messages with `decision: "approved"` that must be received before
-the action can execute. Each approval MUST come from a distinct approver — that is,
+`approval_decision` messages with `decision: "approved"` that must be admitted (§3.4)
+before the action can execute. Each approval MUST come from a distinct approver — that is,
 from agents with different `from` values.
 
 **Flow modification.** When `required_approvals` > 1:
@@ -1589,20 +1846,27 @@ from agents with different `from` values.
 1. The executing agent sends a single `pending_approval` message (as in §3.2).
 
 2. The executing agent waits for `required_approvals` distinct `approval_decision`
-   messages, each with `decision: "approved"`, each from a different approver agent,
-   and each with the `arsiaprotocol.oversight.approve` capability.
+   messages admitted (§3.4), each with `decision: "approved"`, each from a different
+   approver agent, and each with the `arsiaprotocol.oversight.approve` capability.
 
-3. If any single approver sends `decision: "denied"`, the action is denied immediately
-   — the executing agent does not wait for the remaining approvals. The denial path
+3. If a `denied` decision is verified and admitted (§3.4), the action is denied
+   immediately — the executing agent does not wait for the remaining approvals. The denial path
    (§3.4, Path 2) applies.
 
-4. If the `approval_deadline` passes before all required approvals are received, the
-   action is denied via the expiry path (§3.4, Path 3).
+4. If the flow is still pending under the conditions of §3.4, Path 3 — the deadline
+   reached, every decision received before it verified, and the required approvals not
+   admitted — the action is denied via the expiry path.
 
-5. All individual `approval_decision` messages MUST be logged as separate audit records
-   (§3.5, Record 3). The total number of audit records for a multi-approval flow is
-   3 + N + 1, where N is the number of `approval_decision` messages received (including
-   any denials).
+5. Every `approval_decision` verified and admitted to the flow (§3.4) MUST be logged
+   as a separate audit record (§3.5, Record 3). For a multi-approval flow that ends
+   with a decision (all required approvals admitted, or a denial), the total number of
+   audit records is N + 3: Record 1, Record 2, one Record 3 for each of the N decisions
+   admitted (including any denial), and Record 4; rejected decisions
+   (`decision_rejected`) are not counted.
+
+   For a flow that ends by deadline expiry (step 4), the total is N + 4: Record 1,
+   Record 2, one Record 3 for each of the N decisions admitted before the expiry, one `approval_expired` record, and Record 4. With N = 0 this is
+   the four-record expiry cycle of §3.5.
 
 **Ordering.** Approvals may arrive in any order. The executing agent MUST track the set
 of approvers who have approved and MUST NOT accept duplicate approvals from the same
@@ -1615,35 +1879,45 @@ modifications to safety-critical configurations. Most implementations SHOULD sta
 `required_approvals: 1` and escalate to multiple approvals only when operational
 experience or regulatory guidance demands it.
 
-### 3.7 Execution Without Oversight
+### 3.7 Execution Without Prior Approval
 
-When an agent receives a `request` message for an action whose ActionDescriptor has
-`human_oversight_required: false`, the oversight flow defined in §3.2–§3.6 does NOT
-apply. The agent MUST proceed directly to execution without sending a `pending_approval`
-message.
+When the effective oversight set of a request (ARSIA-Core.md §4.3.10.5, with the
+`executor-policy` sources of §4.3.10.2) does not include `"required_before_execution"`,
+the flow of §3.2–§3.6 does NOT apply and the agent proceeds to execution without
+sending a `pending_approval` message.
 
 **Normative procedure:**
 
-1. The receiving agent validates the message envelope and verifies authorization per
-   ARSIA-Core.md §6.4.
+1. The receiving agent validates the envelope, verifies authorization per
+   ARSIA-Core.md §6.4 and resolves the effective obligations per ARSIA-Core.md
+   §4.3.10, including its `executor-policy` sources, before any effect of the action.
 
-2. If validation and authorization succeed, the agent transitions directly from the
-   REQUESTED state to the EXECUTING state (§4.1). No `pending_approval` message is
-   sent. No `approval_decision` is expected.
+2. If validation, authorization and resolution succeed, the agent transitions from
+   REQUESTED to EXECUTING (§4.1). No `pending_approval` message is sent, and no
+   `approval_decision` is expected.
 
-3. The agent executes the action and responds to the requester with a `response` or
-   `error` message, as appropriate.
+3. The agent executes the action and reports the outcome with a `response` or `error`
+   that carries `payload.obligation_resolution` (ARSIA-Core.md §4.4.8), or with the
+   terminal result of §4.3 in the asynchronous pattern.
 
-4. If `audit_required` is `true` for the action, a minimum of two audit records MUST be
-   generated: one for the request (`event_type: "request"`) and one for the response or
-   error (`event_type: "response"` or `"error"`).
+4. If the effective audit obligation is `true` (ARSIA-Core.md §4.3.10.5), a minimum of
+   two audit records MUST be generated: one for the request (`event_type: "request"`)
+   and one for the terminal response or error (`event_type: "response"` or
+   `"error"`).
 
-**Prohibition on unnecessary oversight.** An agent MUST NOT send a `pending_approval`
-message for an action whose ActionDescriptor has `human_oversight_required: false`. Doing
-so would impose an unnecessary delay on the requester and would misrepresent the action's
-compliance requirements. If an agent operator wishes to add human oversight to a
-previously uncontrolled action, they MUST update the ActionDescriptor to set
-`human_oversight_required: true` and re-register the action in the action registry.
+5. If the effective oversight set includes `"required_within_24h"` or
+   `"required_post_execution"`, the agent opens the review of §3.9 when execution
+   ends.
+
+**No source is a veto.** An ActionDescriptor with `human_oversight_required: false`
+demands nothing. It does not prohibit prior approval demanded by another source, and
+no source removes a requirement contributed by another (ARSIA-Core.md §4.3.10.5).
+
+**Prohibition on unnecessary prior approval.** An agent MUST NOT send a
+`pending_approval` message for a request whose effective oversight set does not
+include `"required_before_execution"`. An operator that requires prior approval for an
+action does so through a source of that set — for example by setting
+`human_oversight_required: true` and publishing the revised ActionDescriptor (§2.3).
 
 ### 3.8 Implementation Guidance: Approval Rate Management
 
@@ -1681,6 +1955,285 @@ deployment-specific risk threshold) to human reviewers. The specific thresholds,
 grouping algorithms, and routing policies are deployment decisions and are not
 prescribed by this specification.
 
+### 3.9 Post-Execution Review
+
+A post-execution review is the human review of an action that executed without prior
+approval of its result, required by the modes `"required_within_24h"` and
+`"required_post_execution"` (ARSIA-Core.md §4.3.6.5). It is distinct from prior
+approval: `pending_approval` keeps meaning that execution is blocked, while a review
+concerns an execution that has already occurred. A review never blocks, reopens or
+rewrites the execution: the execution lifecycle (§4.1) and the review states
+(§3.9.4) are separate. A negative review decision does not make the action not
+executed; it starts remediation (§3.9.4). Review deadlines are ARSIA controls:
+regulatory notification periods — for example DORA major-incident reporting under
+Delegated Regulation (EU) 2025/301 Art. 5 — run independently and never wait for this
+review.
+
+#### 3.9.1 Opening Conditions and Configuration
+
+When the effective oversight set of a request includes `"required_within_24h"` or
+`"required_post_execution"`, the executing agent MUST, during resolution and before
+any effect of the action, establish its review configuration:
+
+- a review endpoint, to which review notices are delivered;
+- an escalation destination (§3.9.4);
+- for `"required_post_execution"`, the `post_execution_review_period` of the action's
+  ActionDescriptor (§2.1).
+
+If an element is missing, the oversight axis has the conflict defined in
+ARSIA-Core.md §4.3.10.5 (Review configuration), and the agent MUST reject the request
+with error code `invalid_request` and diagnostic `obligation_conflict`
+(ARSIA-Core.md §4.3.10.6). The action is not executed, and the rejection is audited
+(`rejection_cause: "compliance"`).
+
+The review is opened when execution ends: when the action reaches COMPLETED, or FAILED
+after having entered EXECUTING (§4.1). An action that never entered EXECUTING has no
+review. When the effective set also includes `"required_before_execution"`, the review
+follows the approved execution (§3.4, Path 1 Step 5).
+
+#### 3.9.2 Execution Instant and Review Deadlines
+
+The **terminal result** of an execution is the signed `response` or `error` envelope
+that reports its outcome, materialized by the executing agent when the action reaches
+COMPLETED or FAILED. In the synchronous pattern it is the message sent to the
+requester. In the asynchronous pattern (§4.3) it is the envelope returned by
+`result_url`, for completion and failure alike; the initial acknowledgment (`status:
+"accepted"`) is not a terminal result and never opens a review. The **execution
+instant** is the `ts` of the terminal result, set when the action reaches its terminal
+state. Delivery delays, retransmission of the same envelope, polling and later
+retrieval change neither the terminal result nor the execution instant.
+
+- For `"required_within_24h"`, the deadline is the execution instant plus 24 hours
+  (86 400 seconds); no source extends it.
+- For `"required_post_execution"`, the deadline is the execution instant plus
+  `post_execution_review_period`, with the calendar arithmetic of ARSIA-Core.md
+  §4.3.6.4.1.
+
+When both modes apply, the review carries one obligation per mode, each with its own
+deadline, and a single review decision satisfies every open obligation of the review.
+The review's `review_deadline` is the earliest obligation deadline.
+
+A review deadline is unrelated to the `expires_at` of any message: `expires_at` bounds
+the processing of a message, while a review deadline determines when an obligation is
+overdue (§3.9.4).
+
+#### 3.9.3 Messages
+
+The three messages below are `event` messages (ARSIA-Core.md §4.1.6). They are not
+operations, so the high-risk requirement set does not apply to them (ARSIA-Core.md
+§4.3.10.3). Each MUST be signed by its sender (ARSIA-Core.md §5.1), and its receiver
+MUST verify that signature (ARSIA-Core.md §5.2). Each carries `correlation_id` and
+`root_request_id` and is audited (§3.9.5). The requirements of §3.3–§3.4 for
+`approval_decision` apply to them only where this section states them.
+
+**Review notice.** When the review is opened, the executing agent MUST send an `event`
+with payload type `arsiaprotocol.oversight/review-pending` to its review endpoint, and
+MAY send it to the original requester. Its `correlation_id` is the `id` of the
+terminal result and its `root_request_id` the `id` of the original request.
+
+<!-- example: arsia-message.schema.json#/$defs/review-pending-data @/data; template=/original_request_id,/execution_message_id,/executed_at,/result_hash,/obligations/0/deadline,/review_deadline -->
+```json
+{
+  "type": "arsiaprotocol.oversight/review-pending",
+  "data": {
+    "action_id": "com.example.moderation/remove-content",
+    "original_request_id": "<id of the original request>",
+    "execution_message_id": "<id of the terminal result>",
+    "executed_at": "<execution instant>",
+    "outcome": "success",
+    "result_hash": "<SHA-256 of the terminal result's payload>",
+    "obligations": [
+      { "mode": "required_within_24h", "deadline": "<executed_at + 24 h>", "period_source": null }
+    ],
+    "review_deadline": "<earliest obligation deadline>",
+    "reviewer_capability": "arsiaprotocol.oversight.approve",
+    "context": "<plain-language description of what was executed and its result>",
+    "risk_level": 6
+  }
+}
+```
+
+`payload.data` contains exactly these members:
+
+- `action_id` (string, REQUIRED);
+- `original_request_id` (UUID v4, REQUIRED): equal to `root_request_id`;
+- `execution_message_id` (UUID v4, REQUIRED): the terminal result's `id`, equal to
+  `correlation_id`;
+- `executed_at` (RFC 3339, REQUIRED): the execution instant;
+- `outcome` (REQUIRED): `"success"` or `"error"`;
+- `result_hash` (string, REQUIRED): the SHA-256 of the terminal result's payload,
+  computed as `payload_hash` in ARSIA-State.md §7.1; it identifies the reviewed
+  result;
+- `obligations` (array, REQUIRED, one entry per post-execution mode): each with `mode`,
+  `deadline` and `period_source` — the ActionDescriptor source identification
+  (ARSIA-Core.md §4.3.10.2) for `"required_post_execution"`, `null` for
+  `"required_within_24h"`;
+- `review_deadline` (RFC 3339, REQUIRED);
+- `reviewer_capability` (string, REQUIRED): `"arsiaprotocol.oversight.approve"`;
+- `context` (string, REQUIRED): a plain-language description of what was executed and
+  its result, at most 1024 characters;
+- `risk_level` (integer, REQUIRED): from the ActionDescriptor.
+
+**Review decision.** An agent holding `arsiaprotocol.oversight.approve` decides a
+review by sending to the executing agent an `event` with payload type
+`arsiaprotocol.oversight/review-decision`. Its `correlation_id` is the review notice's
+`id`, its `root_request_id` the original request's `id`, its `capabilities`
+`["arsiaprotocol.oversight.approve"]`, and it is signed with the reviewer's key.
+
+<!-- example: arsia-message.schema.json#/$defs/review-decision-data @/data; template=/execution_message_id,/result_hash -->
+```json
+{
+  "type": "arsiaprotocol.oversight/review-decision",
+  "data": {
+    "decision": "confirmed",
+    "reviewer_id": "agent:acme.oversight-dashboard",
+    "execution_message_id": "<as in the review notice>",
+    "result_hash": "<as in the review notice>",
+    "reason": null
+  }
+}
+```
+
+`payload.data` contains exactly: `decision` — `"confirmed"` (reviewed, no objection)
+or `"objected"` (the reviewer objects to the executed action or its result);
+`reviewer_id` — equal to `from`; `execution_message_id` and `result_hash` — equal to
+the notice's; and `reason` — string or null, at most 512 characters, RECOMMENDED when
+`"objected"`.
+
+**Verification of a review decision.** Before recording a review decision, the
+executing agent MUST verify, in this order:
+
+1. its signature (ARSIA-Core.md §5.2) — on failure, `unauthorized`;
+2. the token presented with it (ARSIA-Core.md §6.4 step 3, §6.5) — an invalid or
+   expired token, or an untrusted issuer, gives `unauthorized`;
+3. the reviewer's authority — `arsiaprotocol.oversight.approve` in the token's scope
+   and in `capabilities`; otherwise `forbidden`;
+4. correlation and binding — `correlation_id` matches a review notice the agent sent
+   and still tracks; `root_request_id`, `execution_message_id` and `result_hash` equal
+   the notice's; `reviewer_id` equals `from`; otherwise `invalid_request`.
+
+A decision that fails verification is not recorded as a decision: the agent MUST log
+it with an audit record of `event_type` `"decision_rejected"` (ARSIA-State.md §7.1)
+and SHOULD reply with an `error` carrying the code stated. The first verified
+decision decides the review. A later decision for the same review MUST NOT change the
+recorded outcome; the agent MUST log it with an audit record of `event_type`
+`"decision_rejected"` and SHOULD reply `invalid_request` (ARSIA-Core.md §4.2.1, rule
+2). A decision received after an obligation deadline is not rejected for that reason:
+it is processed per §3.9.4.
+
+**Overdue notice.** For each obligation that becomes overdue, the executing agent MUST
+send to its escalation destination an `event` with payload type
+`arsiaprotocol.oversight/review-overdue`. Its `correlation_id` is the review notice's
+`id` and its `root_request_id` the original request's `id`; `payload.data` contains
+exactly `action_id`, `original_request_id`, `execution_message_id`, `mode` and
+`deadline` of the overdue obligation.
+
+#### 3.9.4 Review States and Timing
+
+A review is in one of four states:
+
+- `pending` — opened, no verified decision, no obligation deadline reached;
+- `overdue` — at least one obligation deadline reached without a verified decision;
+- `completed` — a verified decision was received before every obligation deadline;
+- `completed_late` — a verified decision was received at or after an obligation
+  deadline.
+
+`completed` and `completed_late` are terminal; `overdue` is not (ARSIA-Core.md
+§4.2.1).
+
+**Timing.** An obligation is overdue from its deadline inclusive: a decision received
+at an instant equal to or later than the deadline is late for that obligation. The
+receipt instant is the instant the executing agent receives the decision, on its own
+clock; no clock-skew tolerance applies, since both instants are the agent's own.
+Lateness and overdue status depend only on the deadlines and the receipt instant,
+never on when a timer runs. When the agent processes a decision received after one or
+more obligation deadlines for which it has not yet recorded the overdue fact, it MUST
+first record those overdue facts and send their overdue notices, and then record the
+decision as late.
+
+**Overdue fact.** When an obligation's deadline is reached without a verified decision,
+the executing agent MUST append a `review_overdue` record for that obligation. The
+record states the immutable fact that the obligation is overdue; it does not wait for,
+or depend on, the escalation.
+
+**Escalation.** For each overdue obligation the agent MUST send the overdue notice to
+its escalation destination. The delivery is complete when the destination accepts the
+message (HTTP 2xx, or the transport's acceptance under ARSIA-Core.md §8).
+ARSIA-Core.md §11.3 applies to this delivery as it applies to a request:
+`internal_error`, `service_unavailable`, a timeout or a transport failure are retried
+with the backoff of "Server Errors"; `rate_limited` is retried under "Rate-Limited
+Errors" — no retry before the `Retry-After` interval (or `retry_after_seconds`, or 60
+seconds when neither is given) has elapsed, even when that is later than the next
+backoff interval. At most 3 retries are made (4 attempts in all), whichever rule
+applies to each retry. Attempts end on acceptance, on a non-retryable error, or when
+the retries are exhausted. The agent then appends a `review_escalation` record,
+correlated with the `review_overdue` record, stating the result (`"delivered"` or
+`"failed"`) and the number of attempts; a `"failed"` result also produces a
+`compliance_warning` record. No record is ever modified to reflect a later result
+(ARSIA-State.md §7.2). Escalation — attempted, delivered or failed — never completes a
+review.
+
+**Decision outcome.** A verified decision received while no obligation deadline has
+been reached completes the review as `completed`; received later, it completes it as
+`completed_late`, and every `review_overdue` and `review_escalation` record is kept. On
+`"objected"`, the executing agent MUST start the operator's remediation procedure for
+the action; when the action is reversible, remediation MAY use rollback (§4.2) under
+that section's own authorization. An objection never changes the execution's terminal
+state or its records. Operational policy MAY impose further measures; the protocol
+defines none.
+
+#### 3.9.5 Audit Records
+
+A review adds to the executing agent's audit trail: one `review_pending` record; per
+overdue obligation, one `review_overdue` and one `review_escalation` record; one
+`review_decision` record for the verified decision; and a `compliance_warning` per
+failed escalation. Each carries the base fields of ARSIA-State.md §7.1 and the fields
+below.
+
+**`review_pending`:**
+
+| Field                  | Value                                   |
+|------------------------|-----------------------------------------|
+| `message_id`           | The review notice's `id`                |
+| `correlation_id`       | The `execution_message_id`              |
+| `root_request_id`      | The original request's `id`             |
+| `execution_message_id` | As in the notice                        |
+| `result_hash`          | As in the notice                        |
+| `review_deadline`      | As in the notice                        |
+
+**`review_overdue`:**
+
+| Field                  | Value                                   |
+|------------------------|-----------------------------------------|
+| `message_id`           | The overdue notice's `id`               |
+| `correlation_id`       | The review notice's `id`                |
+| `root_request_id`      | The original request's `id`             |
+| `review_mode`          | The overdue obligation's mode           |
+| `review_deadline`      | Its deadline                            |
+
+**`review_escalation`:**
+
+| Field                  | Value                                   |
+|------------------------|-----------------------------------------|
+| `message_id`           | The overdue notice's `id`               |
+| `correlation_id`       | The review notice's `id`                |
+| `root_request_id`      | The original request's `id`             |
+| `review_mode`          | The overdue obligation's mode           |
+| `escalation_result`    | `"delivered"` or `"failed"`             |
+| `escalation_attempts`  | Integer ≥ 1                             |
+
+**`review_decision`:**
+
+| Field                  | Value                                   |
+|------------------------|-----------------------------------------|
+| `message_id`           | The decision's `id`                     |
+| `correlation_id`       | The review notice's `id`                |
+| `root_request_id`      | The original request's `id`             |
+| `review_outcome`       | `"confirmed"` or `"objected"`           |
+| `reviewer_id`          | As in the decision                      |
+| `late`                 | `true` exactly when the decision completed the review as `completed_late` |
+| `reason`               | As in the decision, or null             |
+
 ---
 
 ## 4. Action Execution Semantics
@@ -1703,13 +2256,15 @@ The following states are defined:
 (ARSIA-Core.md §4.1.6) with a `payload.type` matching a registered ActionDescriptor.
 
 **Processing:** The executing agent validates the message envelope, verifies
-authorization (ARSIA-Core.md §6.4), and determines whether the action requires human
-oversight.
+authorization (ARSIA-Core.md §6.4) and resolves the effective obligations
+(ARSIA-Core.md §4.3.10), including the `executor-policy` sources.
 
 **Transitions:**
-- If the ActionDescriptor has `human_oversight_required: true` → **PENDING_APPROVAL**
-- If the ActionDescriptor has `human_oversight_required: false` → **EXECUTING**
-- If validation or authorization fails → **FAILED**
+- If validation, authorization or resolution fails → **FAILED**
+- If validation, authorization and resolution succeed and the effective oversight set
+  includes `"required_before_execution"` → **PENDING_APPROVAL**
+- If validation, authorization and resolution succeed and the effective oversight set
+  does not include `"required_before_execution"` → **EXECUTING**
 
 #### PENDING_APPROVAL
 
@@ -1720,9 +2275,13 @@ oversight and has sent a `pending_approval` message (§3.2).
 No action side effects occur in this state.
 
 **Transitions:**
-- If `approval_decision` with `decision: "approved"` received and verified → **EXECUTING**
-- If `approval_decision` with `decision: "denied"` received → **FAILED**
-- If `approval_deadline` elapses without a valid `approval_decision` → **FAILED**
+- If `approval_decision` with `decision: "approved"` admitted (§3.4) and the required
+  approvals reached → **EXECUTING**
+- If `approval_decision` with `decision: "denied"` admitted (§3.4) → **FAILED**
+- If the conditions of §3.4, Path 3 hold — `approval_deadline` reached, every decision
+  received before it verified, the flow still pending without the required admitted
+  approvals → **FAILED**
+- A rejected decision (§3.4) leaves the state unchanged.
 
 **Timeout:** The `approval_deadline` from the `pending_approval` message.
 
@@ -1802,8 +2361,9 @@ audit record MUST be generated.
     +--> COMPLETED / FAILED
 ```
 
-The PENDING_APPROVAL state is only entered when `human_oversight_required: true`. When
-oversight is not required, the lifecycle proceeds directly from REQUESTED to EXECUTING.
+The PENDING_APPROVAL state is entered only when the effective oversight set includes
+`"required_before_execution"`. A post-execution review has its own states (§3.9.4)
+and never changes the states of this lifecycle.
 
 ### 4.2 Rollback (Reversible Actions)
 
@@ -1871,10 +2431,16 @@ The following rules govern rollback behavior:
 When rollback succeeds, the executing agent MUST generate an audit record with
 `event_type: "rollback"` that includes:
 
-- The original action's `message_id` and `action_id`.
-- The rollback request's `message_id`.
-- The timestamp of the rollback.
-- Whether the rollback was full or partial.
+- The original action's `message_id` and `action_id`, as the extension fields
+  `original_message_id` (the value of the rollback request's
+  `payload.args.original_message_id`) and `action_id`.
+- The rollback request's `message_id`, as the record's `message_id` base field.
+- The timestamp of the rollback, as the record's `processed_at` base field.
+- Whether the rollback was full or partial, as the boolean extension field
+  `partial_rollback` (`true` for a partial rollback per rule 3 above).
+
+These extension fields are REQUIRED on every `rollback` record (ARSIA-State.md §7.1,
+per-event-type extension fields).
 
 ### 4.3 Execution Timeouts
 
@@ -1902,8 +2468,13 @@ that value overrides the default timeout for the specific action.
 pattern:
 
 1. **Immediate acknowledgment.** The executing agent responds immediately with a
-   `response` message containing a status URL:
+   `response` message containing a status URL. This is the envelope surface of the
+   protocol's single asynchronous pattern (ARSIA-Core.md §8.1): over HTTP the
+   acknowledgment MUST use 202 + `Location`, and when the envelope-level
+   `status_url` is also present the two URLs MUST be identical; over transports
+   without HTTP status semantics the envelope surface is the only one.
 
+   <!-- example: arsia-message.schema.json; template=/correlation_id,/payload/type; partial=/v,/id,/ts,/from,/to,/root_request_id,/security -->
    ```json
    {
      "intent": "response",
@@ -1922,6 +2493,7 @@ pattern:
 2. **Status polling.** The requesting agent polls the `status_url` via HTTP GET. The
    response is a JSON object:
 
+   <!-- example: arsia-message.schema.json#/$defs/long-running-status -->
    ```json
    {
      "status": "running",
@@ -1936,6 +2508,7 @@ pattern:
 3. **Result retrieval.** When `status` is `"completed"`, the response includes a
    `result_url`:
 
+   <!-- example: arsia-message.schema.json#/$defs/long-running-status -->
    ```json
    {
      "status": "completed",
@@ -1946,10 +2519,22 @@ pattern:
    ```
 
    The `result_url` returns a standard ARSIA response envelope containing the action
-   result.
+   result. That envelope is the terminal result (§3.9.2): the executing agent
+   materializes and signs it when the action reaches COMPLETED, with `ts` equal to
+   `completed_at`, and returns it unchanged on every retrieval. It carries
+   `payload.obligation_resolution` (ARSIA-Core.md §4.4.8) and no `expires_at`.
+
+   A retrieved terminal result is a persisted, authenticated result, not a newly
+   emitted message. The retriever MUST verify its signature (ARSIA-Core.md §5.2) and
+   its binding to the execution — `correlation_id` and `root_request_id` equal to the
+   original request's `id` — and the retrieval remains subject to the current
+   authorization of the retriever. The retriever MUST NOT reject the result only
+   because its `ts` lies outside the clock-skew tolerance of ARSIA-Core.md §8.3. The
+   `ts` keeps recording the execution instant and is never renewed.
 
 4. **Failure.** When `status` is `"failed"`, the response includes error details:
 
+   <!-- example: arsia-message.schema.json#/$defs/long-running-status -->
    ```json
    {
      "status": "failed",
@@ -1957,9 +2542,17 @@ pattern:
      "error": {
        "code": "internal_error",
        "description": "Risk model computation failed"
-     }
+     },
+     "result_url": "https://agent.example.com/results/{execution-id}"
    }
    ```
+
+   When `status` is `"failed"` for an action that entered EXECUTING, the status object
+   also includes `result_url`, which returns the terminal result: a signed `error`
+   envelope that the executing agent materializes when the action reaches FAILED,
+   with `ts` equal to `failed_at`, carrying the same `error`,
+   `payload.obligation_resolution` and no `expires_at`. It is returned unchanged on
+   every retrieval and is processed as a retrieved terminal result (item 3).
 
 ### 4.4 Sandboxing Requirements
 
@@ -2147,6 +2740,7 @@ included in the `payload` object of response messages as `payload.explanation`.
 
 #### Complete Explanation Example
 
+<!-- example: arsia-explanation.schema.json -->
 ```json
 {
   "reasoning": "The client's risk profile (conservative, score 3/10) is incompatible with the proposed instrument (high-yield emerging market bond, risk score 8/10). MiFID II suitability rules require that the instrument's risk level does not exceed the client's declared risk tolerance by more than 2 points. The gap of 5 points exceeds this threshold. Recommendation: unsuitable.",
@@ -2188,10 +2782,13 @@ When `explainability_required` is `true` for an action:
    explanation is stored as part of the full message payload, not as a
    separate record.
 
-3. **Regulatory satisfaction.** The combination of the explanation object and the audit
-   trail satisfies EU AI Act Article 13(1): the system's operation is transparent (the
-   explanation object), and the transparency is verifiable (the audit trail preserves
-   the explanation with cryptographic integrity).
+3. **Regulatory support.** The combination of the explanation object and the audit
+   trail provides technical records that support compliance with EU AI Act
+   Article 13(1) (statement subject to legal review — Art. 13(1) is a design
+   obligation on the provider of the high-risk system, which no protocol layer can
+   discharge by itself): the explanation object records the basis of the system's
+   operation, and the audit trail preserves the explanation with cryptographic
+   integrity, within the tamper-evidence scope of ARSIA-State.md §7.2.
 
 4. **Preliminary vs. final explanation.** When an action goes through human oversight,
    two explanations may exist: the preliminary explanation in the `pending_approval`
@@ -2246,7 +2843,7 @@ tests at the applicable conformance level.
 | **description**   | Verify that an action with `human_oversight_required: true` triggers the pending_approval flow instead of immediate execution |
 | **preconditions** | Agent B has action `eu.mifid.risk/assess` registered with `risk_level: 9` and `human_oversight_required: true`. Agent A has a valid access token with the required capabilities. |
 | **action**        | Agent A sends a `request` message to Agent B for this action. |
-| **expected**      | Agent B responds with `intent: "pending_approval"`. The response MUST NOT contain the action result. The `payload.type` MUST be `"arsiaprotocol.oversight/pending"`. The `payload.args` MUST contain: `action_id` matching the action, `original_request_id` matching the request's `id`, `approval_deadline` in the future, `approver_capability: "arsiaprotocol.oversight.approve"`, `context` (non-empty string), and `risk_level: 9`. The `correlation_id` MUST equal the original request's `id`. The `expires_at` envelope field MUST equal the `approval_deadline`. |
+| **expected**      | Agent B responds with `intent: "pending_approval"`. The response MUST NOT contain the action result. The `payload.type` MUST be `"arsiaprotocol.oversight/pending"`. The `payload.args` MUST contain: `action_id` matching the action, `original_request_id` matching the request's `id`, `approval_deadline` in the future, `approver_capability: "arsiaprotocol.oversight.approve"`, `context` (non-empty string), `risk_level: 9`, and `request_payload_hash` equal to the SHA-256 of the request's payload. The `payload.obligation_resolution` MUST record, on the oversight axis, the `executor-policy` source `action-descriptor:eu.mifid.risk/assess`. The `correlation_id` MUST equal the original request's `id`. The `expires_at` envelope field MUST equal the `approval_deadline`. |
 
 ### ACTIONS-05: Approval granted leads to action execution
 
@@ -2255,7 +2852,7 @@ tests at the applicable conformance level.
 | **test_id**       | `ACTIONS-05`                                              |
 | **description**   | Verify that an approved action executes and produces a response to the original requester |
 | **preconditions** | Agent B has sent a `pending_approval` message (id: P) for a request from Agent A (id: R). Agent C has the `arsiaprotocol.oversight.approve` capability. The `approval_deadline` has not passed. |
-| **action**        | Agent C sends an `approval_decision` message to Agent B with `correlation_id: P`, `decision: "approved"`, and `capabilities: ["arsiaprotocol.oversight.approve"]`. |
+| **action**        | Agent C sends an `approval_decision` message to Agent B with `correlation_id: P`, `decision: "approved"`, `request_payload_hash` equal to that of P, and `capabilities: ["arsiaprotocol.oversight.approve"]`. |
 | **expected**      | Agent B executes the action. Agent A (the original requester, NOT Agent C) receives a `response` message with `correlation_id: R` containing the action result. Agent B's audit trail contains 4 records: request, pending_approval, approval_decision, and response. |
 
 ### ACTIONS-06: Approval denied blocks action execution
@@ -2328,13 +2925,83 @@ tests at the applicable conformance level.
 | **action**        | Agent A sends a `request` message with `capabilities: ["notes.read", "notes.write", "notes.delete"]`. |
 | **expected**      | Agent B accepts the request (all required capabilities are present). Agent B's response includes `payload.result.effective_capabilities: ["notes.read", "notes.write"]`. The `notes.delete` capability has been removed. Agent A observes the downgrade and does not attempt delete operations. |
 
+### ACTIONS-13: Prior approval demanded by a source other than the descriptor
+
+| Field             | Value                                                     |
+|-------------------|-----------------------------------------------------------|
+| **test_id**       | `ACTIONS-13`                                              |
+| **description**   | Verify that a descriptor with `human_oversight_required: false` does not veto prior approval demanded by another source |
+| **preconditions** | Agent B has action `test.unit/run` registered with `human_oversight_required: false`. Agent A's access token lists `test.unit` in its `arsia_oversight` claim (ARSIA-Core.md §6.1). |
+| **action**        | Agent A sends a `request` with `capabilities: ["test.unit"]`. |
+| **expected**      | Agent B responds with `pending_approval` and does not execute. Its `payload.obligation_resolution` records, on the oversight axis, a requirement for `"required_before_execution"` with the `executor-policy` source `capability-policy:<issuer>/<version>` and the claim's `policy.sha256`. |
+
+### ACTIONS-14: Within-24h post-execution review opened and completed
+
+| Field             | Value                                                     |
+|-------------------|-----------------------------------------------------------|
+| **test_id**       | `ACTIONS-14`                                              |
+| **description**   | Verify that a `required_within_24h` action executes, opens a review and records the decision |
+| **preconditions** | Agent B has a configured review endpoint and escalation destination. Agent A's request has `human_oversight: "required_within_24h"`; no source demands prior approval. Agent C holds `arsiaprotocol.oversight.approve`. |
+| **action**        | Agent A sends the request; Agent B executes it; Agent C sends a `review-decision` with `decision: "confirmed"` before the deadline. |
+| **expected**      | The response carries `payload.obligation_resolution`. Agent B sends a `review-pending` event to its review endpoint with `review_deadline` equal to the execution instant + 24 hours. The decision is recorded as a `review_decision` record with `late: false`; the review is `completed`. The execution's records are unchanged. |
+
+### ACTIONS-15: Overdue review, escalation and late decision
+
+| Field             | Value                                                     |
+|-------------------|-----------------------------------------------------------|
+| **test_id**       | `ACTIONS-15`                                              |
+| **description**   | Verify the overdue consequence and the handling of a late decision |
+| **preconditions** | As ACTIONS-14, with no decision before the deadline. In variant (b), the escalation destination answers every attempt with `service_unavailable`. |
+| **action**        | The deadline passes; then Agent C sends a confirmed `review-decision`. |
+| **expected**      | (a) A `review_overdue` record is appended at the deadline, then a `review_escalation` record with `escalation_result: "delivered"`; the late decision gives `completed_late` (`late: true`) and both records are kept. (b) After 4 attempts, a `review_escalation` record with `escalation_result: "failed"` and a `compliance_warning` record are appended; the review stays `overdue` until a decision arrives. |
+
+### ACTIONS-16: Post-execution mode without review configuration
+
+| Field             | Value                                                     |
+|-------------------|-----------------------------------------------------------|
+| **test_id**       | `ACTIONS-16`                                              |
+| **description**   | Verify that a post-execution mode without its review period is rejected before any effect, preserving declared versus filled provenance |
+| **preconditions** | Agent B's ActionDescriptor has no `post_execution_review_period`. (a) The request declares `profile: "PAC-AGRICULTURE"` and omits `human_oversight`. (b) The request declares `human_oversight: "required_post_execution"`. |
+| **action**        | Agent A sends each request. |
+| **expected**      | Both are rejected with `invalid_request` and `details` `obligation_conflict: true`, `axis: "oversight"`, `required: {"mode": "required_post_execution", "missing": "post_execution_review_period"}`; nothing is executed and each rejection is audited. In (a) the conflict has `declared: null`, the axis `declared` is `{"present": false}` and `fill` has source `profile-default`; in (b) `declared` is `"required_post_execution"` and `fill` has source `message`. In both, `sources` is empty. |
+
+### ACTIONS-17: Approval bound to the request payload
+
+| Field             | Value                                                     |
+|-------------------|-----------------------------------------------------------|
+| **test_id**       | `ACTIONS-17`                                              |
+| **description**   | Verify that an approval for another payload does not authorize execution |
+| **preconditions** | Agent B has sent a `pending_approval` (id: P) with `request_payload_hash` H. |
+| **action**        | Agent C sends an `approval_decision` with `correlation_id: P`, `decision: "approved"` and a `request_payload_hash` different from H. |
+| **expected**      | Agent B rejects the decision with `invalid_request` and does not execute the action. |
+
+### ACTIONS-18: Multi-approval flow ending by expiry
+
+| Field             | Value                                                     |
+|-------------------|-----------------------------------------------------------|
+| **test_id**       | `ACTIONS-18`                                              |
+| **description**   | Verify the record count of a multi-approval flow that ends by deadline expiry |
+| **preconditions** | The ActionDescriptor has `required_approvals: 2`. One approval is received; the second is not. |
+| **action**        | The `approval_deadline` elapses. |
+| **expected**      | The action is not executed and the requester receives the Path 3 error. The audit trail holds 5 records: Record 1, Record 2, one Record 3, one `approval_expired` record and Record 4 (§3.6). |
+
+### ACTIONS-19: Asynchronous terminal result
+
+| Field             | Value                                                     |
+|-------------------|-----------------------------------------------------------|
+| **test_id**       | `ACTIONS-19`                                              |
+| **description**   | Verify that a review in the asynchronous pattern is anchored to the terminal result, not to the acknowledgment or to its retrieval |
+| **preconditions** | A `required_within_24h` action uses the asynchronous pattern of §4.3. (a) It completes; (b) it fails after entering EXECUTING. |
+| **action**        | The requester retrieves `result_url` three days after completion or failure. |
+| **expected**      | The acknowledgment opens no review. The review is opened from the terminal result materialized at `completed_at` (a) or `failed_at` (b), whose `ts` is that instant; the retrieval returns the same envelope, the retriever accepts it after verifying signature and binding although its `ts` is outside the clock-skew tolerance, and the `review_deadline` is unchanged. |
+
 ---
 
 ## 7. References
 
 ### 7.1 Normative References
 
-- **ARSIA-Core.md** — ARSIA Protocol Core Specification, Draft-01.1.
+- **ARSIA-Core.md** — ARSIA Protocol Core Specification, Draft-02.
   §4.1 (Required Fields — intent enum), §4.1.6 (intent field definition),
   §4.2 (Conditional Required Fields — correlation_id, expires_at, capabilities),
   §4.3.6 (compliance metadata), §4.4 (Payload Structure — type, version, args, result,
@@ -2342,11 +3009,11 @@ tests at the applicable conformance level.
   Endpoint), §8 (Transport Bindings), §8.3 (Request/Response Timing — clock skew
   tolerance), §10 (Idempotency), §11.2 (Standard Error Codes).
 
-- **ARSIA-Identity.md** — ARSIA Identity Primitive Specification, Draft-01.1.
+- **ARSIA-Identity.md** — ARSIA Identity Primitive Specification, Draft-02.
   §1.2 (Agent Identity Record), §2.4 (Key Rotation), §3.1 (Message-Level Authentication),
   §4 (Identity in the Compliance Context), §4.2 (Classification Consistency Rule).
 
-- **ARSIA-Routing.md** — ARSIA Routing Primitive Specification, Draft-01.1.
+- **ARSIA-Routing.md** — ARSIA Routing Primitive Specification, Draft-02.
   §7 (Compliance Broker specification).
 
 - **ARSIA-State.md** — ARSIA State Primitive Specification (forward reference).
@@ -2382,11 +3049,21 @@ tests at the applicable conformance level.
   - Art. 14(4)(c) — Interpreting system output.
   - Art. 14(4)(d) — Ability to override or reverse output.
   - Art. 17 — Quality management system.
-  - Art. 17(1)(d) — Record-keeping and documentation procedures.
+  - Art. 17(1)(k) — Systems and procedures for record-keeping of all relevant
+    documentation and information.
   - Art. 26 — Obligations of deployers of high-risk AI systems.
   - Art. 26(6) — Deployer logging obligations (minimum 6 months).
-  - Art. 52 — Transparency obligations for certain AI systems.
+  - Art. 50 — Transparency obligations for providers and deployers of certain AI
+    systems.
   - Annex III — High-risk AI systems list.
+  - Art. 113 — Entry into force and application (point (c) as amended by Regulation
+    (EU) 2026/1744).
+
+- **Regulation (EU) 2026/1744** of the European Parliament and of the Council of 8 July
+  2026 amending Regulations (EU) 2024/1689, (EU) 2018/1139 and (EU) 2023/1230 as regards
+  the simplification of the implementation of harmonised rules on artificial
+  intelligence (Digital Omnibus on AI).
+  - Art. 1(40) — Amendment of Article 113 of Regulation (EU) 2024/1689.
 
 - **GDPR** — Regulation (EU) 2016/679 of the European Parliament and of the Council
   of 27 April 2016 on the protection of natural persons with regard to the processing
@@ -2397,7 +3074,9 @@ tests at the applicable conformance level.
 
 - **MiFID II** — Directive 2014/65/EU of the European Parliament and of the Council
   of 15 May 2014 on markets in financial instruments.
-  - Record retention requirements (minimum 5 years / 1825 days).
+  - Art. 16(6)-(7) — record-keeping; five-year periods for the records covered by
+    Art. 16(7) and by MiFIR Art. 25(1). The MIFID-II profile floor `P1827D` is
+    defined in ARSIA-State.md §6.3.
 
 - **NIST AI Risk Management Framework 1.0** — National Institute of Standards and
   Technology. January 2023.

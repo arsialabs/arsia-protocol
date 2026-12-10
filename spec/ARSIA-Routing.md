@@ -1,15 +1,14 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA-Routing — Routing Primitive Specification
 
 **Protocol:** ARSIA Protocol
-**Version:** 1.0
+**Version:** 2.0
 **Status:** Draft
 **Authors:**
 - Kirk Patrick (Arsia Labs) — kirk@arsialabs.ai
 - Greici Savoldi (Arsia Labs) — greici@arsialabs.ai
 
-**Draft-01.1 | September 2026 | References: ARSIA-Core.md §7, §8, §9**
+**Draft-02 | July 2026 | References: ARSIA-Core.md §7, §8, §9**
 **Arsia Labs — arsiaprotocol.org**
 
 ---
@@ -29,13 +28,13 @@ a `compliance.data_residency` constraint.
 
 ## Status of This Memo
 
-This document specifies Draft-01.1 of the ARSIA Routing Primitive. This specification is
+This document specifies Draft-02 of the ARSIA Routing Primitive. This specification is
 a working draft published by Arsia Labs for review and comment. Implementors should
 expect breaking changes between draft revisions.
 
 The canonical location for this specification is:
 
-    https://arsiaprotocol.org/spec/routing/draft-01
+    https://arsiaprotocol.org/spec/routing/draft-02
 
 Comments and issues should be directed to:
 
@@ -47,8 +46,10 @@ Comments and issues should be directed to:
 
 Copyright (c) 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda).
 This specification is licensed under the Creative Commons
-Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0).
-See LICENSE-SPEC.md for full terms.
+Attribution-NonCommercial-NoDerivatives 4.0 International License
+(CC BY-NC-ND 4.0), with the additional permissions stated in
+[LICENSE-SPEC.md](../licenses/LICENSE-SPEC.md).
+Source: https://github.com/arsialabs/arsia-protocol
 
 ---
 
@@ -82,7 +83,7 @@ See LICENSE-SPEC.md for full terms.
    1. [Broker Identity Requirements](#71-broker-identity-requirements)
    2. [Broker Discovery Endpoint](#72-broker-discovery-endpoint)
    3. [Broker Relay Rules (Normative)](#73-broker-relay-rules-normative)
-   4. [Broker Audit Record Format](#74-broker-audit-record-format)
+   4. [Relay Attestation and Broker Audit Record](#74-relay-attestation-and-broker-audit-record)
 8. [Routing Conformance Tests](#8-routing-conformance-tests)
 9. [References](#9-references)
 
@@ -122,11 +123,11 @@ request.
 
 **Routing Topology.** A routing topology describes the path a message takes from the
 sending agent to the receiving agent, including any intermediaries involved in the
-delivery. ARSIA Protocol v1.0 defines three topologies: direct, brokered, and
+delivery. ARSIA Protocol v2.0 defines three topologies: direct, brokered, and
 federated. Direct topology involves no intermediaries. Brokered topology introduces a
 Compliance Broker as a transparent relay between the sender and the recipient. Federated
 topology enables multi-hop routing across organisational boundaries and is reserved for
-future specification — implementations MUST NOT use federated routing in v1.0. The
+future specification — implementations MUST NOT use federated routing in v2.0. The
 topology used for a given message is determined by the topology determination procedure
 defined in §1.3 and is a function of the message's compliance metadata. The topology is
 not a property of the agent or the infrastructure; it is determined per-message based on
@@ -134,8 +135,9 @@ the contents of the message envelope.
 
 **Delivery Guarantee.** A delivery guarantee describes the level of assurance that a
 message will reach its intended recipient and be processed exactly the intended number
-of times. ARSIA Protocol v1.0 defines three delivery guarantee levels:
-at-most-once (default), at-least-once (opt-in via the idempotency mechanism defined in
+of times. ARSIA Protocol v2.0 defines three delivery guarantee levels:
+at-most-once (default), at-least-once (opt-in — achieved by sender retries per
+ARSIA-Core.md §11.3; duplicates are then suppressed by the idempotency mechanism defined in
 ARSIA-Core.md §10), and exactly-once (achievable only at the application level by
 combining at-least-once delivery with idempotent receivers). The delivery guarantee is
 not a transport-level property — it is an end-to-end property that spans the entire
@@ -170,7 +172,7 @@ event. A broker MUST NOT read or log the payload contents — it MAY only record
 
 ### 1.2 Routing Topologies
 
-ARSIA Protocol v1.0 defines three routing topologies. Only the direct and brokered
+ARSIA Protocol v2.0 defines three routing topologies. Only the direct and brokered
 topologies are normatively specified in this version; the federated topology is reserved
 for future specification.
 
@@ -200,7 +202,8 @@ fastest path for message delivery.
 3. **Message signing.** The sender constructs the ARSIA message envelope and signs it
    using its Ed25519 private key, following the signing procedure defined in
    ARSIA-Core.md §5.1. The signature is computed over the RFC 8785 canonical form of
-   the message with the `security` field removed. The resulting signature is placed in
+   the message with only the `security.sig` property removed — `alg`, `kid`, and any
+   encryption metadata remain in the signing input (ARSIA-Core.md §5.1). The resulting signature is placed in
    `security.sig`.
 
 4. **Token presentation.** The sender obtains an access token for the recipient from an
@@ -216,14 +219,16 @@ fastest path for message delivery.
    ```http
    POST /v1/arsia/inbox HTTP/2
    Host: {recipient-host}
-   Content-Type: application/arsia+json; v=1
+   Content-Type: application/arsia+json; v=2
    Authorization: Bearer {access_token}
 
    {ARSIA message envelope}
    ```
 
-6. **Recipient processing.** The recipient receives the message and performs the
-   following validation steps in order:
+6. **Recipient processing.** The recipient receives the message and validates it.
+   The normative processing order is the Message Processing Pipeline of
+   ARSIA-Core.md §5.2; the list below is an informative summary of the checks
+   involved, not an order:
 
    a. Verify the message size does not exceed `max_message_bytes` (ARSIA-Core.md §4.5).
    b. Parse the JSON envelope and validate required fields (ARSIA-Core.md §4.1).
@@ -232,14 +237,15 @@ fastest path for message delivery.
    e. Verify protocol version compatibility (ARSIA-Core.md §7.4).
    f. Check idempotency key for deduplication (ARSIA-Core.md §10).
    g. Check message expiration: if `expires_at` is in the past (after accounting for
-      ±300 seconds clock skew tolerance per ARSIA-Core.md §8.3), reject with error
+      the clock skew tolerance of ARSIA-Core.md §8.3 — ±300 seconds by default, or
+      the applicable compliance profile's `clock_skew_seconds`), reject with error
       code `invalid_request`.
    h. Process the message payload.
 
 7. **Response.** The recipient returns either:
 
    - **HTTP 200 OK** with a synchronous ARSIA response envelope
-     (`Content-Type: application/arsia+json; v=1`), or
+     (`Content-Type: application/arsia+json; v=2`), or
    - **HTTP 202 Accepted** with a `Location` header pointing to a status URL for
      asynchronous processing (ARSIA-Core.md §8.1).
 
@@ -287,50 +293,109 @@ recipient, even if direct connectivity is available.
    signature is end-to-end: it is computed by the sender and verified by the final
    recipient. The broker does NOT sign the message.
 
-5. **Relay request.** The sender sends the signed message to the broker's inbox using
-   the standard HTTP/2 binding (§2.1). The request is identical to a direct routing
-   request — the message envelope is not modified for broker relay. The `to` field in
-   the envelope still contains the final recipient's agent-id, not the broker's.
+5. **Dual authorization.** Brokered routing uses two independent authorities — an
+   end-to-end sender authorization and an independently authenticated relay — bound
+   together cryptographically. The sender obtains TWO tokens:
+
+   - **`T_use`** (sender→broker): `sub` = sender, `aud` = broker, scope including
+     `arsiaprotocol.broker.use` (Actions §1.4). This authorises the sender to use
+     the broker for relay. It does NOT confer relay authority: the sender's token
+     never contains `arsiaprotocol.broker.relay`.
+   - **`T_e2e`** (sender→recipient): `sub` = sender = `message.from`, `aud` = final
+     recipient = `message.to`, scope covering the envelope's `capabilities`. This
+     is the same token the sender would use for direct routing. Its lifetime MUST
+     be short — 300 seconds or less is RECOMMENDED for residency flows — and it
+     SHOULD be sender-constrained with DPoP [RFC 9449] under the checks of
+     ARSIA-Identity.md §3.3 (a single-use `jti`, the acceptance window of check 11,
+     and the recipient's nonce when the recipient requires one, §2.3.3).
+
+   Before signing, the sender binds the envelope to `T_e2e` by setting the
+   envelope's `authorization` field (ARSIA-Core.md §4.3.9):
+   `{ "token_hash": "sha-256:<hex of SHA-256 over the exact token octets>",
+   "proof_type": "bearer" | "dpop" }`. Because the envelope is signed end-to-end,
+   neither the broker nor any other party can re-associate the envelope with a
+   different token without invalidating the signature.
+
+   **Relay request** (sender → broker), standard HTTP/2 binding (§2.1):
 
    ```http
    POST /v1/arsia/inbox HTTP/2
    Host: {broker-host}
-   Content-Type: application/arsia+json; v=1
-   Authorization: Bearer {access_token_for_broker}
+   Content-Type: application/arsia+json; v=2
+   Authorization: Bearer {T_use}
+   ARSIA-Recipient-Token: {T_e2e}
+   ARSIA-Recipient-DPoP: {precomputed DPoP proof for the recipient inbox}   (when proof_type is "dpop")
 
    {ARSIA message envelope with to=final-recipient}
    ```
 
-6. **Broker validation.** The broker receives the message and performs the following
-   checks:
+   The `ARSIA-Recipient-DPoP` proof, when used, is precomputed by the sender against
+   the recipient's inbox URL (`htu`, known from discovery) and `htm: POST`; the
+   broker's forwarding deadline (§2.3.4, 10 seconds) fits within the DPoP `iat`
+   acceptance window. The proof is single-use: a retry requires a new proof
+   (§2.3.2).
 
-   a. Verify the sender's digital signature (ARSIA-Core.md §5.2).
-   b. Verify the sender's access token. The token MUST include the `arsiaprotocol.broker.relay`
-      capability.
-   c. Verify that the broker's own physical jurisdiction matches the zone declared in
-      `message.compliance.data_residency`. If the broker's jurisdiction does not satisfy
-      the zone (e.g., the broker is in the US but the zone is `"EU"`), the broker MUST
-      reject the message with error code `service_unavailable` (ARSIA-Core.md §11.2) and details:
-      `{ "data_residency_violation": true, "broker_jurisdiction": "{actual}", "required_zone": "{zone}" }`.
+6. **Broker validation.** The broker receives the message and performs the following
+   checks, rejecting with the indicated error on failure:
+
+   a. Verify the sender's digital signature (ARSIA-Core.md §5.2) — `unauthorized`.
+   b. Verify `T_use`: valid per ARSIA-Core.md §6.4/§6.5 with `aud` = the broker
+      itself, `sub` = `message.from`, and scope satisfying
+      `arsiaprotocol.broker.use` — `unauthorized`/`forbidden`.
+   c. Verify that the `ARSIA-Recipient-Token` header is present, that the carried
+      token has `sub` = `message.from` and `aud` = `message.to`, and that
+      `sha-256` over its exact octets equals the envelope's
+      `authorization.token_hash` — `invalid_request` (failing fast at the broker,
+      not downstream).
+   d. Verify that the broker's own physical jurisdiction matches the zone declared
+      in `message.compliance.data_residency`. If not (e.g., the broker is in the US
+      but the zone is `"EU"`), reject with error code `service_unavailable`
+      (ARSIA-Core.md §11.2) and details: `{ "data_residency_violation": true,
+      "broker_jurisdiction": "{actual}", "required_zone": "{zone}" }`.
+
+   The broker MUST NOT redeem, exchange, or otherwise use `T_e2e` for any purpose
+   other than forwarding it unmodified with the envelope.
 
 7. **Message forwarding.** The broker forwards the message to the recipient's inbox
    using direct routing (§1.2.1). The broker:
 
-   a. Discovers the recipient's inbox URL from the recipient's discovery endpoint
-      (ARSIA-Core.md §7.1).
-   b. Obtains an access token for the recipient from an authorization server.
-   c. Sends the EXACT same message envelope — byte-identical after JSON canonicalization
-      — to the recipient's inbox via HTTP POST.
+   a. Resolves the recipient's inbox URL per ARSIA-Core.md §6.6/§7.1.
+   b. Produces a signed **relay attestation** (§7.4) over the exact envelope being
+      forwarded, with `residency_zone` set to the message's
+      `compliance.data_residency` (§7.4.1).
+   c. Sends the EXACT same message envelope — byte-identical — with the sender's
+      end-to-end authorization forwarded verbatim:
+
+   ```http
+   POST /v1/arsia/inbox HTTP/2
+   Host: {recipient-host}
+   Content-Type: application/arsia+json; v=2
+   Authorization: Bearer {T_e2e}                      (or "DPoP {T_e2e}")
+   DPoP: {forwarded ARSIA-Recipient-DPoP proof}       (when proof_type is "dpop")
+   ARSIA-Relay-Attestation: {base64url (no padding) signed attestation object}
+
+   {ARSIA message envelope — byte-identical to the envelope received from the sender}
+   ```
+
+   The broker does NOT obtain any token of its own for the recipient. The
+   recipient's token validation (ARSIA-Core.md §6.4) therefore runs **unchanged**:
+   `sub` == `from`, `aud` == `to`, scope covers `capabilities` — direct and
+   brokered delivery are indistinguishable at the token layer. The broker
+   authenticates itself to the recipient exclusively through the relay
+   attestation, which is signed with the broker's own Ed25519 key and verifiable
+   via the broker's JWKS (§7.1).
 
 8. **Envelope integrity.** The broker MUST NOT modify the message envelope in any way.
    The message forwarded to the recipient is the same message received from the sender.
    The sender's original digital signature remains intact and is verified by the
    recipient against the sender's public key, not the broker's.
 
-9. **Audit logging.** The broker appends a `broker_relay` audit event to its own audit
-   trail (§7.4). The audit record includes the relay ID, message ID, sender and
-   recipient agent-ids, the residency zone, the relay timestamp, and a hash of the
-   message payload. The broker MUST NOT log the payload contents.
+9. **Audit logging.** The broker appends a `broker_relay` audit event — an
+   `ArsiaAuditRecord` per §7.4 — to its own audit trail, recording the attestation
+   identifier, the message `id`, `from`, `to`, and `ts`, the residency zone, the
+   relay timestamps, and the envelope hash. The broker MUST NOT log the payload
+   contents. Messages the broker does not forward are recorded as well, without the
+   forwarding fields (§7.3 Rule 7, §7.4.2).
 
 10. **Response relay.** The broker returns the recipient's response to the sender:
 
@@ -339,7 +404,8 @@ recipient, even if direct connectivity is available.
     - If the recipient responds asynchronously (HTTP 202): the broker returns a relay
       receipt to the sender (§2.3).
     - If forwarding fails: the broker returns a standard ARSIA error envelope to the
-      sender with details indicating the relay failure.
+      sender with details indicating the relay failure; a DPoP nonce challenge from
+      the recipient is returned per §2.3.3.
 
 **No eligible broker available:**
 
@@ -347,15 +413,17 @@ If no eligible broker is available for the required residency zone, the sender M
 NOT send the message. The sender MUST return an error to its caller with the following
 structure:
 
+<!-- example: arsia-message.schema.json; template=/id,/ts,/from,/to,/correlation_id,/root_request_id,/payload/error/details/required_zone -->
 ```json
 {
-  "v": "1.0",
+  "v": "2.0",
   "id": "{uuid}",
   "ts": "{timestamp}",
   "from": "{sender-agent-id}",
   "to": "{intended-recipient-agent-id}",
   "intent": "error",
   "correlation_id": "{original-request-id}",
+  "root_request_id": "{original-request-id}",
   "payload": {
     "type": "arsiaprotocol.error",
     "error": {
@@ -374,7 +442,7 @@ structure:
 This is a hard requirement: violating data residency by sending the message through an
 alternative route is not permitted (ARSIA-Core.md §9.2).
 
-#### 1.2.3 Federated Routing (OPTIONAL — Not Defined in v1.0)
+#### 1.2.3 Federated Routing (OPTIONAL — Not Defined in v2.0)
 
 Federated routing enables cross-organisational, multi-hop message delivery where a
 message traverses multiple brokers across organisational boundaries:
@@ -384,7 +452,7 @@ A -> Local Broker -> Cross-Org Broker -> B
 ```
 
 Federated routing is reserved for future specification. Agents MUST NOT use federated
-routing in ARSIA Protocol v1.0 implementations. Implementations that require
+routing in ARSIA Protocol v2.0 implementations. Implementations that require
 cross-organisation routing MUST use brokered routing with a shared broker — that is,
 both organisations MUST agree on a single broker that both can route through, and that
 broker MUST reside within any applicable data residency zone.
@@ -551,8 +619,8 @@ All ARSIA messages are delivered via HTTP POST to the recipient's inbox endpoint
 ```http
 POST /v1/arsia/inbox HTTP/2
 Host: {recipient-host}
-Content-Type: application/arsia+json; v=1
-Accept: application/arsia+json; v=1
+Content-Type: application/arsia+json; v=2
+Accept: application/arsia+json; v=2
 Authorization: Bearer {access_token}
 ```
 
@@ -567,15 +635,15 @@ to support future incompatible path changes.
 
 | Header          | Value                            | Description                        |
 |-----------------|----------------------------------|------------------------------------|
-| `Content-Type`  | `application/arsia+json; v=1`    | ARSIA media type with version.     |
-| `Accept`        | `application/arsia+json; v=1`    | Expected response media type.      |
+| `Content-Type`  | `application/arsia+json; v=2`    | ARSIA media type with version.     |
+| `Accept`        | `application/arsia+json; v=2`    | Expected response media type.      |
 | `Authorization` | `Bearer {token}` or `DPoP {token}` | Access token per ARSIA-Core.md §6.3. |
 
 **Optional headers:**
 
 | Header               | Type    | Description                                      |
 |----------------------|---------|--------------------------------------------------|
-| `Idempotency-Key`   | string  | Idempotency key (ARSIA-Core.md §10). 1-128 chars. Overrides `idempotency.key` in envelope if both are present (ARSIA-Core.md §10.4). |
+| `Idempotency-Key`   | string  | Idempotency key (ARSIA-Core.md §10). 1-128 chars. When the signed envelope carries `idempotency.key`, the envelope value is authoritative: a mismatching header MUST be ignored (or the request rejected with `invalid_request`) and MUST NOT be used for deduplication (ARSIA-Core.md §10.4). |
 | `X-Request-Priority` | integer | Message processing priority, 0-10. Maps to `context.priority` in envelope (ARSIA-Core.md §4.3.3). Higher values indicate higher priority. |
 | `DPoP`              | string  | DPoP proof JWT, when using DPoP-bound tokens (ARSIA-Core.md §6.3). |
 
@@ -588,13 +656,13 @@ UTF-8 JSON, conforming to the envelope schema defined in ARSIA-Core.md §4.
 
 ```http
 HTTP/2 200 OK
-Content-Type: application/arsia+json; v=1
+Content-Type: application/arsia+json; v=2
 
 {ARSIA response envelope}
 ```
 
 The response body MUST be a valid ARSIA message envelope with `intent` set to
-`"response"`, `"error"`, `"pending_approval"`, or `"approval_decision"`. The
+`"response"`, `"error"`, or `"pending_approval"` (ARSIA-Core.md §8.1). An `approval_decision` is never a synchronous inbox response: it is an independent message from the approver, correlated to the `pending_approval` per ARSIA-Actions.md §3.3. The
 `correlation_id` field MUST be set to the `id` of the request message
 (ARSIA-Core.md §4.2.1).
 
@@ -604,7 +672,7 @@ The response body MUST be a valid ARSIA message envelope with `intent` set to
 HTTP/2 202 Accepted
 Location: https://{host}/v1/arsia/status/{message-id}
 Retry-After: 5
-Content-Type: application/arsia+json; v=1
+Content-Type: application/arsia+json; v=2
 
 {ARSIA response envelope with intent "pending_approval" or receipt}
 ```
@@ -784,6 +852,7 @@ sending any ARSIA message envelopes.
 
 The client sends a JSON text frame containing the authentication request:
 
+<!-- example: arsia-websocket-frame.schema.json -->
 ```json
 {
   "type": "auth",
@@ -793,6 +862,7 @@ The client sends a JSON text frame containing the authentication request:
 
 For DPoP-bound tokens, the authentication request includes the DPoP proof:
 
+<!-- example: arsia-websocket-frame.schema.json -->
 ```json
 {
   "type": "auth",
@@ -809,6 +879,7 @@ The server validates the token and responds with one of:
 
 **Authentication success:**
 
+<!-- example: arsia-websocket-frame.schema.json; template=/agent_id,/session_id -->
 ```json
 {
   "type": "auth_ok",
@@ -823,6 +894,7 @@ for correlation in audit logs and debugging.
 
 **Authentication failure:**
 
+<!-- example: arsia-websocket-frame.schema.json -->
 ```json
 {
   "type": "auth_error",
@@ -848,7 +920,7 @@ envelopes MUST NOT be fragmented across multiple WebSocket frames — each frame
 atomic message.
 
 Binary frames are reserved for future use (e.g., encrypted payloads, binary-encoded
-envelopes). Agents MUST NOT send binary frames in ARSIA Protocol v1.0. A server
+envelopes). Agents MUST NOT send binary frames in ARSIA Protocol v2.0. A server
 receiving a binary frame SHOULD close the connection with close code 1003 (Unsupported
 Data).
 
@@ -858,9 +930,11 @@ connection with close code 4003 (Message Too Large), consistent with ARSIA-Core.
 
 **Phase 4 — Heartbeat:**
 
-The client SHOULD send a heartbeat frame every 30 seconds to maintain the connection
+The client MUST send a heartbeat frame every 30 seconds to maintain the connection
+(ARSIA-Core.md §8.2 — Draft-01 stated SHOULD here and MUST there; the MUST governs)
 and detect network failures:
 
+<!-- example: arsia-websocket-frame.schema.json -->
 ```json
 {
   "type": "ping"
@@ -869,6 +943,7 @@ and detect network failures:
 
 The server MUST respond with a heartbeat response within 5 seconds:
 
+<!-- example: arsia-websocket-frame.schema.json -->
 ```json
 {
   "type": "pong"
@@ -880,6 +955,7 @@ client SHOULD consider the connection dead and initiate reconnection (Phase 5).
 
 The server MAY send unsolicited heartbeat requests:
 
+<!-- example: arsia-websocket-frame.schema.json -->
 ```json
 {
   "type": "ping"
@@ -949,7 +1025,7 @@ The following WebSocket close codes are used by the ARSIA WebSocket binding:
 |------|---------------------|------------------------------------------------|
 | 1000 | Normal Closure      | Graceful disconnection.                        |
 | 1001 | Going Away          | Server shutdown or unrecoverable error.        |
-| 1003 | Unsupported Data    | Binary frame received (not supported in v1.0). |
+| 1003 | Unsupported Data    | Binary frame received (not supported in v2.0). |
 | 4001 | Authentication Failed | Authentication failure or authentication timeout (ARSIA-Core.md §8.2). |
 | 4002 | Idle Timeout        | No frames exchanged within 60 seconds, or client pong timeout (ARSIA-Core.md §8.2). |
 | 4003 | Message Too Large   | Frame exceeds `max_message_bytes` (ARSIA-Core.md §8.2). |
@@ -974,20 +1050,49 @@ The `to` field in the message envelope MUST contain the final recipient's agent-
 the broker's agent-id. The broker uses this field to determine where to forward the
 message.
 
-The `Authorization` header MUST contain a token that authorises the sender to use the
-broker's `arsiaprotocol.broker.relay` capability.
+**Headers (normative).** The sender-to-broker request carries:
+
+| Header                  | Required | Content                                                        |
+|-------------------------|----------|----------------------------------------------------------------|
+| `Authorization`         | REQUIRED | `Bearer {T_use}` (or `DPoP {T_use}` with a `DPoP` proof) — the sender's token audienced to the **broker** with scope satisfying `arsiaprotocol.broker.use` (§1.2.2 step 5). Never `broker.relay`. |
+| `ARSIA-Recipient-Token` | REQUIRED | The sender's end-to-end token `T_e2e` (`sub` = sender, `aud` = final recipient), bound to the envelope via `authorization.token_hash` (ARSIA-Core.md §4.3.9). |
+| `ARSIA-Recipient-DPoP`  | COND.    | REQUIRED when the envelope's `authorization.proof_type` is `"dpop"`: the sender's precomputed DPoP proof for the recipient's inbox (`htu` from discovery, `htm: POST`). |
+
+The broker validates per §1.2.2 step 6 and MUST NOT use `T_e2e` for any purpose
+other than verbatim forwarding.
 
 #### 2.3.2 Broker-to-Recipient Transport
 
 The broker forwards the message to the recipient's inbox using direct routing (§1.2.1,
 §2.1). The broker:
 
-1. Resolves the recipient's inbox URL from the discovery endpoint
-   (ARSIA-Core.md §7.1).
-2. Obtains an access token for the recipient from an authorization server.
-3. Sends the message to the recipient's inbox via HTTP POST.
-4. The message envelope is forwarded byte-identical (after JSON canonicalization) — the
-   broker does NOT re-sign the message.
+1. Resolves the recipient's inbox URL per ARSIA-Core.md §6.6/§7.1.
+2. Sends the message to the recipient's inbox via HTTP POST with headers:
+
+   | Header                    | Required | Content                                            |
+   |---------------------------|----------|----------------------------------------------------|
+   | `Authorization`           | REQUIRED | The sender's `T_e2e`, forwarded verbatim (`Bearer` or `DPoP` per `authorization.proof_type`). The broker obtains NO token of its own for the recipient. |
+   | `DPoP`                    | COND.    | The forwarded `ARSIA-Recipient-DPoP` proof, when `proof_type` is `"dpop"`. |
+   | `ARSIA-Relay-Attestation` | REQUIRED | The signed relay attestation, base64url-encoded without padding (§7.4.1). |
+
+3. The message envelope is forwarded byte-identical — the broker does NOT re-sign
+   the message, and the recipient's token validation (ARSIA-Core.md §6.4) runs
+   unchanged (`sub` == `from`, `aud` == `to`).
+4. The forwarded `DPoP` proof is single-use (ARSIA-Identity.md §3.3): the broker
+   forwards it once and MUST NOT re-send it, including on a transport retry; a new
+   attempt requires a new proof from the sender.
+
+##### 2.3.2.1 Token Exchange Profile (OPTIONAL)
+
+Deployments whose Authorization Server supports OAuth 2.0 Token Exchange [RFC 8693]
+MAY additionally support a delegation profile in which the broker exchanges the
+sender's token for a delegated token carrying an `act` (actor) claim. This profile
+is OPTIONAL and MUST NOT replace the base flow above: RFC 8693 leaves the trust
+model out of scope, so a conformant deployment of this profile MUST additionally
+satisfy the issuer-trust requirements of ARSIA-Core.md §6.5, use
+proof-of-possession for the exchanged token, and configure an explicit audience
+policy. Recipients that do not implement this profile reject `act`-bearing tokens
+whose `sub` does not equal `from` — exactly as the base rules require.
 
 #### 2.3.3 Broker Response Handling
 
@@ -1004,15 +1109,17 @@ the broker without alteration.
 If the recipient responds asynchronously (HTTP 202) or the broker itself processes the
 relay asynchronously, the broker returns a relay receipt to the sender:
 
+<!-- example: arsia-message.schema.json; template=/id,/ts,/from,/to,/correlation_id,/root_request_id; partial=/security -->
 ```json
 {
-  "v": "1.0",
+  "v": "2.0",
   "id": "{uuid}",
   "ts": "{timestamp}",
   "from": "{broker-agent-id}",
   "to": "{sender-agent-id}",
   "intent": "response",
   "correlation_id": "{original-message-id}",
+  "root_request_id": "{original-message-id}",
   "payload": {
     "type": "arsiaprotocol.broker/relay-receipt",
     "result": {
@@ -1024,20 +1131,32 @@ relay asynchronously, the broker returns a relay receipt to the sender:
 }
 ```
 
+**Relay identifier.** `relay_id` identifies the relay operation in the receipts and
+errors that the broker sends to the sender (this section, §2.3.4, §7.3), including
+when the message is not forwarded. The `attestation_id` of a relay attestation
+(§7.4.1) identifies the attestation issued when forwarding is initiated. The two are
+distinct identifiers: this specification requires neither equality nor inequality
+between their values and defines no mapping between them. A consumer MUST NOT assume
+that they are equal.
+
 **Relay error:**
 
-If the broker cannot forward the message to the recipient (network failure, recipient
-error, timeout), the broker returns a standard ARSIA error envelope to the sender:
+If the broker cannot forward the message to the recipient (network failure, a
+transport-level response from the recipient that is not an ARSIA envelope —
+ARSIA-Core.md §11.1.1 — or timeout), the broker returns a standard ARSIA error
+envelope to the sender:
 
+<!-- example: arsia-message.schema.json; template=/id,/ts,/from,/to,/correlation_id,/root_request_id,/payload/error/details/relay_id -->
 ```json
 {
-  "v": "1.0",
+  "v": "2.0",
   "id": "{uuid}",
   "ts": "{timestamp}",
   "from": "{broker-agent-id}",
   "to": "{sender-agent-id}",
   "intent": "error",
   "correlation_id": "{original-message-id}",
+  "root_request_id": "{original-message-id}",
   "payload": {
     "type": "arsiaprotocol.broker/relay-error",
     "error": {
@@ -1056,6 +1175,42 @@ error, timeout), the broker returns a standard ARSIA error envelope to the sende
 }
 ```
 
+**Recipient DPoP nonce challenge:**
+
+When the recipient answers the forwarded request with a DPoP nonce challenge
+(ARSIA-Identity.md §3.3: HTTP 401 with `WWW-Authenticate: DPoP error="use_dpop_nonce"`
+and a `DPoP-Nonce` header), the broker cannot answer it: the proof is the sender's,
+made with the sender's key. The broker:
+
+1. MUST NOT produce, modify or re-send a DPoP proof on the sender's behalf;
+2. MUST return to the sender, in place of the generic relay error, a relay error
+   (`service_unavailable`) whose details carry the challenge:
+
+   <!-- example: arsia-message.schema.json#/$defs/error-details-relay-failed; template=/relay_id,/dpop_nonce,/dpop_nonce_htu -->
+   ```json
+   {
+     "relay_failed": true,
+     "relay_id": "{uuid}",
+     "reason": "recipient_dpop_nonce",
+     "dpop_nonce": "{the recipient's DPoP-Nonce value, unmodified}",
+     "dpop_nonce_htu": "{the recipient inbox URL to which the broker forwarded}"
+   }
+   ```
+
+3. MUST copy the recipient's `DPoP-Nonce` value unmodified, and MUST NOT present it in
+   its own `DPoP-Nonce` response header, which carries only nonces the broker issues
+   for proofs presented to it ([RFC 9449] §9: a nonce is accepted only by the server
+   that issued it);
+4. records the attempt with `forwarding_result: "failure"` and the forwarding fields
+   (§7.4.2).
+
+`dpop_nonce_htu` identifies the server that issued the nonce: the recipient's inbox
+URL, which is the `htu` the sender's proof was computed for (§2.3.1). The sender
+retries by sending the envelope again — unchanged if it chooses, with the same `id`
+and `idempotency.key` — with a new `ARSIA-Recipient-DPoP` proof that carries
+`dpop_nonce` and a new `jti` (ARSIA-Identity.md §3.3). The broker relays the retry as
+a new relay operation, with a new relay attestation.
+
 #### 2.3.4 Broker Timeout
 
 The broker MUST forward the message to the recipient within 10 seconds of receiving it
@@ -1067,6 +1222,7 @@ recipient does not respond before `expires_at` minus 5 seconds (a safety margin 
 account for network latency on the return path), the broker MUST abandon the relay and
 return a `service_unavailable` error to the sender with details:
 
+<!-- example: arsia-message.schema.json#/$defs/error-details-relay-failed; template=/relay_id -->
 ```json
 {
   "relay_failed": true,
@@ -1147,7 +1303,11 @@ The sender MUST follow this procedure when implementing at-least-once delivery:
 1. Send the message with an idempotency key.
 2. If the response is a success (HTTP 200/202): delivery is confirmed. Stop.
 3. If the response is a non-retryable error (HTTP 400, 401, 403, 404, 409, 413, 501):
-   delivery failed permanently. Do NOT retry. Stop.
+   delivery failed permanently. Do NOT retry. Stop. Exception (ARSIA-Core.md §11.3):
+   an HTTP 409 `conflict` response that carries a `Retry-After` header indicating
+   that the idempotent request is still in progress (ARSIA-Core.md §10.3) is not a
+   permanent failure — the sender SHOULD resend the identical message (step 6) after
+   the indicated delay.
 4. If the response is HTTP 429 (rate limited): wait for the duration specified in the
    `Retry-After` header (or `payload.error.details.retry_after_seconds`, or 60 seconds
    as fallback). Then retry.
@@ -1204,6 +1364,18 @@ to final disposition. This section defines each state, its entry and exit condit
 associated timeouts, and audit events.
 
 ### 4.1 Lifecycle States
+
+> **Audit classification (normative).** The lifecycle events of this section
+> (`dispatch`, `dispatch_failed`, `delivery_failed`, `expired`,
+> `request_received`, `response_sent`) form the sender's/recipient's
+> **operational routing log**. They are NOT part of the canonical
+> `ArsiaAuditRecord` trail and are deliberately absent from its `event_type`
+> enum (ARSIA-State.md §7.1): the canonical trail records compliance-relevant
+> outcomes, while the routing log records transport mechanics and MAY be
+> retained under the operator's shorter operational policy. Exactly one routing
+> event type crosses into the canonical trail: `broker_relay` (§7.4.2), because
+> relay is compliance-relevant evidence. Implementations MUST NOT emit the other
+> lifecycle names as `ArsiaAuditRecord.event_type` values.
 
 The following states define the lifecycle of an ARSIA message from the perspective of
 the routing system. States are tracked locally by each party involved in message
@@ -1343,7 +1515,10 @@ processed.
 **Notes:** Whether DELIVERY_FAILED is terminal depends on the error code. Errors
 `rate_limited` (429), `internal_error` (500), and `service_unavailable` (503) are
 retryable per ARSIA-Core.md §11.3. All other errors (400, 401, 403, 404, 409, 413,
-501) are non-retryable — the sender MUST NOT retry without modifying the request.
+501) are non-retryable — the sender MUST NOT retry without modifying the request —
+except a 409 `conflict` carrying a `Retry-After` header for an idempotent request
+still in progress, which the sender SHOULD retry unchanged after the indicated delay
+(ARSIA-Core.md §11.3).
 
 #### 4.1.9 EXPIRED
 
@@ -1352,7 +1527,7 @@ before the message reached the DELIVERED state. The message MUST NOT be processe
 
 | Property      | Value                                                        |
 |---------------|--------------------------------------------------------------|
-| Entry condition | Current time exceeds `message.expires_at` (after ±300s clock skew tolerance per ARSIA-Core.md §8.3) before DELIVERED. |
+| Entry condition | Current time exceeds `message.expires_at` (after the clock skew tolerance of ARSIA-Core.md §8.3 — ±300 s by default, or the profile's `clock_skew_seconds`) before DELIVERED. |
 | Exit condition  | Terminal state. Message MUST NOT be processed.             |
 | Audit event     | Sender logs `expired` event with message ID, `expires_at` value, and timestamp of expiration detection. |
 
@@ -1470,12 +1645,18 @@ declares where message processing MUST occur.
 
   | Code | Region                                    | Member states                      |
   |------|-------------------------------------------|------------------------------------|
-  | `"EU"` | European Union / European Economic Area | All EU/EEA member states.          |
+  | `"EU"` | European Union / European Economic Area | All EU/EEA member states — the member list of §5.2. |
 
-  This list is informative, not exhaustive. Implementations MAY define additional
-  regional codes for their specific use cases. Custom regional codes SHOULD use
-  uppercase alphabetic strings of 2-4 characters to avoid conflict with ISO 3166-1
-  country codes.
+  This table is the **closed normative registry** of regional codes: the valid
+  `data_residency` value set is exactly (ISO 3166-1 alpha-2 country codes) ∪
+  (registry rows above). Implementations MUST reject unknown values with
+  `invalid_request`, and MUST NOT define custom regional codes — a custom
+  two-letter code is indistinguishable from present or future ISO assignments,
+  and longer codes fail the `^[A-Z]{2}$` value pattern used by every schema
+  (`arsia-common.schema.json`). New regional codes are added only by a revision of
+  this specification. (Draft-01 permitted custom 2-4 character codes; that rule
+  was self-contradictory — 2 characters IS the ISO space and 3-4 characters were
+  structurally invalid — and is removed.)
 
 **Effects of setting `data_residency`:**
 
@@ -1491,11 +1672,19 @@ When `data_residency` is set to a non-empty value:
 3. **Audit log storage:** Audit logs generated for this message MUST be stored within
    the declared zone. This applies to audit logs at the sender, broker, and recipient.
 
-4. **Recipient processing:** The recipient's processing infrastructure SHOULD be within
-   the declared zone. This is the recipient's responsibility and is not enforced by the
-   routing protocol. However, if the recipient is subject to the same regulatory
-   requirements (e.g., GDPR), the recipient has its own obligation to ensure compliant
-   processing.
+4. **Recipient processing:** When a message declares a residency zone, the
+   recipient's processing of that message — reception, verification, payload
+   processing, response generation, and temporary storage — MUST occur within
+   infrastructure located in the declared zone (this generalises §5.2 item 1, which
+   states the same obligation for the EU zone; Draft-01 stated SHOULD here and MUST
+   there — the MUST governs). The routing protocol cannot *verify* the recipient's
+   physical processing location — this obligation is enforced by the recipient's
+   own deployment and evidenced operationally (deployment inspection /
+   attestations), not by wire-level checks; the protocol-level artefacts are the
+   recipient's zone-stored audit records and the relay attestation chain (§7.4.1).
+   A recipient that cannot satisfy the declared zone MUST reject the message with
+   `service_unavailable` and `details: { "data_residency_violation": true,
+   "required_zone": "{zone}" }` rather than process it out of zone.
 
 ### 5.2 EU Data Residency
 
@@ -1551,9 +1740,23 @@ Norway (EEA members). Switzerland is NOT an EU/EEA member state and does NOT sat
 the `"EU"` zone, despite its geographic proximity and certain bilateral agreements with
 the EU.
 
+**Member list, revision `2026-03`.** This list is the single authority for the members
+of the `"EU"` regional code (§5.1); the normalization of residency restrictions
+(ARSIA-Core.md §4.3.10.5) expands `"EU"` to it. ISO 3166-1 alpha-2 codes, sorted:
+`AT`, `BE`, `BG`, `CY`, `CZ`, `DE`, `DK`, `EE`, `ES`, `FI`, `FR`, `GR`, `HR`, `HU`,
+`IE`, `IS`, `IT`, `LI`, `LT`, `LU`, `LV`, `MT`, `NL`, `NO`, `PL`, `PT`, `RO`, `SE`,
+`SI`, `SK`. Its identifier is the revision together with the SHA-256 of the RFC 8785
+form of the sorted JSON array of the codes —
+`sha256:1601239a1075059a454e2bb5d3300f04952b41c0480471a5e3c1809debbb289a` for revision
+`2026-03`. A resolution that expands `"EU"` records the revision and the SHA-256 of
+the list it used.
+
 Implementations MUST maintain an up-to-date list of EU/EEA member states. Changes to
 EU/EEA membership (e.g., new accessions) SHOULD be reflected in implementations within
-90 days of the effective date of the membership change.
+90 days of the effective date of the membership change. A list that reflects such a
+change is a new revision, identified by the effective date of the change (`YYYY-MM`)
+and its SHA-256 computed as above; it replaces the published list here, and each
+revision applies from its identifier onward.
 
 ### 5.3 Residency Verification
 
@@ -1591,9 +1794,17 @@ the required data residency zone.
    the broker's declared jurisdiction. This check is informational — TLS certificate
    geographic metadata is not a reliable indicator of physical server location.
 
+**Recipient-side verification.** In addition to the sender-side checks above, the
+final recipient independently verifies the relay: when `compliance.data_residency`
+is set, a valid relay attestation is REQUIRED and verified per §7.4.1 — making a
+sender that bypasses the mandatory broker, a broker outside the declared zone, or an
+attestation issued for another zone, detectable at the recipient.
+
 **Trust model:**
 
-The residency verification procedure defined above is trust-based. ARSIA Protocol does
+The verification procedure defined above yields **relay evidence**: signed
+statements by an identified, registered broker about what it received and
+forwarded. It is trust-based in the sense that ARSIA Protocol does
 not define a mechanism to physically audit the location of a broker's servers. The
 sender trusts the broker's IdentityRecord declaration and the signature that
 authenticates it.
@@ -1624,6 +1835,7 @@ handle priority-based message scheduling.
 Agents advertise their rate limits in the discovery response (ARSIA-Core.md §7.1)
 via the `rate_limits` object:
 
+<!-- example: arsia-discovery-response.schema.json; partial=/agent_id,/name,/version,/protocol_version,/server_min,/server_max,/inbox,/jwks,/capabilities_supported,/max_message_bytes,/request_timeout_ms -->
 ```json
 {
   "rate_limits": {
@@ -1685,13 +1897,13 @@ Example 429 response:
 ```http
 HTTP/2 429 Too Many Requests
 Retry-After: 30
-Content-Type: application/arsia+json; v=1
+Content-Type: application/arsia+json; v=2
 X-RateLimit-Limit: 120
 X-RateLimit-Remaining: 0
 X-RateLimit-Reset: 1711267260
 
 {
-  "v": "1.0",
+  "v": "2.0",
   "id": "...",
   "ts": "...",
   "from": "agent:target.service",
@@ -1818,6 +2030,7 @@ GET /.well-known/arsia/brokers?residency={zone}
 The response is a JSON array of `BrokerEntry` objects. Each object represents one
 eligible broker:
 
+<!-- example: arsia-broker-entry.schema.json @/* -->
 ```json
 [
   {
@@ -1912,6 +2125,7 @@ If the broker's jurisdiction does not match the required zone, the broker MUST r
 the message with error code `service_unavailable` (ARSIA-Core.md §11.2) and MUST NOT
 forward it. The error details MUST include:
 
+<!-- example: arsia-message.schema.json#/$defs/error-details-service-unavailable-residency; template=/broker_jurisdiction,/required_zone -->
 ```json
 {
   "data_residency_violation": true,
@@ -1939,10 +2153,12 @@ broker operates as a transparent relay and does not gain access to application-l
 data.
 
 **Rule 5: Forward delivery.** The broker MUST forward the message to the recipient's
-inbox using direct routing (§1.2.1). The broker:
+inbox as specified in §1.2.2 step 7. The broker:
 
 a. Discovers the recipient's inbox URL from the recipient's discovery endpoint.
-b. Obtains an access token for the recipient.
+b. Presents the sender's end-to-end token (`T_e2e`), any forwarded DPoP proof, and
+   its signed relay attestation (§1.2.2 step 7). The broker does NOT obtain any
+   token of its own for the recipient.
 c. Sends the message to the recipient's inbox via HTTP POST (§2.1).
 
 **Rule 6: Response relay.** The broker MUST return the recipient's response to the
@@ -1951,17 +2167,32 @@ forwards that envelope to the sender without alteration. If the recipient return
 error, the broker forwards the error to the sender without alteration.
 
 **Rule 7: Audit obligation.** The broker MUST append a `broker_relay` audit record for
-every message it relays, including messages that result in errors. The audit record
-format is defined in §7.4. The audit record MUST contain:
+every message it receives for relay, whether or not it forwards it — including
+messages it rejects before forwarding (Rule 1, Rule 2, the checks of §1.2.2 step 6,
+and Rule 9), messages whose forwarding fails or times out, and messages whose relay
+results in an error. A request whose body cannot be parsed as an ARSIA envelope
+carries no message to record and is outside this rule. The audit record format is
+defined in §7.4.2. The audit record MUST contain:
 
-- `relay_id`: UUID v4, unique per relay operation.
 - `message_id`: The `id` field from the relayed message.
 - `from_agent`: The `from` field from the relayed message.
 - `to_agent`: The `to` field from the relayed message.
+- `message_ts`: The `ts` field from the relayed message.
 - `broker_agent_id`: The broker's own agent-id.
-- `zone`: The data residency zone this relay satisfies.
-- `relayed_at`: RFC 3339 timestamp with millisecond precision.
+- `residency_zone`: The zone declared in the message's `compliance.data_residency` —
+  the zone a forwarded relay satisfies.
+- `received_at`: RFC 3339 timestamp with millisecond precision — when the broker
+  received the envelope.
+- `forwarding_result`: as defined in §7.4.2.
 - `payload_hash`: SHA-256 hash of the message payload, hex-encoded.
+
+and, when the broker initiated forwarding (§7.4.2):
+
+- `attestation_id`: UUID v4, unique per relay operation — the `attestation_id` of the
+  relay attestation attached to the forwarded message (§7.4.1).
+- `forwarded_at`: RFC 3339 timestamp with millisecond precision — when the broker
+  initiated forwarding.
+- `relay_latency_ms`: as defined in §7.4.2.
 
 **Rule 8: No message storage.** The broker MUST NOT cache or store message envelopes
 beyond the audit record defined in Rule 7. After forwarding the message and receiving
@@ -1972,44 +2203,156 @@ contain the message payload.
 **Rule 9: Expiration compliance.** The broker MUST respect the message's `expires_at`
 field. If forwarding the message would cause the response to arrive after `expires_at`
 (with a 5-second safety margin per §2.3.4), the broker MUST return
-`service_unavailable` to the sender and MUST NOT forward the message. The broker SHOULD
-log this event in its audit trail with `forwarding_result: "timeout"`.
+`service_unavailable` to the sender and MUST NOT forward the message. The broker MUST
+record this event under Rule 7 with `forwarding_result: "timeout"` and without the
+forwarding fields (§7.4.2).
 
-### 7.4 Broker Audit Record Format
+### 7.4 Relay Attestation and Broker Audit Record
 
-The broker audit record captures the metadata of a relay operation for compliance and
-audit purposes. This record extends the `ArsiaAuditRecord` base type (to be defined in
-ARSIA-State.md §7).
+#### 7.4.1 Relay Attestation (wire object)
 
-**BrokerRelayAuditRecord:**
+The **relay attestation** is the signed object a broker attaches to every forwarded
+message (`ARSIA-Relay-Attestation` header, §1.2.2 step 7). It is **relay
+evidence**: it demonstrates that the identified broker asserts having received and
+forwarded exactly this envelope under the identified policy. It is not, by itself,
+proof of the physical location of all processing (§5.3).
 
-| Field                | Type    | Required | Description                               |
-|---------------------|---------|----------|-------------------------------------------|
-| `audit_type`        | string  | REQUIRED | Fixed value: `"broker_relay"`.            |
-| `relay_id`          | string  | REQUIRED | UUID v4, unique per relay operation.      |
-| `message_id`        | string  | REQUIRED | The `id` of the relayed message.          |
-| `from_agent`        | string  | REQUIRED | The `from` field of the relayed message.  |
-| `to_agent`          | string  | REQUIRED | The `to` field of the relayed message.    |
-| `broker_agent_id`   | string  | REQUIRED | The broker's own agent-id.                |
-| `residency_zone`    | string  | REQUIRED | The zone this relay satisfies (e.g., `"EU"`). |
-| `relayed_at`        | string  | REQUIRED | RFC 3339 timestamp with ms precision.     |
-| `payload_hash`      | string  | REQUIRED | SHA-256 hash of payload, hex-encoded.     |
-| `relay_latency_ms`  | integer | REQUIRED | Time from receipt to forward initiation, in milliseconds. |
-| `forwarding_result` | string  | REQUIRED | One of: `"success"`, `"failure"`, `"timeout"`. |
+| Field                       | Type    | Required | Description                                      |
+|-----------------------------|---------|----------|--------------------------------------------------|
+| `v`                         | string  | REQUIRED | Attestation format version. `"1.0"`.             |
+| `attestation_id`            | string  | REQUIRED | UUID v4, unique per relay operation.             |
+| `broker_id`                 | string  | REQUIRED | The broker's own agent-id.                       |
+| `message_id`                | string  | REQUIRED | The `id` of the relayed message.                 |
+| `sender`                    | string  | REQUIRED | The `from` field of the relayed message.         |
+| `recipient`                 | string  | REQUIRED | The `to` field of the relayed message.           |
+| `envelope_hash`             | string  | REQUIRED | `"sha-256:<hex>"` — SHA-256 over the RFC 8785 canonical form of the **complete signed envelope**, including `security.sig`. (Distinct from the signing input, which omits `sig` — ARSIA-Core.md §5.1.) |
+| `authorization_token_hash`  | string  | REQUIRED | The envelope's `authorization.token_hash` value (ARSIA-Core.md §4.3.9), binding the attestation to the sender's end-to-end token. |
+| `residency_zone`            | string  | REQUIRED | The value of the relayed message's `compliance.data_residency`, copied unchanged (e.g., `"EU"`): the zone this relay satisfies. |
+| `received_at`               | string  | REQUIRED | RFC 3339 ms-precision UTC — when the broker received the envelope. |
+| `forwarded_at`              | string  | REQUIRED | RFC 3339 ms-precision UTC — when the broker initiated forwarding. |
+| `policy_ref`                | string  | REQUIRED | Identifier or digest of the broker routing policy version applied. |
+| `issued_at`                 | string  | REQUIRED | RFC 3339 ms-precision UTC — when the attestation was signed. |
+| `valid_until`               | string  | REQUIRED | RFC 3339 ms-precision UTC — end of the **relay acceptance window**: recipients MUST NOT accept the attestation on a message delivered after this instant. This bounds acceptance during relay only — it is NOT the end of the attestation's evidentiary verifiability, and retention of the attestation is governed by the applicable compliance profile. |
+| `security`                  | object  | REQUIRED | `{ "alg": "EdDSA", "kid": "<broker kid>", "sig": "<base64url>" }` — signed with the broker's Ed25519 key, verifiable via the broker's JWKS. |
 
-**Example audit record:**
+**Signing.** The attestation is signed exactly like an ARSIA envelope
+(ARSIA-Core.md §5.1): the signing input is the RFC 8785 canonical form of the
+attestation object with `security` present and only `security.sig` removed.
 
+**Zone.** The broker MUST set `residency_zone` to the value of
+`compliance.data_residency` of the message it forwards, unchanged. The field identifies
+the restriction the message declares, as in the broker's audit record (§7.3 Rule 7);
+it does not state the broker's own jurisdiction, which the recipient verifies
+separately (step 3).
+
+**Replay handling.** `attestation_id` is unique per relay; a recipient MUST treat a
+repeated `attestation_id` for a different `envelope_hash` as invalid, and MUST
+reject attestations outside `[issued_at, valid_until]` (± the applicable clock
+skew). Historical verification of stored attestations additionally requires the
+broker's key history and key status at `issued_at`, and the referenced policy
+digest (ARSIA-Identity.md §2). `attestation_id` and `relay_id` have independent
+semantics; their values are not required to be equal or different (§2.3.3).
+
+**Recipient verification.** When `compliance.data_residency` is set on a received
+message, the recipient MUST:
+
+1. Require the `ARSIA-Relay-Attestation` header. A message with `data_residency`
+   set that arrives without this header MUST be rejected with `service_unavailable`
+   and details `{ "data_residency_violation": true, "required_zone": "{zone}" }` —
+   this makes a sender that bypasses the mandatory broker detectable
+   (ARSIA-Core.md §13.2). A header that is present is processed by steps 2-5, even
+   when its value is empty.
+2. Decode and authenticate the attestation. The header value MUST be non-empty
+   base64url without padding: only the characters of the base64url alphabet
+   ([RFC 4648] §5), no `=` padding character (this specification does not use the
+   padding that [RFC 4648] §3.2 otherwise requires), and a length that decodes to
+   whole octets. The decoded octets MUST pass the checks of ARSIA-Core.md §5.2
+   steps 2-4 (UTF-8, I-JSON, no duplicate member names), and the decoded object
+   MUST validate against the ARSIA Relay Attestation schema
+   (`$id` `https://arsiaprotocol.org/schemas/v2.0/arsia-relay-attestation.schema.json`).
+   Then verify the attestation signature against the broker's JWKS (broker origin
+   resolved per ARSIA-Core.md §6.6).
+3. Verify the zone and the broker's authorisation for it. The attestation's
+   `residency_zone` MUST be equal, as a string, to the message's
+   `compliance.data_residency`: no normalization, regional expansion or containment
+   applies, so an attestation for `"PT"` does not satisfy a message that declares
+   `"EU"`, nor the reverse. The broker MUST also be an authorised Compliance Broker
+   for that zone: its BrokerEntry/IdentityRecord jurisdiction satisfies the zone
+   (§5.3) and it declares `arsiaprotocol.broker.relay`.
+4. Verify `envelope_hash` against the received envelope and
+   `authorization_token_hash` against the envelope's `authorization.token_hash`
+   and the presented token.
+5. Verify `message_id`/`sender`/`recipient` match the envelope, and the acceptance
+   window per the replay rules above.
+
+Any failure in steps 2-5 MUST be rejected with `unauthorized`. A failure of the
+ARSIA-Core.md §5.2 steps 2-4 checks on the decoded attestation is a step 2 failure:
+it is rejected with `unauthorized`, not with the `invalid_request` those steps give
+for the message envelope.
+
+The attestation object is machine-validated by the ARSIA Relay Attestation schema
+(`$id` `https://arsiaprotocol.org/schemas/v2.0/arsia-relay-attestation.schema.json`).
+
+#### 7.4.2 Broker Audit Record
+
+The broker's own audit record for a relay is an **`ArsiaAuditRecord`**
+(ARSIA-State.md §7.1) with `event_type: "broker_relay"` — there is no separate
+`BrokerRelayAuditRecord` type, and no `audit_type` discriminator. In addition to
+the base fields (`record_id`, `processed_at`, `operator_id`, `retained_until`,
+`payload_hash`, …), a `broker_relay` record carries as extension fields
+(ARSIA-State.md §7.1): `attestation_id`, `message_id`, `from_agent`, `to_agent`,
+`message_ts` (the relayed message's `ts`, required by ARSIA-Core.md §9.2),
+`broker_agent_id` (the broker's own agent-id, required by ARSIA-Core.md §9.2),
+`residency_zone`, `received_at`, `forwarded_at`, `relay_latency_ms`, and
+`forwarding_result` (`"success"` | `"failure"` | `"timeout"`) — `attestation_id`,
+`forwarded_at` and `relay_latency_ms` only when forwarding was initiated (below).
+The correlation of the attestation with this record by the same `attestation_id`
+(§7.3 Rule 7) is independent of `relay_id` (§2.3.3).
+
+**Relay timing and outcome.** In every `broker_relay` record:
+
+- `received_at` is the instant the broker received the envelope; `forwarded_at` is the
+  instant the broker initiated the forwarding attempt (the HTTP POST to the
+  recipient's inbox, §2.3.2).
+- `relay_latency_ms` is `forwarded_at` − `received_at`, expressed exactly in whole
+  milliseconds; it is non-negative. It measures the interval until forwarding was
+  initiated, not the time until the recipient's response.
+- `attestation_id`, `forwarded_at` and `relay_latency_ms` MUST be present together when
+  the broker initiated forwarding, and MUST be absent when it did not (Rules 1, 2 and
+  9; §1.2.2 step 6). No relay attestation is produced for a message that is not
+  forwarded (ARSIA-Core.md §9.2).
+- `forwarding_result` MUST be:
+  - `"success"` when forwarding was initiated and the recipient's inbox answered with
+    an ARSIA envelope — of any intent, including an error envelope — or with HTTP 202,
+    which the broker relays to the sender (§7.3 Rule 6, §2.3.3). It records delivery,
+    not the outcome of the requested operation;
+  - `"timeout"` when the relay was refused or abandoned for time: the broker did not
+    forward under Rule 9, or abandoned the relay under §2.3.4 after initiating it;
+  - `"failure"` in every other case, before forwarding (Rules 1 and 2, §1.2.2 step 6)
+    or after it (a transport failure, or a transport-level response from the
+    recipient that is not an ARSIA envelope, ARSIA-Core.md §11.1.1, including a DPoP
+    nonce challenge, §2.3.3).
+
+A `"success"` record therefore carries the three forwarding fields; a `"failure"` or
+`"timeout"` record carries all three or none. The schema checks this structure; that
+the timestamps and the result correspond to what occurred is an obligation of the
+broker at runtime.
+
+**Example audit record (extension fields shown):**
+
+<!-- example: arsia-audit-record.schema.json; partial=/record_id,/intent,/payload_type,/payload_hash,/processed_at,/retained_until,/operator_id,/compliance_profile_declared,/compliance_profile_resolved,/declared_retention,/retention_source -->
 ```json
 {
-  "audit_type": "broker_relay",
-  "relay_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "event_type": "broker_relay",
+  "attestation_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
   "message_id": "550e8400-e29b-41d4-a716-446655440000",
   "from_agent": "agent:acme.billing",
   "to_agent": "agent:contoso.risk-assessor",
+  "message_ts": "2026-03-24T14:30:00.812Z",
   "broker_agent_id": "agent:arsialabs.broker.eu-west",
   "residency_zone": "EU",
-  "relayed_at": "2026-03-24T14:30:01.234Z",
-  "payload_hash": "a3f2b8c1d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1",
+  "received_at": "2026-03-24T14:30:01.187Z",
+  "forwarded_at": "2026-03-24T14:30:01.234Z",
   "relay_latency_ms": 47,
   "forwarding_result": "success"
 }
@@ -2022,12 +2365,12 @@ ARSIA-State.md §7).
   modified or deleted until the applicable retention period expires.
 - The retention period for broker relay audit records is determined by the compliance
   profile of the relayed message:
-  - `EU-AI-ACT-HIGH-RISK`: 180 days minimum.
-  - `MIFID-II`: 1827 days (5 years) minimum.
-  - `PAC-AGRICULTURE`: 1096 days (3 years) minimum.
-  - `DSA-VLOP`: 730 days (2 years) minimum.
-  - `DORA`: 1827 days (5 years) minimum.
-  - Default (no profile, GDPR-STANDARD, or EU-AI-ACT-LIMITED-RISK): 90 days minimum.
+  - `EU-AI-ACT-HIGH-RISK`: `"P6M"` (six calendar months) minimum.
+  - `MIFID-II`: `"P1827D"` (profile floor, ARSIA-State.md §6.3) minimum.
+  - `PAC-AGRICULTURE`: `"P1096D"` (3 years) minimum.
+  - `DSA-VLOP`: `"P1096D"` (3 years, leap-safe) minimum.
+  - `DORA`: `"P1827D"` (conservative policy, ARSIA-State.md §6.7) minimum.
+  - Default (no profile, GDPR-STANDARD, or EU-AI-ACT-LIMITED-RISK): `"P90D"` minimum.
 - Records MUST survive broker restarts and infrastructure failures. Implementations
   MUST use durable storage (e.g., PostgreSQL, append-only files on replicated storage).
 
@@ -2049,7 +2392,7 @@ tests at the applicable conformance level.
 | **conformance**   | Core                                                           |
 | **preconditions** | Agent A and Agent B are running. Agent B's discovery endpoint is accessible. No `compliance.data_residency` field is set in the message. Agent A has a valid access token for Agent B. |
 | **action**        | Agent A discovers Agent B via `GET {B-host}/.well-known/arsia`. Agent A extracts Agent B's inbox URL. Agent A signs a message with `intent: "request"` and sends it to Agent B's inbox via `POST /v1/arsia/inbox`. |
-| **expected**      | HTTP 200 OK. Response body is a valid ARSIA response envelope with `intent: "response"`. `correlation_id` equals the request's `id`. `Content-Type` is `application/arsia+json; v=1`. |
+| **expected**      | HTTP 200 OK. Response body is a valid ARSIA response envelope with `intent: "response"`. `correlation_id` equals the request's `id`. `Content-Type` is `application/arsia+json; v=2`. |
 
 ### ROUTING-02: Brokered routing triggered by data_residency
 
@@ -2125,7 +2468,7 @@ tests at the applicable conformance level.
 | **description**   | Verify that expired messages are rejected                      |
 | **conformance**   | Core                                                           |
 | **preconditions** | Agent A constructs a message with `expires_at` set to `current_time - 600` (10 minutes in the past). This guarantees the message is expired regardless of ±300-second clock skew tolerance (§8.3). |
-| **action**        | Agent A sends the pre-expired message to Agent B's inbox. Agent B receives the message and checks `expires_at` against its current time (with ±300 seconds clock skew tolerance per ARSIA-Core.md §8.3). |
+| **action**        | Agent A sends the pre-expired message to Agent B's inbox. Agent B receives the message and checks `expires_at` against its current time (with the clock skew tolerance of ARSIA-Core.md §8.3 — at most ±300 seconds). |
 | **expected**      | Agent B rejects the message with HTTP 400 and error code `invalid_request`. The error `description` indicates that the message has expired. |
 
 > **Note (informative).** Implementations MAY additionally test with a shorter expiry
@@ -2155,13 +2498,35 @@ tests at the applicable conformance level.
 | **action**        | Agent A opens a WebSocket connection to `wss://{B-host}/v1/arsia/stream` with `Sec-WebSocket-Protocol: arsia-v1`. After the upgrade succeeds, Agent A sends: `{ "type": "auth", "token": "Bearer {invalid_or_expired_token}" }`. |
 | **expected**      | Agent B responds with: `{ "type": "auth_error", "code": "unauthorized", "description": "..." }`. Agent B closes the WebSocket connection with close code 4001 (Authentication Failed) within 5 seconds (per ARSIA-Core.md §8.2). Agent A can no longer send frames on this connection. |
 
+### ROUTING-11: Relay rejected before forwarding is audited
+
+| Field             | Value                                                          |
+|-------------------|----------------------------------------------------------------|
+| **test_id**       | `ROUTING-11`                                                   |
+| **description**   | Verify that a message rejected before forwarding is audited without forwarding fields |
+| **conformance**   | Compliance                                                     |
+| **preconditions** | A Compliance Broker with `jurisdiction: "US"` receives a message with `compliance.data_residency: "EU"`. |
+| **action**        | Agent A sends the signed message to the broker's inbox. |
+| **expected**      | The broker answers with `service_unavailable` and the Rule 2 details (§7.3). The broker's audit trail contains a `broker_relay` record with `forwarding_result: "failure"` and `received_at`, and without `attestation_id`, `forwarded_at` or `relay_latency_ms` (§7.4.2). No relay attestation is issued. |
+
+### ROUTING-12: Recipient DPoP nonce challenge relayed to the sender
+
+| Field             | Value                                                          |
+|-------------------|----------------------------------------------------------------|
+| **test_id**       | `ROUTING-12`                                                   |
+| **description**   | Verify that a recipient DPoP nonce challenge reaches the sender through the broker |
+| **conformance**   | Compliance                                                     |
+| **preconditions** | Recipient B requires a nonce in DPoP proofs (ARSIA-Identity.md §3.3). Agent A sends a brokered message whose `authorization.proof_type` is `"dpop"`. |
+| **action**        | The broker forwards the message with A's proof; B answers with a DPoP nonce challenge. A retries with a new `ARSIA-Recipient-DPoP` proof carrying the nonce. |
+| **expected**      | A receives `service_unavailable` whose details carry `reason: "recipient_dpop_nonce"`, `dpop_nonce` equal to B's `DPoP-Nonce` value and `dpop_nonce_htu` equal to B's inbox URL (§2.3.3). The broker's `broker_relay` record for the first attempt has `forwarding_result: "failure"` and the three forwarding fields. The retry is delivered, and its record has `forwarding_result: "success"` with a new `attestation_id`. |
+
 ---
 
 ## 9. References
 
 ### 9.1 Normative References
 
-- **ARSIA-Core.md** — ARSIA Protocol Core Specification, Draft-01.1.
+- **ARSIA-Core.md** — ARSIA Protocol Core Specification, Draft-02.
   §3 (Agent Identifier Format), §4 (Message Envelope), §4.3.6 (Compliance Metadata),
   §5 (Message Security), §5.1 (Digital Signatures), §5.2 (Signature Verification),
   §6 (Authorization), §6.2 (Token Request), §6.3 (Token Presentation),
@@ -2176,14 +2541,17 @@ tests at the applicable conformance level.
   §11.2 (Standard Error Codes), §11.3 (Retry Policy),
   §12 (Conformance Levels), §12.1 (Core Conformance).
 
-- **ARSIA-Identity.md** — ARSIA Identity Primitive Specification, Draft-01.1.
+- **ARSIA-Identity.md** — ARSIA Identity Primitive Specification, Draft-02.
   §1.2 (Agent Identity Record), §1.3 (Well-Known Identity Endpoint).
 
-- **ARSIA-State.md** — ARSIA State Primitive Specification, Draft-01.1.
+- **ARSIA-State.md** — ARSIA State Primitive Specification, Draft-02.
   §7 (Audit Trail).
 
 - **RFC 2119** — Bradner, S., "Key words for use in RFCs to Indicate Requirement
   Levels", BCP 14, March 1997.
+
+- **RFC 4648** — Josefsson, S., "The Base16, Base32, and Base64 Data Encodings",
+  October 2006.
 
 - **RFC 6455** — Fette, I. and A. Melnikov, "The WebSocket Protocol", December 2011.
 
@@ -2212,14 +2580,16 @@ tests at the applicable conformance level.
 
 - **EDPB Guidelines 05/2021** — European Data Protection Board, "Interplay between
   the application of Article 3 and the provisions on international transfers as per
-  Chapter V of the GDPR", Version 2.0, February 2022.
+  Chapter V of the GDPR", Version 2.0, adopted 14 February 2023.
 
 - **EU AI Act** — Regulation (EU) 2024/1689 of the European Parliament and of the
   Council of 13 June 2024. Art. 13 (Transparency), Art. 14 (Human Oversight),
   Art. 17 (Quality Management), Art. 26 (Deployer Obligations).
 
 - **MiFID II** — Directive 2014/65/EU of the European Parliament and of the Council
-  of 15 May 2014. Art. 16(6) (Record-keeping, 5-year retention requirement).
+  of 15 May 2014. Art. 16(6) (records of all services, activities and transactions);
+  Art. 16(7) (recording of telephone conversations and electronic communications, kept
+  for five years and, where requested by the competent authority, up to seven years).
 
 - **ISO 3166-1** — International Organization for Standardization, "Codes for the
   representation of names of countries and their subdivisions — Part 1: Country codes",

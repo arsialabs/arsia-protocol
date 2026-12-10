@@ -1,4 +1,3 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA-Identity — Requirements Traceability Matrix
 
@@ -7,9 +6,9 @@
 | IDENT-§1.1-01 | 1.1 | MUST | sdk | behavioural_positive | Identity three layers (technical, cryptographic, compliance) MUST all be present and consistent for full identification | arsia-identity-record, arsia-jwk-entry | — |
 | IDENT-§1.1-02 | 1.1 | MUST | sdk | behavioural_positive | Identity layers MUST be consistent: agent-id, signing key kid prefix, and IdentityRecord owner MUST all correspond | — | — |
 | IDENT-§1.1-03 | 1.1 | MUST | sdk | behavioural_positive | Message signature kid prefix MUST match the sending agent's agent-id | arsia-jwk-entry | ITV-444, ITV-445 |
-| IDENT-§1.1-04 | 1.1 | MUST | deployment | behavioural_positive | Agent signing key MUST be published at the JWKS endpoint on the same domain infrastructure | — | — |
+| IDENT-§1.1-04 | 1.1 | MUST | deployment | behavioural_positive | Agent signing key MUST be published at the JWKS endpoint of the origin resolved per ARSIA-Core.md §6.6 (never derived from identifier segments) | — | — |
 | IDENT-§1.1-05 | 1.1 | MUST | sdk | behavioural_positive | IdentityRecord MUST declare the owning legal entity via owner_id and owner_name fields | arsia-identity-record | — |
-| IDENT-§1.1-06 | 1.1 | MUST | sdk | behavioural_positive | High-risk agents MUST include compliance metadata in all outbound request and response messages | arsia-message | — |
+| IDENT-§1.1-06 | 1.1 | MUST | sdk | behavioural_positive | Receiving agents MUST resolve every request from a high-risk agent using the high-risk requirement set (§4.2; Core §4.3.10.3), regardless of the declared compliance profile and including when compliance is absent | — | ITV-603, ITV-604, ITV-605, ITV-608, ITV-610, INV-07 |
 | IDENT-§1.1-07 | 1.1 | MUST | sdk | behavioural_negative | Receiving agent MUST reject or log a compliance warning when identity layer inconsistency is detected | — | ITV-445 |
 | IDENT-§1.2-01 | 1.2 | REQUIRED | sdk | structural | IdentityRecord agent_id field (string) is REQUIRED | arsia-identity-record | — |
 | IDENT-§1.2-02 | 1.2 | REQUIRED | sdk | structural | IdentityRecord owner_id field (string) is REQUIRED as a verifiable legal entity identifier | arsia-identity-record | — |
@@ -21,7 +20,7 @@
 | IDENT-§1.2-08 | 1.2 | REQUIRED | sdk | structural | IdentityRecord jurisdiction field (string, ISO 3166-1 alpha-2) is REQUIRED | arsia-identity-record | — |
 | IDENT-§1.2-09 | 1.2 | REQUIRED | sdk | structural | IdentityRecord ai_system_classification field (string) is REQUIRED | arsia-identity-record | — |
 | IDENT-§1.2-10 | 1.2 | MUST | sdk | structural | ai_system_classification MUST be one of: minimal-risk, limited-risk, high-risk, or unacceptable-risk | arsia-identity-record | — |
-| IDENT-§1.2-11 | 1.2 | MAY | sdk | informational | Per-message ai_system_classification MAY equal or be lower than the IdentityRecord value | arsia-compliance-field | — |
+| IDENT-§1.2-11 | 1.2 | MAY | sdk | informational | Per-message ai_system_classification MAY equal or be lower than the IdentityRecord value; a lower value does not by itself reduce obligations derived from the IdentityRecord (Core §4.3.10.3) | arsia-compliance-field | ITV-612 |
 | IDENT-§1.2-12 | 1.2 | MUST | sdk | behavioural_negative | Per-message ai_system_classification MUST NOT exceed the IdentityRecord-level classification | — | ITV-418, ITV-446 |
 | IDENT-§1.2-13 | 1.2 | OPTIONAL | sdk | structural | IdentityRecord deployer_id field (string) is OPTIONAL for split-responsibility deployments | arsia-identity-record | ITV-124 |
 | IDENT-§1.2-14 | 1.2 | OPTIONAL | sdk | structural | IdentityRecord deployer_name field (string) is OPTIONAL but REQUIRED when deployer_id is set | arsia-identity-record | ITV-522 |
@@ -66,35 +65,63 @@
 | IDENT-§2.4-07 | 2.4 | RECOMMENDED | operational_policy | informational | Maximum key lifetime of 90 days is RECOMMENDED as a rotation trigger | — | — |
 | IDENT-§2.5-01 | 2.5 | SHOULD | sdk_enabled | procedural | Implementations SHOULD achieve key revocation by removing the compromised key from JWKS and rotating immediately | — | — |
 | IDENT-§2.5-02 | 2.5 | RECOMMENDED | operational_policy | informational | Short key validity periods (90 days RECOMMENDED) limit revocation exposure | — | — |
-| IDENT-§2.5-03 | 2.5 | SHOULD | deployment | behavioural_positive | JWKS-caching recipients SHOULD refetch on signature verification failure for near-immediate revocation propagation | — | — |
-| IDENT-§2.5-04 | 2.5 | RECOMMENDED | sdk | behavioural_positive | JWKS cache TTL RECOMMENDED maximum is 1 hour | — | — |
-| IDENT-§2.5-05 | 2.5 | MAY | sdk | informational | Future protocol versions MAY define a formal key revocation mechanism (CRL or OCSP-like) | — | — |
+| IDENT-§2.5-03 | 2.5 | SHOULD | deployment | behavioural_positive | On compromise the agent SHOULD additionally emit a signed key-revocation event to known counterparties naming the revoked kid and the effective instant | arsia-key-revocation | ITV-700 |
+| IDENT-§2.5-06 | 2.5 | REQUIRED | sdk | structural | key-revocation payload.data contains exactly revoked_kid (a kid of from) and effective_at | arsia-key-revocation | ITV-699, INV-145, INV-146, INV-147 |
+| IDENT-§2.5-07 | 2.5 | MUST | sdk | behavioural_negative | A recipient acts on a key-revocation event only after authenticating it — signing key of from, published, distinct from revoked_kid; revoked_kid of from — otherwise unauthorized | — | INV-148, INV-149, INV-150, INV-151 |
+| IDENT-§2.5-08 | 2.5 | MUST | sdk | behavioural_positive | For an authenticated key-revocation event the recipient MUST invalidate the cached key at once; effective_at never delays the invalidation | — | ITV-700, ITV-701, ITV-702 |
+| IDENT-§2.5-09 | 2.5 | MUST_NOT | sdk | behavioural_negative | An unauthenticated key-revocation event MUST NOT cause the invalidation its payload names; ordinary JWKS refreshes caused by resolving its signing key are unaffected | — | INV-148, INV-149, INV-150, INV-151 |
 | IDENT-§3.1-01 | 3.1 | MUST | sdk | structural | Every ARSIA message MUST carry a security object with alg, kid, and sig fields | arsia-message | — |
-| IDENT-§3.1-02 | 3.1 | MUST | sdk | procedural | Recipient MUST verify message signature using the 10-step EdDSA verification procedure | — | — |
-| IDENT-§3.1-03 | 3.1 | SHOULD | sdk | behavioural_positive | Recipients SHOULD cache JWKS responses for up to 1 hour, respecting Cache-Control headers | — | — |
+| IDENT-§3.1-02 | 3.1 | MUST | sdk | procedural | Recipient MUST verify message signature using the 10-step verification procedure (step 9: declared, allowlisted alg coherent with the key, per ARSIA-Core.md §5.2 Step 5) | — | ITV-551, ITV-552 |
+| IDENT-§3.1-03 | 3.1 | MAY | sdk | behavioural_positive | Recipients MAY cache JWKS responses subject to the normative bounds of ARSIA-Core.md §5.2 (refresh on unknown kid, on Cache-Control expiry, at least every 3600 seconds) | — | — |
 | IDENT-§3.1-04 | 3.1 | SHOULD | sdk | behavioural_positive | Recipient SHOULD refetch JWKS once on verification failure before rejecting the message | — | — |
 | IDENT-§3.1-05 | 3.1 | MAY | sdk | behavioural_positive | Sandbox/development implementations MAY relax EdDSA verification for non-production environments | — | — |
 | IDENT-§3.1-06 | 3.1 | MUST | sdk | behavioural_positive | Relaxed-verification implementations MUST log a warning for each unverified request | — | — |
 | IDENT-§3.1-07 | 3.1 | MUST_NOT | deployment | behavioural_negative | Production deployments MUST NOT use open registration mode | — | — |
+| IDENT-§3.1-08 | 3.1 | MUST | sdk | behavioural_negative | Step 9: security.alg MUST be allowlisted and compatible with the key's kty/crv; unknown, disallowed or mismatched alg rejected with unauthorized | — | ITV-551, INV-37, INV-38, INV-39, INV-111, INV-112 |
 | IDENT-§3.2-01 | 3.2 | MUST | sdk | behavioural_positive | Request-intent messages MUST include a Bearer or DPoP-bound access token per ARSIA-Core §6 | arsia-jwt-claims | — |
 | IDENT-§3.2-02 | 3.2 | MUST | sdk | procedural | Receiving agent MUST verify access tokens using the 7-step OAuth 2.0 verification procedure | — | — |
 | IDENT-§3.2-03 | 3.2 | MUST | external | behavioural_positive | Access token MUST be issued by a trusted Authorization Server | — | — |
 | IDENT-§3.2-04 | 3.2 | MUST_NOT | sdk | behavioural_negative | Access token exp claim MUST NOT be expired at verification time | arsia-jwt-claims | — |
-| IDENT-§3.2-05 | 3.2 | MUST_NOT | sdk | behavioural_negative | Access token iat claim MUST NOT be in the future beyond ±300-second clock skew tolerance per ARSIA-Core.md §8.3 | — | ITV-447, ITV-448 |
+| IDENT-§3.2-05 | 3.2 | MUST_NOT | sdk | behavioural_negative | Access token iat claim MUST NOT be in the future beyond the Core §8.3 tolerance (±300 s default, or the profile's clock_skew_seconds) | — | ITV-447, ITV-448 |
 | IDENT-§3.2-06 | 3.2 | MUST_NOT | sdk | behavioural_negative | Access token MUST NOT be used before the nbf (not-before) claim time | — | ITV-449, ITV-450 |
 | IDENT-§3.3-01 | 3.3 | RECOMMENDED | sdk_enabled | interoperability | DPoP (RFC 9449) is RECOMMENDED for all token presentations to prevent theft and replay | arsia-dpop-proof | — |
-| IDENT-§3.3-02 | 3.3 | MUST | sdk | behavioural_negative | Receiving agent MUST reject requests with error unauthorized when any DPoP verification check fails | — | ITV-451 |
+| IDENT-§3.3-02 | 3.3 | MUST | sdk | behavioural_negative | Receiving agent MUST verify the DPoP proof per §3.3 and reject with error unauthorized when any check fails, except the nonce cases answered with the nonce challenge | — | ITV-451 |
+| IDENT-§3.3-03 | 3.3 | MUST | sdk | behavioural_negative | Receiving agent MUST find exactly one DPoP header field whose value is a single well-formed JWT (checks 1-2) | — | — |
+| IDENT-§3.3-04 | 3.3 | MUST | sdk | structural | DPoP proof MUST contain jti, htm, htu, iat and ath, and nonce when the receiving agent requires one (check 3) | arsia-dpop-proof | ITV-33, INV-107 |
+| IDENT-§3.3-05 | 3.3 | MUST | sdk | structural | DPoP proof typ header MUST be dpop+jwt (check 4) | arsia-dpop-proof | ITV-126, INV-105 |
+| IDENT-§3.3-06 | 3.3 | MUST | sdk | structural | DPoP proof alg MUST be a registered asymmetric algorithm other than none; ARSIA profile: EdDSA with an Ed25519 jwk (check 5) | arsia-dpop-proof | ITV-126, INV-106 |
+| IDENT-§3.3-07 | 3.3 | MUST | sdk | behavioural_negative | DPoP proof signature MUST verify with the public key of its jwk header (check 6) | — | — |
+| IDENT-§3.3-08 | 3.3 | MUST_NOT | sdk | structural | DPoP proof jwk header MUST NOT contain a private key (check 7) | arsia-dpop-proof | INV-104 |
+| IDENT-§3.3-09 | 3.3 | MUST | sdk | structural | DPoP htm MUST match the request method; ARSIA inbox delivery uses POST (check 8) | arsia-dpop-proof | ITV-33, ITV-34 |
+| IDENT-§3.3-10 | 3.3 | MUST | sdk | behavioural_negative | DPoP htu MUST match the request URI, ignoring query and fragment (check 9) | — | — |
+| IDENT-§3.3-11 | 3.3 | SHOULD | sdk | interoperability | Receiving agent SHOULD apply RFC 3986 syntax-based and scheme-based normalisation before comparing htu | — | — |
+| IDENT-§3.3-12 | 3.3 | MUST | sdk | behavioural_negative | When the receiving agent provided a nonce, the DPoP nonce claim MUST match it (check 10) | arsia-dpop-proof | ITV-580, INV-45 |
+| IDENT-§3.3-13 | 3.3 | MUST | sdk | behavioural_negative | DPoP iat MUST be within the Core §8.3 clock skew tolerance of the receiving agent (check 11) | — | — |
+| IDENT-§3.3-14 | 3.3 | MAY | sdk | informational | A receiving agent that provides nonces MAY bound proof lifetime by the server time its nonce encodes | — | — |
+| IDENT-§3.3-15 | 3.3 | MUST | sdk | behavioural_negative | DPoP ath MUST equal the hash of the presented token, and the token's cnf.jkt MUST be the thumbprint of the proof key (check 12) | — | ITV-451 |
+| IDENT-§3.3-16 | 3.3 | MUST | sdk | behavioural_negative | A receiving agent requiring a nonce MUST answer a request lacking an acceptable nonce, the first included, with the nonce challenge rather than a generic unauthorized | — | — |
+| IDENT-§3.3-17 | 3.3 | MUST_NOT | sdk | behavioural_negative | A DPoP jti already accepted for the same target URI (query and fragment excluded) MUST NOT be accepted again (check 13, ARSIA requirement) | — | — |
+| IDENT-§3.3-18 | 3.3 | MUST | deployment | behavioural_negative | jti check and recording MUST be one atomic operation shared by every instance serving the endpoint | — | — |
+| IDENT-§3.3-19 | 3.3 | MUST | sdk | behavioural_positive | A jti MUST remain recorded at least until iat plus the clock skew tolerance, not for a fixed period from first receipt | — | — |
+| IDENT-§3.3-20 | 3.3 | MAY | sdk | informational | Receiving agent MAY record a hash of the jti instead of its value | — | — |
+| IDENT-§3.3-21 | 3.3 | MAY | sdk | interoperability | Receiving agent MAY require a nonce, provided by HTTP 401 with WWW-Authenticate DPoP error use_dpop_nonce and a DPoP-Nonce header | — | — |
+| IDENT-§3.3-22 | 3.3 | MAY | sdk | interoperability | Receiving agent MAY provide a new nonce in DPoP-Nonce on any later response | — | — |
+| IDENT-§3.3-23 | 3.3 | MUST_NOT | sdk | behavioural_negative | Once a nonce was provided for a DPoP key, a proof made with that key without nonce MUST NOT be accepted | — | — |
+| IDENT-§3.3-24 | 3.3 | MUST | sdk | behavioural_positive | A sender retransmitting a request MUST present a new DPoP proof with a new jti and a current iat | — | — |
+| IDENT-§3.3-25 | 3.3 | MAY | sdk | informational | A retransmitting sender MAY resend the envelope unchanged, keeping its id and idempotency.key | — | — |
+| IDENT-§3.3-26 | 3.3 | MUST | sdk | behavioural_negative | A receiving agent MUST treat an access token that carries cnf.jkt as DPoP-bound, MUST verify a DPoP proof for it, and MUST reject with unauthorized a request presenting it under the Bearer scheme or without a DPoP header (RFC 9449 §7.2) (presentation scheme only: token facts are trusted context; signature, issuer, audience and validity of the token are not verified by this check) | — | — |
+| IDENT-§3.3-27 | 3.3 | MUST | sdk | behavioural_negative | A cnf claim that is present but carries no well-formed jkt MUST be rejected with unauthorized and is never treated as the absence of a binding (presentation scheme only: token facts are trusted context; signature, issuer, audience and validity of the token are not verified by this check) | — | — |
+| IDENT-§3.3-28 | 3.3 | MUST | sdk | behavioural_negative | ARSIA profile: a token presented under the DPoP scheme that carries no cnf.jkt MUST be rejected with unauthorized (presentation scheme only: token facts are trusted context; signature, issuer, audience and validity of the token are not verified by this check) | — | — |
+| IDENT-§3.3-29 | 3.3 | MAY | sdk | interoperability | A receiving agent MAY refuse bearer tokens (§9.2); only an authenticated token without cnf is a bearer token | — | — |
 | IDENT-§4.1-01 | 4.1 | MUST | deployment | behavioural_positive | Both sender and receiver owner_id MUST be retrievable via /.well-known/arsia/identity when audit_required is true | — | — |
 | IDENT-§4.1-02 | 4.1 | MUST | sdk | behavioural_positive | Both parties' owner_id MUST be included in the corresponding audit record | arsia-audit-record | — |
 | IDENT-§4.1-03 | 4.1 | SHOULD | sdk | behavioural_positive | Implementations SHOULD cache identity records for up to 1 hour, same policy as JWKS | — | — |
 | IDENT-§4.1-04 | 4.1 | MUST | deployment | behavioural_positive | Audit records MUST use the identity record retrieved at message processing time, not a stale cache | — | — |
-| IDENT-§4.2-01 | 4.2 | MUST | sdk | behavioural_positive | High-risk agent outbound request/response messages MUST set compliance.profile to at least EU-AI-ACT-HIGH-RISK | arsia-compliance-field | INV-07 |
-| IDENT-§4.2-02 | 4.2 | SHOULD | sdk_enabled | behavioural_positive | Receiving agent SHOULD log a compliance warning when a high-risk agent omits the expected compliance profile | — | — |
-| IDENT-§4.2-03 | 4.2 | MAY | sdk | behavioural_negative | Receiving agent MAY reject classification-mismatched messages with invalid_request and classification_mismatch detail | — | ITV-452 |
+| IDENT-§4.2-01 | 4.2 | MAY | sdk | informational | A high-risk agent MAY declare any compliance profile (including MIFID-II); its requests are resolved with the high-risk requirement set whatever the profile (Core §4.3.10.3) | arsia-compliance-field | ITV-610, INV-07 |
 | IDENT-§4.2-04 | 4.2 | MUST_NOT | operational_policy | behavioural_negative | Agents classified as unacceptable-risk MUST NOT be deployed | — | — |
 | IDENT-§4.2-05 | 4.2 | MUST | sdk | behavioural_negative | Receiving agent MUST reject all messages from agents classified as unacceptable-risk with error forbidden | arsia-identity-record | — |
 | IDENT-§4.3-01 | 4.3 | MUST | deployment | behavioural_positive | Cross-border agents' IdentityRecords MUST be independently verifiable via their respective endpoints | — | — |
-| IDENT-§4.4-01 | 4.4 | MUST | sdk | behavioural_positive | Both deployer_id and owner_id MUST be recorded in audit events for split-responsibility agents | — | ITV-453 |
+| IDENT-§4.4-01 | 4.4 | MUST | sdk | behavioural_positive | Both deployer_id and owner_id MUST be recorded in audit events for split-responsibility agents | arsia-audit-record | ITV-453, ITV-588 |
 | IDENT-§5-01 | 5 | MUST | sdk | interoperability | Conformant implementations MUST pass all identity conformance tests at their applicable level | — | — |
 | IDENT-§5-02 | 5 | MAY | sdk | behavioural_positive | Receiving agent MAY reject high-risk classification-mismatched messages with invalid_request error | — | ITV-454 |
 | IDENT-§6-01 | 6 | MUST | sdk | behavioural_positive | All implementations MUST support Level 1 (self-signed) certificate trust | — | ITV-455 |
@@ -110,7 +137,7 @@
 | IDENT-§6.2-08 | 6.2 | OPTIONAL | sdk | informational | Extended Key Usage id-kp-serverAuth is OPTIONAL in leaf certificates | — | — |
 | IDENT-§6.2-09 | 6.2 | SHOULD_NOT | sdk | informational | Implementations SHOULD NOT require id-kp-serverAuth Extended Key Usage | — | — |
 | IDENT-§6.2-10 | 6.2 | MUST | sdk | behavioural_positive | Raw 32-byte certificate public key MUST equal the base64url-decoded JWKS x field value | — | ITV-463 |
-| IDENT-§6.3-01 | 6.3 | MUST | external | structural | Level 3 leaf certificate MUST include QcStatements extension per ETSI EN 319 412-5 | — | ITV-02 |
+| IDENT-§6.3-01 | 6.3 | MUST | external | structural | Level 3 leaf certificate MUST include QcStatements extension per ETSI EN 319 412-5 with id-etsi-qcs-QcCompliance (clause 4.2.1) and id-etsi-qcs-QcType id-etsi-qct-eseal (clause 4.2.3) | — | ITV-02 |
 | IDENT-§6.3-02 | 6.3 | MUST | external | behavioural_positive | Level 3 issuing CA MUST be a QTSP listed on a Member State Trusted List | — | ITV-02 |
 | IDENT-§6.3-03 | 6.3 | MUST | external | behavioural_positive | Level 3 owner_id MUST be verifiable against official registers (VIES for VAT, GLEIF for LEI) | — | ITV-02 |
 | IDENT-§6.4.1-01 | 6.4.1 | MUST | sdk | procedural | Verifier MUST execute the step-by-step verification procedure for every peer message | — | — |
@@ -173,6 +200,7 @@
 | IDENT-§7.2-10 | 7.2 | MUST | sdk | behavioural_negative | Gateway MUST deny with identity_verification_failed when no JWKS kid prefix matches the agent_id | — | ITV-476 |
 | IDENT-§7.2-11 | 7.2 | MUST | sdk | behavioural_negative | Gateway MUST deny with unacceptable_risk_classification when agent is classified unacceptable-risk | arsia-identity-record | — |
 | IDENT-§7.2-12 | 7.2 | MUST_NOT | operational_policy | behavioural_negative | Agents classified as unacceptable-risk MUST NOT be deployed | — | — |
+| IDENT-§7.2-13 | 7.2 | MUST | sdk | behavioural_positive | Gateway MUST retain the raw signed body bytes of the IdentityRecord used to prepare the authenticated context (Step 7; Core §4.3.10.2) | arsia-onboarding-decision | ITV-130, ITV-589 |
 | IDENT-§7.3-01 | 7.3 | MUST | sdk | structural | Conformance check status field MUST be one of pass, fail, or skip | arsia-onboarding-decision | — |
 | IDENT-§7.3-02 | 7.3 | MAY | sdk | behavioural_positive | Conformance check MAY be skipped only when its preconditions are not met | arsia-onboarding-decision | — |
 | IDENT-§7.3-03 | 7.3 | MUST | sdk | structural | CHECK-01: response MUST have intent set to response | arsia-message | — |
@@ -180,20 +208,23 @@
 | IDENT-§7.3-05 | 7.3 | MUST | sdk | structural | CHECK-01: response id field MUST be a valid UUID | arsia-message | — |
 | IDENT-§7.3-06 | 7.3 | MUST | sdk | structural | CHECK-01: response MUST include v, ts, from, and to fields | arsia-message | — |
 | IDENT-§7.3-07 | 7.3 | MUST | deployment | behavioural_positive | CHECK-01: response from field MUST match the external agent's agent_id | — | ITV-477 |
-| IDENT-§7.3-08 | 7.3 | MUST | sdk | behavioural_positive | CHECK-03: external agent MUST respond with pending_approval for oversight-required capabilities | — | ITV-478 |
+| IDENT-§7.3-08 | 7.3 | MUST | sdk | behavioural_positive | CHECK-03: with a probe token (sub gateway, aud external agent, arsia_oversight listing the capability, issuer trusted by the agent), the external agent MUST respond with pending_approval for oversight-required capabilities | — | ITV-478, ITV-670, ITV-671 |
 | IDENT-§7.3-09 | 7.3 | MUST | sdk | structural | CHECK-03: pending_approval message MUST have intent set to pending_approval | arsia-message | — |
 | IDENT-§7.3-10 | 7.3 | MUST | sdk | behavioural_positive | CHECK-03: pending_approval correlation_id MUST match the request's id | — | ITV-479 |
 | IDENT-§7.3-11 | 7.3 | SHOULD | sdk | structural | CHECK-03: pending_approval payload.type SHOULD be arsiaprotocol.oversight/pending | arsia-message | ITV-480 |
 | IDENT-§7.3-12 | 7.3 | MUST | sdk | behavioural_positive | CHECK-03: pending_approval expires_at MUST be present and set to a future timestamp | arsia-message | ITV-481 |
-| IDENT-§7.3-13 | 7.3 | MUST | sdk | structural | CHECK-04: audit endpoint response MUST be a JSON array of audit records | arsia-audit-record | — |
-| IDENT-§7.3-14 | 7.3 | MUST | sdk | structural | CHECK-04: each audit record MUST include all ArsiaAuditRecord-defined fields | arsia-audit-record | — |
+| IDENT-§7.3-13 | 7.3 | MUST | sdk | structural | CHECK-04: audit endpoint response MUST be the ARSIA-State.md §7.4 response object whose records array contains the audit records | arsia-audit-record | — |
+| IDENT-§7.3-14 | 7.3 | MUST | sdk | structural | CHECK-04: each audit record MUST include the ArsiaAuditRecord fields listed (ARSIA-State.md §7.1 required fields, incl. declared_retention and retention_source, and the §7.2 chain fields) | arsia-audit-record | — |
 | IDENT-§7.3-15 | 7.3 | MUST | sdk | behavioural_positive | CHECK-04: audit records MUST use payload_hash, not raw payload content | arsia-audit-record | — |
 | IDENT-§7.3-16 | 7.3 | RECOMMENDED | sdk_enabled | informational | Audit trail endpoint is RECOMMENDED but not REQUIRED at Core Conformance level | — | — |
-| IDENT-§7.3-17 | 7.3 | MUST | sdk | procedural | All conformance checks MUST achieve pass or skip status for Phase 2 to pass | arsia-onboarding-decision | — |
+| IDENT-§7.3-17 | 7.3 | MUST | sdk | procedural | All conformance checks MUST achieve pass or skip status for Phase 2 to pass | arsia-onboarding-decision | ITV-623, ITV-624, ITV-625 |
 | IDENT-§7.3-18 | 7.3 | MUST | sdk | behavioural_negative | Gateway MUST deny with conformance_failed when any conformance check has fail status | arsia-onboarding-decision | ITV-131 |
+| IDENT-§7.3-19 | 7.3 | MUST | sdk | behavioural_negative | CHECK-04: the gateway MUST retrieve each chain present by chain_id and verify it per ARSIA-State.md §7.2 (internal consistency) | arsia-audit-record, arsia-audit-chain-tombstone | — |
+| IDENT-§7.3-20 | 7.3 | SHOULD | sdk_enabled | behavioural_positive | When the audit endpoint is served at Core Conformance level, its records SHOULD carry the hash chain of ARSIA-State.md §7.2 | arsia-audit-record | — |
+| IDENT-§7.3-21 | 7.3 | MUST | sdk | behavioural_positive | At Compliance and Full levels, served audit records MUST carry the hash chain of ARSIA-State.md §7.2 | arsia-audit-record | ITV-95, ITV-592, ITV-593, ITV-594, ITV-595, ITV-596 |
+| IDENT-§7.3-22 | 7.3 | MUST | sdk | behavioural_positive | CHECK-03: pending_approval request_payload_hash MUST be the hash of the request's payload, and obligation_resolution MUST record the capability-policy source of the probe token's claim | arsia-message | ITV-478, ITV-670 |
 | IDENT-§7.4-01 | 7.4 | MAY | sdk | informational | Allowed-status capabilities MAY be invoked without additional oversight | arsia-capability-policy | — |
-| IDENT-§7.4-02 | 7.4 | MAY | sdk | behavioural_positive | Oversight-required capabilities MAY be invoked but MUST trigger pending_approval first | arsia-capability-policy | — |
-| IDENT-§7.4-03 | 7.4 | MUST | sdk | behavioural_positive | Each oversight-required invocation MUST trigger a pending_approval flow before execution | arsia-capability-policy | — |
+| IDENT-§7.4-02 | 7.4 | MAY | sdk | behavioural_positive | Oversight-required capabilities MAY be invoked; each invocation is subject to prior approval carried by the token's arsia_oversight claim | arsia-capability-policy | ITV-642 |
 | IDENT-§7.4-04 | 7.4 | MUST_NOT | sdk | behavioural_negative | Prohibited-status capabilities MUST NOT be invoked by the agent | arsia-capability-policy | — |
 | IDENT-§7.4-05 | 7.4 | MUST | sdk | behavioural_negative | Infrastructure router MUST reject prohibited-capability requests with error forbidden | arsia-capability-policy | — |
 | IDENT-§7.4-06 | 7.4 | MUST | sdk | procedural | Gateway MUST partition effective capabilities into freely_allowed and oversight_required lists | arsia-onboarding-decision | — |
@@ -201,17 +232,20 @@
 | IDENT-§7.5-02 | 7.5 | SHOULD | sdk | behavioural_positive | Gateway SHOULD log a warning when provenance_verified is false | arsia-onboarding-decision | ITV-130 |
 | IDENT-§7.5-03 | 7.5 | MUST_NOT | sdk | behavioural_negative | Failed provenance verification MUST NOT automatically deny onboarding | — | — |
 | IDENT-§7.5-04 | 7.5 | MAY | operational_policy | informational | Organization's human oversight process MAY use provenance as an input to approval | — | — |
-| IDENT-§7.6-01 | 7.6 | MUST | sdk | structural | Onboarding decision message MUST conform to the approval_decision envelope structure | arsia-onboarding-decision | ITV-03, ITV-04, ITV-38, ITV-130 |
+| IDENT-§7.6-01 | 7.6 | MUST | sdk | structural | Onboarding decision message MUST conform to the §7.6 decision structure (request intent, arsiaprotocol.onboarding/decision payload) | arsia-onboarding-decision | ITV-03, ITV-04, ITV-38, ITV-130 |
 | IDENT-§7.6-02 | 7.6 | REQUIRED | sdk | structural | Decision message compliance field is REQUIRED with the organization's applicable profile | arsia-onboarding-decision | — |
-| IDENT-§7.6-03 | 7.6 | REQUIRED | sdk | behavioural_positive | Decision message security field is REQUIRED, signed with the gateway's Ed25519 key | arsia-message | — |
+| IDENT-§7.6-03 | 7.6 | REQUIRED | sdk | behavioural_positive | Decision message security field is REQUIRED, signed with the gateway's Ed25519 key | arsia-message | ITV-482 |
 | IDENT-§7.6-04 | 7.6 | MUST | sdk | behavioural_positive | Approval token MUST be a valid JWT with scope matching effective_capabilities | arsia-jwt-claims, arsia-onboarding-decision | ITV-38, ITV-130 |
 | IDENT-§7.6-05 | 7.6 | MUST | sdk | structural | Approval decision token_expires_at MUST be present in RFC 3339 format | arsia-onboarding-decision | ITV-130 |
-| IDENT-§7.6-06 | 7.6 | MUST | sdk | structural | Approval decision effective_capabilities, freely_allowed, and oversight_required MUST be non-empty | arsia-onboarding-decision | ITV-130 |
+| IDENT-§7.6-06 | 7.6 | MUST | sdk | structural | Approval decision effective_capabilities, freely_allowed, and oversight_required MUST be present; effective_capabilities MUST be non-empty (freely_allowed or oversight_required MAY be empty) | arsia-onboarding-decision | ITV-130, ITV-589 |
 | IDENT-§7.6-07 | 7.6 | MUST | sdk | structural | Denial decision denial_reason field MUST be present | arsia-onboarding-decision | ITV-04, ITV-131 |
 | IDENT-§7.6-08 | 7.6 | MUST_NOT | sdk | behavioural_negative | Denial decision MUST NOT include a token field | arsia-onboarding-decision | ITV-04, ITV-131 |
 | IDENT-§7.6-09 | 7.6 | SHOULD | sdk | behavioural_positive | Denial decision SHOULD include conformance_result for operator feedback | arsia-onboarding-decision | ITV-131 |
 | IDENT-§7.6-10 | 7.6 | MUST | sdk | procedural | Gateway MUST record the onboarding decision as an ArsiaAuditRecord with event_type approval_decision | arsia-audit-record | — |
-| IDENT-§7.7-01 | 7.7 | MUST | sdk | behavioural_positive | External agent MUST present the onboarding token as a Bearer token in the Authorization header | arsia-jwt-claims | — |
+| IDENT-§7.6-11 | 7.6 | MUST | sdk | structural | An approved decision MUST carry authenticated_context: the context prepared in Phase 1 Step 7 and verified by CHECK-05, unchanged, with context_sha256 computed by the Step 7 formula | arsia-onboarding-decision | ITV-03, ITV-130, ITV-589, INV-61 |
+| IDENT-§7.6-12 | 7.6 | MUST | sdk | procedural | Gateway MUST record the association of the issued token (jti), the decision id and the context_id | — | ITV-610, ITV-615, ITV-616 |
+| IDENT-§7.6-13 | 7.6 | MUST | sdk | structural | An approved decision MUST carry policy_version and policy_sha256 identifying the CapabilityPolicy applied in Phase 3 | arsia-onboarding-decision | ITV-130, ITV-589, INV-78 |
+| IDENT-§7.7-01 | 7.7 | MUST | sdk | behavioural_positive | External agent MUST present the onboarding token in the Authorization header: under the DPoP scheme with a proof when the token is DPoP-bound, otherwise as a Bearer token | arsia-jwt-claims | — |
 | IDENT-§7.7-02 | 7.7 | MUST | sdk_enabled | procedural | Infrastructure router MUST verify the token on every request via the gateway's verify-token endpoint | — | — |
 | IDENT-§7.7-03 | 7.7 | MUST | deployment | structural | Token verification request body MUST contain the token to be verified | arsia-jwt-claims | ITV-483, ITV-484 |
 | IDENT-§7.7-04 | 7.7 | MUST | sdk | behavioural_negative | Router MUST reject with error unauthorized when the token is invalid, expired, or revoked | — | ITV-485 |
@@ -219,12 +253,18 @@
 | IDENT-§7.7-06 | 7.7 | MUST | sdk | behavioural_negative | Router MUST reject with error forbidden when message requests out-of-scope capabilities | — | ITV-486 |
 | IDENT-§7.7-06a | 7.7 | MUST | sdk | behavioural_positive | Router MUST verify that the invoked action's risk_level does not exceed the capability's max_risk_level constraint | arsia-capability-policy | — |
 | IDENT-§7.7-06b | 7.7 | MUST | sdk | behavioural_negative | Router MUST reject with error forbidden and details.risk_level_exceeded when action risk_level exceeds max_risk_level | — | — |
-| IDENT-§7.7-07 | 7.7 | SHOULD | sdk_enabled | behavioural_positive | Router SHOULD signal to the internal agent when oversight is required for a capability | — | — |
-| IDENT-§7.7-08 | 7.7 | MUST | deployment | behavioural_positive | Receiving internal agent MUST respond with pending_approval before executing oversight-required actions | — | — |
-| IDENT-§7.7-09 | 7.7 | SHOULD | sdk_enabled | interoperability | External agents SHOULD use DPoP when presenting tokens to the infrastructure router | arsia-dpop-proof | — |
-| IDENT-§7.7-10 | 7.7 | SHOULD | sdk_enabled | behavioural_positive | Router SHOULD verify DPoP proofs when presented by external agents | — | — |
+| IDENT-§7.7-09 | 7.7 | SHOULD | sdk_enabled | interoperability | External agents SHOULD use DPoP-bound tokens when presenting tokens to the infrastructure router | arsia-dpop-proof | — |
+| IDENT-§7.7-10 | 7.7 | MUST | sdk_enabled | behavioural_positive | The router verifies proofs as §3.3 requires: for a DPoP-bound token the verification is mandatory | — | — |
 | IDENT-§7.7-11 | 7.7 | MAY | sdk | informational | External agent MAY re-initiate onboarding to obtain a new token before expiry | — | — |
 | IDENT-§7.7-12 | 7.7 | MAY | sdk_enabled | informational | Implementations MAY provide a lightweight token renewal skipping Phases 1–4 | — | — |
+| IDENT-§7.7-13 | 7.7 | MUST | sdk | structural | For a valid token, the verification response MUST return the bound authenticated_context and the id of its onboarding decision | — | ITV-610 |
+| IDENT-§7.7-14 | 7.7 | MUST | sdk_enabled | behavioural_positive | Router MUST verify that the context is bound to the token's own decision (context_sha256), that its agent_id is the token subject and the message's from, and that it is usable | — | ITV-610, ITV-614, ITV-615, ITV-616 |
+| IDENT-§7.7-15 | 7.7 | MUST | sdk_enabled | procedural | Router MUST resolve each request's obligations per Core §4.3.10, with the context's facts as identity-record source, before forwarding | — | ITV-610 |
+| IDENT-§7.7-16 | 7.7 | MUST_NOT | sdk_enabled | behavioural_negative | With a missing, invalid, unusable, foreign-agent or foreign-admission context the router MUST NOT forward the request and MUST reject it with unauthorized | — | ITV-613, ITV-614, ITV-615, ITV-616, ITV-626, ITV-627 |
+| IDENT-§7.7-17 | 7.7 | MUST_NOT | sdk_enabled | behavioural_negative | Router MUST NOT treat an agent without a usable context as having a lower classification | — | ITV-613 |
+| IDENT-§7.7-18 | 7.7 | MUST | sdk | behavioural_positive | Every renewal, lightweight or full, MUST bind a valid context (IdentityRecord re-verified as in Phase 1, new context, bound to the new token) | — | — |
+| IDENT-§7.7-19 | 7.7 | MUST | sdk | behavioural_negative | Router MUST reject with unauthorized a token whose scope includes a bound oversight_required capability unless arsia_oversight lists it with the decision's policy identification | — | ITV-669 |
+| IDENT-§7.7-20 | 7.7 | MUST | sdk | behavioural_positive | An internal token issued by the router MUST carry the arsia_oversight requirement and policy identification for every remaining listed capability | arsia-jwt-claims | ITV-668 |
 | IDENT-§8.1-01 | 8.1 | MUST | sdk | structural | CapabilityPolicy MUST include policy_version, token_lifetime_seconds, and capabilities fields | arsia-capability-policy | ITV-10 |
 | IDENT-§8.1-02 | 8.1 | REQUIRED | sdk | structural | CapabilityPolicy policy_version field (string) is REQUIRED | arsia-capability-policy | — |
 | IDENT-§8.1-03 | 8.1 | SHOULD | sdk_enabled | informational | policy_version SHOULD use a semantically meaningful version string | — | — |
@@ -233,6 +273,7 @@
 | IDENT-§8.1-06 | 8.1 | RECOMMENDED | sdk_enabled | informational | token_lifetime_seconds RECOMMENDED maximum is 86400 seconds (24 hours) | — | ITV-65 |
 | IDENT-§8.1-07 | 8.1 | MUST_NOT | sdk | behavioural_negative | Tokens MUST NOT be issued with lifetime exceeding token_lifetime_seconds | arsia-capability-policy | — |
 | IDENT-§8.1-08 | 8.1 | REQUIRED | sdk | structural | CapabilityPolicy capabilities field (array of CapabilityRule) is REQUIRED | arsia-capability-policy | — |
+| IDENT-§8.1-09 | 8.1 | MUST_NOT | operational_policy | behavioural_negative | A gateway MUST NOT apply two different policies under the same policy_version | — | — |
 | IDENT-§8.2-01 | 8.2 | REQUIRED | sdk | structural | CapabilityRule capability field (string) is REQUIRED | arsia-capability-policy | — |
 | IDENT-§8.2-02 | 8.2 | MUST | sdk | structural | CapabilityRule MUST specify an exact capability string, no wildcards | arsia-capability-policy | ITV-11 |
 | IDENT-§8.2-03 | 8.2 | REQUIRED | sdk | structural | CapabilityRule status field (string: allowed, oversight_required, or prohibited) is REQUIRED | arsia-capability-policy | — |
@@ -247,16 +288,18 @@
 | IDENT-§9.1-04 | 9.1 | MUST_NOT | sdk | behavioural_negative | Tokens MUST NOT be issued without an expiry time | arsia-jwt-claims | — |
 | IDENT-§9.1-05 | 9.1 | MUST | sdk | behavioural_positive | Token sub claim MUST be the external agent's agent-id | arsia-jwt-claims | — |
 | IDENT-§9.1-06 | 9.1 | MUST | sdk | behavioural_positive | Token iss claim MUST be the gateway's agent-id | arsia-jwt-claims | — |
-| IDENT-§9.1-07 | 9.1 | SHOULD | sdk | behavioural_positive | Token aud claim SHOULD be the infrastructure router's agent-id or a wildcard audience | arsia-jwt-claims | — |
+| IDENT-§9.1-07 | 9.1 | SHOULD | sdk | behavioural_positive | Token aud claim SHOULD be the infrastructure router's agent-id (a single agent-id; wildcard audiences are not defined by the protocol — §9.1, Core §6.4) | arsia-jwt-claims | — |
+| IDENT-§9.1-08 | 9.1 | MUST | sdk | behavioural_positive | A token whose scope includes an oversight_required capability MUST carry arsia_oversight listing every such capability with requirement required_before_execution and the policy identification | arsia-jwt-claims | ITV-639 |
+| IDENT-§9.1-09 | 9.1 | MUST | sdk | behavioural_positive | A token issued in exchange for another MUST carry the same requirement and policy for every remaining listed capability | arsia-jwt-claims | ITV-668 |
 | IDENT-§9.2-01 | 9.2 | RECOMMENDED | sdk_enabled | interoperability | DPoP per RFC 9449 is RECOMMENDED for all external agent token presentations | arsia-dpop-proof | — |
-| IDENT-§9.2-02 | 9.2 | MUST | sdk | behavioural_positive | External agent MUST present a DPoP proof JWT alongside the access token when DPoP is in use | arsia-dpop-proof | — |
-| IDENT-§9.2-03 | 9.2 | MUST | sdk | behavioural_positive | Infrastructure router MUST verify the DPoP proof before accepting the request | — | — |
+| IDENT-§9.2-02 | 9.2 | MUST | sdk | behavioural_positive | External agent MUST present a DPoP proof JWT alongside the access token, under the DPoP scheme, when DPoP is in use | arsia-dpop-proof | — |
+| IDENT-§9.2-03 | 9.2 | MUST | sdk | behavioural_positive | Infrastructure router MUST verify the DPoP proof per §3.3 before accepting the request, and MUST reject a DPoP-bound token presented as a Bearer token | — | — |
 | IDENT-§9.2-04 | 9.2 | MUST | sdk | behavioural_positive | DPoP-bound token MUST contain a cnf claim binding it to the agent's Ed25519 key | arsia-jwt-claims | — |
 | IDENT-§9.2-05 | 9.2 | SHOULD | sdk_enabled | behavioural_positive | High-security organizations SHOULD mandate DPoP for all external agents | — | — |
 | IDENT-§9.3-01 | 9.3 | MUST | sdk | procedural | All onboarding events MUST be recorded as ArsiaAuditRecord entries | arsia-audit-record | — |
 | IDENT-§9.3-02 | 9.3 | MUST | sdk | procedural | Onboarding initiation, identity, conformance, capabilities, decision, and revocation MUST be audited | arsia-audit-record | — |
 | IDENT-§9.3-03 | 9.3 | MUST | sdk | behavioural_positive | Onboarding audit records MUST use payload_hash, not raw payload content | arsia-audit-record | — |
-| IDENT-§9.3-04 | 9.3 | MUST | deployment | behavioural_positive | Onboarding audit records MUST be retained for at least the compliance profile's retention_days | — | — |
+| IDENT-§9.3-04 | 9.3 | MUST | deployment | behavioural_positive | Onboarding audit records MUST be retained for at least the compliance profile's retention | — | — |
 | IDENT-§9.4-01 | 9.4 | MAY | operational_policy | informational | Organization MAY revoke an external agent's token at any time | — | — |
 | IDENT-§9.4-02 | 9.4 | MUST | deployment | procedural | Gateway MUST record an arsiaprotocol.onboarding/revocation audit event on token revocation | arsia-audit-record | — |
 | IDENT-§9.4-03 | 9.4 | MUST | deployment | behavioural_positive | Gateway verify-token endpoint MUST return invalid/revoked status for revoked tokens | — | ITV-487 |
@@ -266,25 +309,46 @@
 
 ## Coverage Gaps
 
+Generated: 2026-07-22
+
+### Summary
+
 | Metric | Count |
-|--------|-------|
-| Total requirements | 259 |
-| Schema ≠ — | 115 |
-| Vector ≠ — | 77 |
-| Both ≠ — | 37 |
-| Both = — (gaps) | 104 |
+|--------|------:|
+| Total requirements | 303 |
+| Schema ≠ — | 132 |
+| Vector ≠ — | 110 |
+| Both ≠ — | 58 |
+| Both = — (gaps) | 119 |
 
-### Gaps by section
+### Per-section breakdown
 
-| Section | Gaps | Total |
-|---------|------|-------|
-| §1 (Identity) | 15 | 38 |
-| §2 (Cryptographic) | 19 | 27 |
-| §3 (Verification) | 8 | 15 |
-| §4 (Compliance) | 6 | 11 |
-| §5 (Conformance L1) | 1 | 2 |
-| §6 (Certificate Trust) | 27 | 51 |
-| §7 (Onboarding) | 20 | 77 |
-| §8 (Capability Policy) | 2 | 16 |
-| §9 (Token & Audit) | 5 | 21 |
-| §10 (Conformance L2) | 1 | 1 |
+| § | Total | Schema ≠ — | Vector ≠ — | Both ≠ — | Both = — |
+|---|-------|-----------|-----------|---------|---------|
+| 1 | 38 | 19 | 13 | 9 | 15 |
+| 2 | 29 | 9 | 10 | 6 | 16 |
+| 3 | 43 | 10 | 12 | 6 | 27 |
+| 4 | 9 | 4 | 2 | 2 | 5 |
+| 5 | 2 | 0 | 1 | 0 | 1 |
+| 6 | 51 | 8 | 21 | 5 | 27 |
+| 7 | 90 | 53 | 42 | 24 | 19 |
+| 8 | 17 | 13 | 4 | 3 | 3 |
+| 9 | 23 | 16 | 5 | 3 | 5 |
+| 10 | 1 | 0 | 0 | 0 | 1 |
+
+## Draft-02 Delta (normative changes traced)
+
+| Change | Anchor | Schema | Vectors |
+|---|---|---|---|
+| §3.1 signature requirement aligned to Core §5.2 + compliance-event carve-out | §3.1 | — | — |
+| verification step: remove only security.sig | §3.1 step 7 | — | crypto corpus |
+| owner accountability implementable: counterparty_owner_id | §4.1 | audit-record | — |
+| NEW regulated_entity field | §1.2 | identity-record | — |
+| onboarding decision = request + arsiaprotocol.onboarding/decision payload | §7.6 | onboarding-decision | — |
+| role model fixed (owner/deployer vs AI-Act provider/deployer) | §4.4 | — | — |
+| discovery field/path fixes (capabilities_supported, /.well-known/arsia) | §7.2, §7.8 | — | — |
+| wildcard audience removed; router-as-recipient pattern | §9.1 | jwt-claims | — |
+| certificate codes registered in Core §11.2 | §6.4.3 | — | — |
+| key revocation under cache: 3600 s ceiling, revocation event | §2.5 | — | integration |
+| DPoP verification complete: RFC 9449 §4.3 checks 1-12 with ARSIA profile restrictions, nonce challenge precedence, single-use jti (atomic, per target URI, held until iat + S), retransmission with a new proof | §3.3, §9.2 | dpop-proof | INV-104..107 |
+| key-revocation event payload (revoked_kid, effective_at) and its authentication: signing key of from, published, distinct from revoked_kid; immediate invalidation, effective_at never delays it | §2.5 | key-revocation | ITV-699..702, INV-145..151 |

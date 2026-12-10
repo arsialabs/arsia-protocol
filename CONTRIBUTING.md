@@ -1,4 +1,3 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 
 # Contributing to ARSIA Protocol
@@ -13,80 +12,60 @@ This guide explains what you can contribute, how the review process works, and h
 
 ## 1. Licensing Overview
 
-ARSIA Protocol uses different licenses for different types of materials.
+The terms that apply to a file follow its path. [`LICENSE.md`](LICENSE.md) is the license map. This section summarizes it; the map and the license instruments control.
 
 ### 1.1 Specification and Documentation
 
-Human-readable specification and documentation materials are licensed under the Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0).
+Licensed under the Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License (CC BY-NC-ND 4.0), with the additional permissions stated in [`LICENSE-SPEC.md`](licenses/LICENSE-SPEC.md).
 
-This includes, unless otherwise stated:
+Paths:
 
 - `spec/`
-- `docs/`
-- `README.md`
-- `AUTHORS.md`
-- `CHANGELOG.md`
-- `CONTRIBUTING.md`
-- `CODE_OF_CONDUCT.md`
-- `SECURITY.md`
-- `VERSIONING.md`
-- `CLA.md`
-- other human-readable protocol documentation
+- `docs/`, including `docs/rtm/`
+- `README.md`, `AUTHORS.md`, `CHANGELOG.md`, `CLA.md`, `CONTRIBUTING.md`, `SECURITY.md`, `VERSIONING.md`
+- `schemas/README.md`, `profiles/README.md`, `test-vectors/README.md`, `scripts/README.md`
 
-See [`LICENSE-SPEC.md`](licenses/LICENSE-SPEC.md).
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) contains material from two sources. The incorporated Contributor Covenant 2.1 text remains under CC BY 4.0. Arsia Labs offers its own copyrightable additions under CC BY-NC-ND 4.0.
 
-### 1.2 Technical Interoperability Artifacts
+### 1.2 Schemas, Profiles and Test Vectors
 
-Machine-readable technical interoperability artifacts are licensed under the Apache License 2.0.
-
-This includes, unless otherwise stated:
-
-- `schemas/`
-- `profiles/`
-- `test-vectors/`
-- example payloads
-- validation fixtures
-- conformance fixtures
-- other machine-readable protocol artifacts
+The JSON files in `schemas/`, `profiles/` and `test-vectors/` are offered under two public licenses in parallel: the PolyForm Noncommercial License 1.0.0 and the PolyForm Free Trial License 1.0.0. An extraction and re-utilization clause applies to the test-vector corpus only.
 
 See [`LICENSE-ARTIFACTS.md`](licenses/LICENSE-ARTIFACTS.md).
 
-### 1.3 Software Components
+### 1.3 Scripts and CI Workflows
 
-Software components are licensed under the Business Source License 1.1.
+`scripts/`, except `scripts/README.md`, and `.github/` are licensed under the Business Source License 1.1.
 
-This includes, unless otherwise stated:
-
-- SDKs
-- reference implementations
-- `scripts/`
-- `tools/`
-- `.github/`
-- `.github/workflows/`
-- `.github/workflows/validate-vectors.yml`
-- CI/CD workflows
-- automation code
-- software source code
-- executable components
-- buildable components
-
-Each covered version converts to Mozilla Public License Version 2.0 (MPL-2.0), without the Exhibit B "Incompatible With Secondary Licenses" notice, after the applicable Change Date.
+Each version converts to the Mozilla Public License Version 2.0 (MPL-2.0), without the Exhibit B "Incompatible With Secondary Licenses" notice, on the Change Date or on the fourth anniversary of the first publicly available distribution of that version under the Business Source License, whichever comes first.
 
 See [`LICENSE-CODE.md`](licenses/LICENSE-CODE.md).
 
 ## 2. Contributor License Agreement
 
-All contributions are accepted under the [ARSIA Protocol Individual Contributor License Agreement](CLA.md) (the "CLA").
+All contributions are accepted under the [ARSIA Protocol Individual Contributor License Agreement](CLA.md) (the "CLA"). Version 2.0 applies to contributions made from the transition revision of this repository onward, identified in the licensing history of [`LICENSE.md`](LICENSE.md). Contributions made under version 1.0 remain governed by that version.
 
-The CLA grants Arsia Labs (Arsia Tecnologia Unipessoal Lda) and recipients of the Project copyright and patent licenses to Your Contributions.
+The CLA grants Arsia Labs (Arsia Tecnologia Unipessoal Lda) copyright and patent licenses to Your Contributions, with the right to sublicense. When Arsia Labs offers Your Contributions, the rights it grants to recipients are those set out in the terms [`LICENSE.md`](LICENSE.md) states for the path concerned, or in a separate agreement with Arsia Labs.
 
 **You retain ownership of Your Contributions.** The CLA is a license grant, not a copyright assignment.
 
-The CLA also allows Arsia Labs to use, sublicense, commercially license, and relicense Contributions as part of the Project, including under the Project Licenses and commercial licensing terms.
+### 2.1 Accepting the CLA
 
-You indicate acceptance of the CLA by adding a `Signed-off-by` line to every commit message.
+You accept the CLA by an affirmative statement of your own that identifies the exact official text you accept and the contributions it covers. Put it in the pull request description, in these or equivalent words:
 
-The `git` command adds this automatically with the `-s` flag:
+> I accept the ARSIA Protocol Individual Contributor License Agreement, version 2.0, at [permanent link to the official text], for my contributions in this pull request.
+
+Use a permanent link to `CLA.md` at a specific revision of the official repository. If a pull request contains contributions by more than one person, each person makes the statement for their own contributions, in a comment of their own on the pull request.
+
+A new contribution requires acceptance of the version of the CLA applicable to it. A rebase does not establish acceptance of version 2.0.
+
+Arsia Labs may incorporate directly material in which it already holds the rights necessary to use and relicense it. Such material is not a Contribution under the CLA, and a person who publishes it on behalf of Arsia Labs makes no acceptance statement for it.
+
+### 2.2 Sign-off Trailer
+
+Every commit must also carry a `Signed-off-by` trailer. The trailer is a technical requirement on each commit. The separate statement above is what records acceptance of the CLA.
+
+The `git` command adds the trailer automatically with the `-s` flag:
 
 ```bash
 git commit -s -m "docs: clarify broker relay example"
@@ -98,7 +77,7 @@ The resulting trailer looks like:
 Signed-off-by: Your Name <your.email@example.com>
 ```
 
-Pull requests without a `Signed-off-by` trailer on every commit cannot be merged.
+Pull requests that contain contributions without the acceptance statement, or without a `Signed-off-by` trailer on every commit, cannot be merged.
 
 If you forgot to sign off earlier commits, you can fix them with:
 
@@ -158,10 +137,9 @@ Opening an issue first avoids wasted work and gives maintainers a chance to flag
 3. **Make your changes.**
    Keep each pull request focused on one logical unit of work.
 4. **Check licensing scope.**
-   Make sure your changes are in the correct path and use the correct license:
-   - documentation/specification: `CC-BY-SA-4.0`
-   - schemas/profiles/test vectors: `Apache-2.0`
-   - scripts/tools/workflows/code: `BUSL-1.1`
+   The terms of a file follow its path, as [`LICENSE.md`](LICENSE.md) states. Put each change in the right path and do not add per-file license tags.
+   - A fork and a pull request that modify the specification or documentation are covered by the contribution permission in [`LICENSE-SPEC.md`](licenses/LICENSE-SPEC.md): you may share your modifications to the extent reasonably necessary to propose and review a contribution to this repository. Keep the attribution and license notices and identify your changes.
+   - Before you contribute data that comes from a third party, confirm that you are authorized to grant the rights offered for the artifacts, including any database rights, and say so in the pull request.
 5. **Validate your changes locally.** See [Validation](#6-validation).
 6. **Commit** using conventional commit messages and the `-s` sign-off flag.
 7. **Open a pull request** against `main`.
@@ -170,7 +148,8 @@ Opening an issue first avoids wasted work and gives maintainers a chance to flag
    - related issue, if any;
    - summary of changed files;
    - validation steps you ran;
-   - any compatibility concerns.
+   - any compatibility concerns;
+   - your CLA acceptance statement, when applicable (see [Contributor License Agreement](#2-contributor-license-agreement)).
 
 ## 6. Validation
 
@@ -286,32 +265,31 @@ A few conventions are enforced across the repository:
 
   Keep the subject line under 72 characters.
 
-## 8. SPDX Headers
+## 8. Copyright Notices
 
-Files should include SPDX headers where the file format permits comments.
+Files do not carry per-file license tags. The terms of a file follow its path, as [`LICENSE.md`](LICENSE.md) states.
 
-For specification and documentation Markdown files:
+Arsia Labs' own documents, scripts and workflows carry a copyright notice.
+
+For specification and documentation Markdown files, the first line is:
 
 ```html
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 ```
 
-For code, scripts, tools, and workflow files where `#` comments are valid:
+For scripts and workflow files where `#` comments are valid, the first line, or the second line after a shebang, is:
 
 ```python
-# SPDX-License-Identifier: BUSL-1.1
 # Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda)
 ```
 
-For JavaScript or TypeScript files:
+For JSON schemas, profiles and test vectors, the top-level `$comment` starts with the copyright notice and points to the license map:
 
-```javascript
-// SPDX-License-Identifier: BUSL-1.1
-// Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda)
+```json
+"$comment": "Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda). License terms: see LICENSE.md."
 ```
 
-For JSON files, do not add comments because JSON does not support comments. Licensing for JSON schemas, profiles, and test vectors is handled by `licenses/LICENSE-ARTIFACTS.md`, repository metadata, and any applicable REUSE/SPDX annotations.
+License files, official third-party license texts and repository metadata have no such header.
 
 ## 9. Review Process
 
@@ -361,15 +339,7 @@ https://arsialabs.ai
 
 ## 12. License
 
-By contributing to ARSIA Protocol, you agree that your Contributions will be licensed under the applicable Project License depending on their nature and location:
-
-- `CC-BY-SA-4.0` for human-readable specification and documentation materials;
-- `Apache-2.0` for machine-readable technical interoperability artifacts;
-- `BUSL-1.1` for software components, including scripts, tools, automation code, and CI/CD workflows.
-
-Software components licensed under `BUSL-1.1` convert to `MPL-2.0`, without the Exhibit B "Incompatible With Secondary Licenses" notice, after the applicable Change Date.
-
-All Contributions are subject to the [ARSIA Protocol Individual Contributor License Agreement](CLA.md).
+By contributing to ARSIA Protocol, you agree that your Contributions are licensed to Arsia Labs under the [ARSIA Protocol Individual Contributor License Agreement](CLA.md) that you accept for them, and that Arsia Labs offers them under the terms [`LICENSE.md`](LICENSE.md) states for their path.
 
 ---
 

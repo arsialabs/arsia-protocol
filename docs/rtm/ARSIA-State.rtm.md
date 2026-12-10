@@ -1,4 +1,3 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA-State — Requirements Traceability Matrix
 
@@ -11,7 +10,7 @@
 | STATE-§1.1-02 | 1.1 | RECOMMENDED | sdk_enabled | behavioural_positive | A session timeout of 1 hour is RECOMMENDED. | — | — |
 | STATE-§1.1-03 | 1.1 | MUST | sdk | behavioural_positive | When the session ends, all session-scoped entries for that correlation chain MUST be eligible for immediate removal | — | — |
 | STATE-§1.1-04 | 1.1 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD remove session state entries promptly after session termination | — | — |
-| STATE-§1.1-05 | 1.1 | MAY | sdk_enabled | behavioural_positive | No other agent, including compliance brokers, MAY access session-scoped entries. | — | ITV-180 |
+| STATE-§1.1-05 | 1.1 | MUST_NOT | sdk_enabled | behavioural_negative | Other agents, including compliance brokers, MUST NOT access session-scoped entries. | — | ITV-180 |
 | STATE-§1.1-06 | 1.1 | MUST_NOT | deployment | behavioural_negative | Session state MUST NOT be persisted to durable storage under normal operating conditions | — | — |
 | STATE-§1.1-07 | 1.1 | SHOULD | deployment | behavioural_positive | Session state SHOULD be held in volatile memory (RAM, in-process cache, or equivalent) | — | — |
 | STATE-§1.1-08 | 1.1 | MUST | deployment | procedural | Implementations using durable storage for session state MUST delete those entries upon session termination | — | — |
@@ -21,12 +20,12 @@
 | STATE-§1.1-12 | 1.1 | SHOULD | sdk_enabled | behavioural_positive | Agents SHOULD process personal session state in-memory without materialising to persistent media | — | — |
 | STATE-§1.1-13 | 1.1 | MUST | deployment | behavioural_positive | Session state with personal data MUST NOT be captured in logs, debug dumps, or crash reports | — | — |
 | STATE-§1.2-01 | 1.2 | MUST | deployment | behavioural_positive | Agent-scoped state MUST survive agent restarts, infrastructure migrations, and routine maintenance | — | — |
-| STATE-§1.2-02 | 1.2 | MAY | sdk_enabled | behavioural_positive | Only the agent whose agent_id matches owner_agent_id MAY read or write agent-scoped entries | — | STV-02, ITV-182 |
+| STATE-§1.2-02 | 1.2 | MUST_NOT | sdk_enabled | behavioural_negative | Agents other than the one whose agent_id matches owner_agent_id MUST NOT read or write agent-scoped entries unless an explicit grant has been issued | — | STV-02, ITV-182 |
 | STATE-§1.2-03 | 1.2 | MAY | sdk_enabled | behavioural_positive | Grantee agents MAY access agent-scoped entries per the grant's access_level (read or read-write) | — | ITV-182 |
 | STATE-§1.2-04 | 1.2 | MUST | deployment | behavioural_positive | Agent-scoped state MUST be persisted to durable storage | — | — |
-| STATE-§1.2-05 | 1.2 | MUST_NOT | sdk | behavioural_negative | Agent-scoped entries MUST NOT be physically deleted before retention expires, except via PURGE | — | ITV-183 |
+| STATE-§1.2-05 | 1.2 | MUST_NOT | sdk | behavioural_negative | Agent-scoped entries MUST NOT be physically deleted before retention expires, except via PURGE with a recorded retention override (§3.2.2) | — | ITV-183 |
 | STATE-§1.2-06 | 1.2 | MUST | sdk | procedural | SET and DELETE on agent-scoped entries MUST generate audit events when audit_required is true | — | ITV-184, ITV-185 |
-| STATE-§1.2-07 | 1.2 | MUST | sdk | behavioural_positive | Audit events MUST include operation type, entry key, owner_agent_id, actor, timestamp, and version | arsia-audit-record | ITV-184 |
+| STATE-§1.2-07 | 1.2 | MUST | sdk | behavioural_positive | Audit events MUST include operation type, entry key, owner_agent_id, actor, timestamp, generation, and version | arsia-audit-record | ITV-184 |
 | STATE-§1.2-08 | 1.2 | MUST_NOT | sdk | behavioural_negative | Audit events MUST NOT include the entry value unless value-level auditing is required | — | ITV-185 |
 | STATE-§1.2-09 | 1.2 | MUST | deployment | behavioural_positive | Agent-scoped entry storage MUST physically reside within the declared data_residency zone | arsia-state-entry | — |
 | STATE-§1.3-01 | 1.3 | MUST_NOT | sdk | behavioural_negative | Agents without a grant MUST NOT access shared-scoped entries, even by key guessing | — | ITV-186 |
@@ -37,7 +36,7 @@
 | STATE-§1.3-06 | 1.3 | MUST | operational_policy | behavioural_positive | Art. 30 records MUST list all grantee agents as recipients when shared entries contain PII | — | — |
 | STATE-§1.4-01 | 1.4 | MUST_NOT | sdk | behavioural_negative | Agents MUST NOT create, modify, or delete global-scoped entries through ARSIA State operations | arsia-state-operations | ITV-190 |
 | STATE-§1.4-02 | 1.4 | MAY | sdk_enabled | behavioural_positive | All agents in the deployment MAY read global-scoped entries | — | ITV-189 |
-| STATE-§1.4-03 | 1.4 | MAY | sdk_enabled | behavioural_positive | No agent MAY write to global-scoped entries through ARSIA State operations. | — | ITV-190 |
+| STATE-§1.4-03 | 1.4 | MUST_NOT | sdk_enabled | behavioural_negative | Agents MUST NOT write to global-scoped entries through ARSIA State operations. | — | ITV-190 |
 | STATE-§1.4-04 | 1.4 | MUST | external | behavioural_positive | Platform operator MUST ensure global state complies with retention and data residency requirements | — | — |
 | STATE-§1.4-05 | 1.4 | SHOULD_NOT | sdk_enabled | behavioural_positive | Global state SHOULD NOT contain personal data | — | — |
 | STATE-§1.4-06 | 1.4 | NOT_RECOMMENDED | external | behavioural_positive | Storing personal or pseudonymised data in global state is NOT RECOMMENDED; operator bears GDPR responsibility | — | — |
@@ -68,10 +67,10 @@
 | STATE-§2.1.7-04 | 2.1.7 | SHOULD | sdk_enabled | behavioural_positive | Session entries' expires_at SHOULD match the request's expires_at or session timeout (earlier wins) | — | ITV-198 |
 | STATE-§2.1.7-05 | 2.1.7 | MUST_NOT | sdk | behavioural_negative | Expired entries MUST NOT be returned by GET or QUERY operations. | — | ITV-199 |
 | STATE-§2.1.7-06 | 2.1.7 | MAY | sdk_enabled | behavioural_positive | SNAPSHOT MAY return expired entries if they existed at the requested time and retention has not elapsed | — | — |
-| STATE-§2.1.8-01 | 2.1.8 | OPTIONAL | sdk_enabled | behavioural_positive | StateEntry.retention_days field is OPTIONAL (integer, minimum 1) | arsia-state-entry | ITV-138 |
+| STATE-§2.1.8-01 | 2.1.8 | OPTIONAL | sdk_enabled | behavioural_positive | StateEntry.retention field is OPTIONAL (integer, minimum 1) | arsia-state-entry | ITV-138 |
 | STATE-§2.1.8-02 | 2.1.8 | MUST_NOT | sdk | behavioural_negative | The effective retention MUST NOT be less than the compliance profile's minimum. | arsia-state-entry | INV-08 |
-| STATE-§2.1.8-03 | 2.1.8 | MUST_NOT | sdk | behavioural_negative | Entry-level retention_days MUST NOT reduce retention below the compliance profile minimum | — | INV-08 |
-| STATE-§2.1.8-04 | 2.1.8 | MUST_NOT | sdk | behavioural_negative | Entries within retention MUST NOT be physically deleted, except via PURGE for GDPR erasure | — | ITV-200 |
+| STATE-§2.1.8-03 | 2.1.8 | MUST_NOT | sdk | behavioural_negative | Entry-level retention MUST NOT reduce retention below the compliance profile minimum | — | INV-08 |
+| STATE-§2.1.8-04 | 2.1.8 | MUST_NOT | sdk | behavioural_negative | Entries within retention MUST NOT be physically deleted, except via PURGE with a recorded retention override (§3.2.2) | — | ITV-200 |
 | STATE-§2.1.9-01 | 2.1.9 | OPTIONAL | sdk_enabled | behavioural_positive | StateEntry.data_residency field is OPTIONAL (ISO 3166-1 or supranational code) | arsia-state-entry | ITV-138 |
 | STATE-§2.1.9-02 | 2.1.9 | MUST | deployment | behavioural_positive | data_residency declares the geographic zone where the entry MUST be stored | arsia-state-entry | — |
 | STATE-§2.1.9-03 | 2.1.9 | MUST | deployment | behavioural_positive | Storage backend MUST physically reside within the declared data_residency zone | — | — |
@@ -86,23 +85,26 @@
 | STATE-§2.1.10-09 | 2.1.10 | MUST | operational_policy | behavioural_positive | Personal entries MUST be included in GDPR Art. 30 records of processing activities | — | — |
 | STATE-§2.1.10-10 | 2.1.10 | MUST | deployment | behavioural_positive | Implementations MUST encrypt personal data at rest (§10.4). | — | — |
 | STATE-§2.1.10-11 | 2.1.10 | MUST | sdk | behavioural_positive | Changing pii_classification requires a new SET creating a new version with the updated value | — | ITV-203 |
-| STATE-§2.1.10-12 | 2.1.10 | MUST | sdk | behavioural_negative | "sensitive" entries: legal_basis MUST be an Art. 9(2) ground (Core §4.3.8, Rule 8) | arsia-compliance-field | ITV-555, INV-20 |
+| STATE-§2.1.10-12 | 2.1.10 | MUST | sdk | behavioural_negative | "sensitive" entries: legal_basis MUST be an Art. 9(2) ground (Core §4.3.8, Rule 8) | arsia-compliance-field, arsia-message | ITV-555, INV-20 |
 | STATE-§2.1.10-13 | 2.1.10 | MUST | sdk | structural | "sensitive" entries: pii_special_categories MUST be present with at least one value | arsia-state-entry, arsia-state-operations | INV-21 |
 | STATE-§2.1.10-14 | 2.1.10 | MUST | deployment | behavioural_positive | "sensitive" entries: implementations MUST encrypt data at rest | — | — |
 | STATE-§2.1.10-15 | 2.1.10 | SHOULD | deployment | behavioural_positive | "sensitive" entries: implementations SHOULD restrict read access to authorized agents for the specific category | — | — |
 | STATE-§2.1.11-01 | 2.1.11 | REQUIRED | sdk | structural | pii_special_categories is REQUIRED when pii_classification is "sensitive" | arsia-state-entry, arsia-state-operations | INV-21 |
-| STATE-§2.1.11-02 | 2.1.11 | MUST_NOT | sdk | behavioural_negative | pii_special_categories MUST NOT be present when pii_classification is not "sensitive" | — | INV-22 |
+| STATE-§2.1.11-02 | 2.1.11 | MUST_NOT | sdk | behavioural_negative | pii_special_categories MUST NOT be present when pii_classification is not "sensitive" | arsia-message, arsia-state-entry, arsia-state-operations | INV-22, INV-237, INV-238 |
 | STATE-§2.1.11-03 | 2.1.11 | MUST | sdk | structural | pii_special_categories MUST contain at least one value from the GDPR Art. 9(1) enum | arsia-state-entry | — |
 | STATE-§2.1.12-01 | 2.1.12 | MUST | sdk | behavioural_positive | SET with expected_version MUST verify current version matches before applying the update | arsia-state-operations | — |
 | STATE-§2.1.12-02 | 2.1.12 | MUST | sdk | behavioural_positive | SET MUST fail with error code "conflict" when expected_version does not match current version | arsia-message | ITV-82 |
-| STATE-§2.1.12-03 | 2.1.12 | MUST_NOT | sdk | behavioural_negative | Entry version number is monotonically increasing and MUST NOT be reset within a lifecycle | arsia-state-entry | — |
-| STATE-§2.1.12-04 | 2.1.12 | MUST | sdk | behavioural_positive | Recreated entries start at version 1, but implementations MUST retain prior version history for SNAPSHOT | — | ITV-204 |
+| STATE-§2.1.12-03 | 2.1.12 | MUST_NOT | sdk | behavioural_negative | Entry version number is monotonically increasing and MUST NOT be reset or decremented within an entry's lifetime | arsia-state-entry | — |
+| STATE-§2.1.12-04 | 2.1.12 | MUST | sdk | behavioural_positive | Recreated entries are a new generation starting at version 1; prior version history retained for SNAPSHOT | — | ITV-204, ITV-681 |
 | STATE-§2.1.13-01 | 2.1.13 | MAY | sdk_enabled | behavioural_positive | Logically deleted entries MAY appear in SNAPSHOT results for times when they were active | — | ITV-206 |
 | STATE-§2.1.13-02 | 2.1.13 | MUST_NOT | sdk | behavioural_negative | The deleted flag MUST NOT be set directly by agents; only the implementation sets it on DELETE | arsia-state-entry | STV-03 |
 | STATE-§2.1.13-03 | 2.1.13 | MAY | sdk_enabled | behavioural_positive | After the retention period expires, the implementation MAY physically remove the entry | — | — |
 | STATE-§2.1.13-04 | 2.1.13 | OPTIONAL | sdk_enabled | behavioural_positive | StateEntry.deleted field is OPTIONAL in representations returned to agents | arsia-state-entry | ITV-138, ITV-205 |
 | STATE-§2.1.13-05 | 2.1.13 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD omit the deleted field from GET and QUERY responses | — | ITV-205 |
 | STATE-§2.1.13-06 | 2.1.13 | REQUIRED | sdk | behavioural_positive | The deleted field is REQUIRED in SNAPSHOT responses for entries deleted at the queried time | — | ITV-206 |
+| STATE-§2.1.14-01 | 2.1.14 | REQUIRED | sdk | structural | StateEntry.generation is REQUIRED (integer ≥ 1, implementation-set) | arsia-state-entry | INV-81, INV-82 |
+| STATE-§2.1.14-02 | 2.1.14 | MUST_NOT | sdk | behavioural_negative | While any information of the key is held, a generation number already assigned under the key MUST NOT be assigned to a new entry, also after a PURGE or a partial removal | — | ITV-680, ITV-681 |
+| STATE-§2.1.14-03 | 2.1.14 | MUST | sdk | behavioural_positive | The implementation MUST keep the highest generation assigned under a key for as long as it holds any information of the key (evidence: R17 (h)) | — | ITV-680 |
 | STATE-§2.2-01 | 2.2 | RECOMMENDED | sdk_enabled | behavioural_positive | Naming conventions for the local-key segment of state entry keys are RECOMMENDED | — | — |
 | STATE-§2.2-02 | 2.2 | MAY | sdk_enabled | structural | Agents MAY use any key format conforming to the §2.1.1 pattern; naming conventions are non-normative | arsia-state-entry | — |
 | STATE-§2.2-03 | 2.2 | RECOMMENDED | sdk_enabled | behavioural_positive | Lowercase-with-hyphens key naming (e.g., client-preferences) is RECOMMENDED | — | — |
@@ -119,9 +121,9 @@
 | STATE-§2.3-06 | 2.3 | MUST_NOT | sdk | behavioural_negative | Values MUST NOT contain executable code intended for evaluation by receiving agents | — | — |
 | STATE-§2.3-07 | 2.3 | MUST | sdk | behavioural_positive | All string values within the JSON MUST be valid UTF-8 | — | ITV-212, ITV-213 |
 | STATE-§2.3-08 | 2.3 | MUST | sdk | behavioural_positive | Implementations MUST reject values containing invalid UTF-8 sequences. | — | ITV-212, ITV-213 |
-| STATE-§2.4-01 | 2.4 | OPTIONAL | sdk_enabled | behavioural_positive | The expected_version parameter is OPTIONAL. | arsia-state-operations | — |
+| STATE-§2.4-01 | 2.4 | OPTIONAL | sdk_enabled | behavioural_positive | Both expected_version and expected_generation are OPTIONAL; when neither is supplied, SET is unconditional | arsia-state-operations | ITV-112, ITV-676 |
 | STATE-§2.4-02 | 2.4 | MUST | sdk | behavioural_positive | SNAPSHOT-supporting implementations MUST retain version history for the effective retention period | — | ITV-214 |
-| STATE-§2.4-03 | 2.4 | MUST | sdk | behavioural_positive | Each version MUST be associated with version number, value, updated_at timestamp, and actor agent | — | ITV-214 |
+| STATE-§2.4-03 | 2.4 | MUST | sdk | behavioural_positive | Each version MUST be associated with generation, version number, value, updated_at timestamp, and actor agent | — | ITV-214, ITV-677 |
 | STATE-§3.1.1-01 | 3.1.1 | MUST | sdk | behavioural_positive | GET payload.args.key MUST be the full namespaced key of the entry to retrieve | arsia-state-operations | STV-02, ITV-172, ITV-180 |
 | STATE-§3.1.1-02 | 3.1.1 | MUST | sdk | behavioural_positive | GET requests MUST carry the arsiaprotocol.state.read capability in the access token | — | STV-02 |
 | STATE-§3.1.1-03 | 3.1.1 | MUST | sdk | behavioural_positive | GET requests MUST come from the entry owner or an agent with a matching active grant | — | STV-02 |
@@ -133,7 +135,7 @@
 | STATE-§3.1.2-03 | 3.1.2 | REQUIRED | sdk | structural | SET payload.args.scope field is REQUIRED | arsia-state-operations | ITV-47, ITV-48, ITV-110, ITV-111 |
 | STATE-§3.1.2-04 | 3.1.2 | REQUIRED | sdk | structural | SET payload.args.pii_classification field is REQUIRED | arsia-state-operations | ITV-47, ITV-108, ITV-109 |
 | STATE-§3.1.2-05 | 3.1.2 | OPTIONAL | sdk_enabled | behavioural_positive | SET payload.args.expires_at field is OPTIONAL | arsia-state-operations | ITV-112 |
-| STATE-§3.1.2-06 | 3.1.2 | OPTIONAL | sdk_enabled | behavioural_positive | SET payload.args.retention_days field is OPTIONAL | arsia-state-operations | ITV-112 |
+| STATE-§3.1.2-06 | 3.1.2 | OPTIONAL | sdk_enabled | behavioural_positive | SET payload.args.retention field is OPTIONAL | arsia-state-operations | ITV-112 |
 | STATE-§3.1.2-07 | 3.1.2 | OPTIONAL | sdk_enabled | behavioural_positive | SET payload.args.data_residency field is OPTIONAL | arsia-state-operations | ITV-112 |
 | STATE-§3.1.2-08 | 3.1.2 | OPTIONAL | sdk_enabled | behavioural_positive | SET payload.args.expected_version field is OPTIONAL | arsia-state-operations | ITV-112 |
 | STATE-§3.1.2-09 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | SET scope MUST NOT be "global"; agents cannot create global-scoped entries via SET | arsia-state-operations | ITV-49, ITV-216 |
@@ -142,13 +144,24 @@
 | STATE-§3.1.2-12 | 3.1.2 | MUST | sdk | behavioural_positive | The scope segment of the key MUST match the scope field in payload.args. | arsia-state-operations | STV-01, ITV-219 |
 | STATE-§3.1.2-13 | 3.1.2 | MUST | sdk | behavioural_positive | SET for personal entries MUST include legal_basis in the compliance envelope | arsia-compliance-field | ITV-217 |
 | STATE-§3.1.2-14 | 3.1.2 | MUST | sdk | behavioural_positive | SET without legal_basis for personal entries MUST be rejected with "invalid_request" | — | ITV-201 |
-| STATE-§3.1.2-15 | 3.1.2 | MUST | sdk | behavioural_positive | SET MUST fail with "conflict" when expected_version mismatches, returning both version numbers | arsia-message | — |
+| STATE-§3.1.2-15 | 3.1.2 | MUST | sdk | behavioural_positive | SET MUST fail with "conflict" when a precondition mismatches the live entry, returning the current generation and version and the stated preconditions | arsia-message | ITV-678 |
 | STATE-§3.1.2-16 | 3.1.2 | MUST | sdk | behavioural_positive | SET MUST be rejected with "invalid_request" when the declared data_residency zone is unavailable | arsia-message | — |
 | STATE-§3.1.2-17 | 3.1.2 | MUST | sdk | behavioural_positive | SET MUST be rejected with "payload_too_large" when value exceeds 1,048,576 bytes | — | ITV-218 |
 | STATE-§3.1.2-18 | 3.1.2 | MUST | sdk | behavioural_positive | SET MUST be rejected with "invalid_request" when scope mismatches an existing entry's scope | — | ITV-219 |
 | STATE-§3.1.2-19 | 3.1.2 | MUST | sdk | procedural | SET MUST generate a "state_set" audit event when audit_required is true | arsia-audit-record | ITV-220, ITV-527 |
 | STATE-§3.1.2-20 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | SET audit events MUST NOT include the entry value unless value-level auditing is required | arsia-audit-record | ITV-221 |
 | STATE-§3.1.2-21 | 3.1.2 | NOT_RECOMMENDED | sdk | behavioural_positive | Value-level auditing of personal or pseudonymised entries is NOT RECOMMENDED | — | — |
+| STATE-§3.1.2-22 | 3.1.2 | OPTIONAL | sdk_enabled | behavioural_positive | SET payload.args.expected_generation field is OPTIONAL | arsia-state-operations | ITV-676, INV-83 |
+| STATE-§3.1.2-23 | 3.1.2 | MUST | sdk | behavioural_positive | Preconditions are evaluated against the live entry in one atomic check; when both are set, both MUST hold | — | ITV-678 |
+| STATE-§3.1.2-24 | 3.1.2 | MUST | sdk | behavioural_positive | A conditional SET on a key without a live entry MUST be rejected with conflict and entry_live false | arsia-message | ITV-679 |
+| STATE-§3.1.2-25 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | A conditional SET on a key without a live entry MUST NOT create an entry | — | ITV-679 |
+| STATE-§3.1.2-26 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | Absent-entry conflict details MUST NOT distinguish a deleted key from a key never written | — | ITV-679 |
+| STATE-§3.1.2-27 | 3.1.2 | MUST | sdk | behavioural_negative | SET MUST be rejected with invalid_request and the diagnostic obligation_conflict when data_residency lies outside the residency restriction composed for the message (§8.3 rule 1) | — | INV-207, INV-208, INV-209 |
+| STATE-§3.1.2-28 | 3.1.2 | MUST | sdk | behavioural_positive | On an update of a non-session entry, the retention value that applies to the request (payload.args.retention, else compliance.retention), when present, MUST produce the same instant as the preserved retention, compared from created_at and never as strings | arsia-state-operations | ITV-719, ITV-720, ITV-722 |
+| STATE-§3.1.2-29 | 3.1.2 | MUST | sdk | behavioural_positive | On an update of a non-session entry, every retention floor that applies to the request MUST produce, from created_at, an instant not later than the preserved one | — | ITV-721 |
+| STATE-§3.1.2-30 | 3.1.2 | MUST | sdk | behavioural_negative | An update that fails the retention compatibility rules MUST be rejected before any write with invalid_request and the details of §8.4; value, version and preserved retention are unchanged | arsia-message | ITV-720, ITV-721, ITV-722 |
+| STATE-§3.1.2-31 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | The implementation MUST NOT extend, shorten or re-anchor the preserved retention to accept an update | — | ITV-721, ITV-723 |
+| STATE-§3.1.2-32 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | The implementation MUST NOT ignore the retention value or the floor of an update that is incompatible with the preserved retention | — | ITV-720, ITV-721 |
 | STATE-§3.1.3-01 | 3.1.3 | MUST | sdk | behavioural_positive | The requesting agent MUST be the owning agent of the entry. | — | STV-03, ITV-173 |
 | STATE-§3.1.3-02 | 3.1.3 | MUST_NOT | sdk | behavioural_negative | Grantees with read_write access MUST NOT DELETE entries; DELETE is owner-only | — | STV-03 |
 | STATE-§3.1.3-03 | 3.1.3 | MUST | sdk | behavioural_positive | DELETE by a non-owner MUST return error code "forbidden" | arsia-message | — |
@@ -166,12 +179,14 @@
 | STATE-§3.1.4-08 | 3.1.4 | OPTIONAL | sdk_enabled | behavioural_positive | QUERY payload.args.offset is OPTIONAL (default 0) | arsia-state-operations | — |
 | STATE-§3.1.4-09 | 3.1.4 | MUST_NOT | sdk | behavioural_negative | QUERY MUST NOT return entries the requesting agent is not authorised to access | — | ITV-224 |
 | STATE-§3.1.4-10 | 3.1.4 | MUST | sdk | behavioural_positive | QUERY for another agent's entries without a grant MUST return empty results, not an error | — | ITV-225 |
-| STATE-§3.1.4-11 | 3.1.4 | MUST | sdk | behavioural_positive | Results MUST be ordered by created_at in ascending order (oldest first). | — | ITV-226 |
+| STATE-§3.1.4-11 | 3.1.4 | MUST | sdk | behavioural_positive | Results MUST be ordered by created_at in ascending order (oldest first) and, among entries with equal created_at, by key in ascending lexicographic order of its ASCII bytes (case-sensitive, independent of locale). | arsia-state-operations | ITV-226, ITV-747, INV-275 |
 | STATE-§3.1.4-12 | 3.1.4 | MAY | sdk_enabled | behavioural_positive | Implementations MAY support additional ordering options in future versions | — | — |
 | STATE-§3.1.4-13 | 3.1.4 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD optimise QUERY for prefix-based key lookups | — | — |
 | STATE-§3.1.4-14 | 3.1.4 | SHOULD | sdk_enabled | behavioural_positive | The key_prefix filter SHOULD be indexed as the most frequently used QUERY filter | — | — |
 | STATE-§3.1.4-15 | 3.1.4 | MUST | sdk | behavioural_positive | Implementations MUST enforce the maximum limit of 1000 entries per query. | — | ITV-227 |
 | STATE-§3.1.4-16 | 3.1.4 | MUST | sdk | behavioural_positive | Requests with limit exceeding 1000 MUST be clamped to 1000 — not rejected. | — | ITV-227, ITV-228 |
+| STATE-§3.1.4-17 | 3.1.4 | MUST | sdk | behavioural_positive | For each request, total and entries MUST be computed over one and the same set: the entries the requesting agent is authorised to access that match the filters, as that set stands when the request is processed. | — | — |
+| STATE-§3.1.4-18 | 3.1.4 | MUST | sdk | behavioural_positive | The implementation MUST order that set first and apply offset and limit afterwards. | — | — |
 | STATE-§3.2.1-01 | 3.2.1 | REQUIRED | sdk | structural | SNAPSHOT payload.args.as_of field is REQUIRED (RFC 3339 timestamp) | arsia-state-operations | ITV-174 |
 | STATE-§3.2.1-02 | 3.2.1 | OPTIONAL | sdk_enabled | behavioural_positive | SNAPSHOT payload.args.filter field is OPTIONAL (same filters as QUERY) | arsia-state-operations | — |
 | STATE-§3.2.1-03 | 3.2.1 | MUST | sdk | behavioural_positive | SNAPSHOT MUST return entries as they existed at the as_of timestamp, including deleted entries | — | STV-05, ITV-286, ITV-287 |
@@ -179,7 +194,7 @@
 | STATE-§3.2.1-05 | 3.2.1 | MUST | deployment | behavioural_positive | Temporal storage MUST retain version history for each entry's effective retention period | — | — |
 | STATE-§3.2.1-06 | 3.2.1 | MAY | sdk_enabled | behavioural_positive | After the retention period expires, historical versions MAY be purged from the temporal store | — | — |
 | STATE-§3.2.1-07 | 3.2.1 | MUST | sdk | behavioural_positive | Non-SNAPSHOT implementations MUST return "not_implemented" with feature "temporal_storage" | arsia-message | — |
-| STATE-§3.2.1-08 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | SNAPSHOT as_of MUST NOT be in the future (beyond ±300s clock skew tolerance) | — | ITV-229, ITV-230 |
+| STATE-§3.2.1-08 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | SNAPSHOT as_of MUST NOT be in the future (beyond the Core §8.3 tolerance (±300 s default, or the profile's clock_skew_seconds)) | — | ITV-229, ITV-230 |
 | STATE-§3.2.1-09 | 3.2.1 | MUST | sdk | behavioural_positive | Requests with a future as_of MUST be rejected with error code "invalid_request". | — | ITV-229, ITV-230 |
 | STATE-§3.2.1-10 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | SNAPSHOT as_of MUST NOT predate the oldest retained version in the temporal store | — | ITV-231, ITV-232 |
 | STATE-§3.2.1-11 | 3.2.1 | MUST | sdk | behavioural_positive | SNAPSHOT MUST return "invalid_request" with snapshot_unavailable when as_of predates history | — | ITV-231, ITV-232 |
@@ -192,13 +207,20 @@
 | STATE-§3.2.2-05 | 3.2.2 | SHOULD | deployment | behavioural_positive | Full purge propagation, including backup media rotation, SHOULD complete within 30 days | — | — |
 | STATE-§3.2.2-06 | 3.2.2 | MUST | sdk | behavioural_positive | Active grants on purged entries MUST be automatically revoked during the PURGE operation | — | ITV-235 |
 | STATE-§3.2.2-07 | 3.2.2 | MUST | sdk | behavioural_positive | Grant revocation audit events MUST be generated for each revoked grant. | arsia-audit-record | ITV-236 |
-| STATE-§3.2.2-08 | 3.2.2 | MUST | sdk | procedural | PURGE MUST always generate an audit event, regardless of audit_required setting | arsia-audit-record | STV-04, ITV-103, ITV-233, ITV-529 |
+| STATE-§3.2.2-08 | 3.2.2 | MUST | sdk | procedural | PURGE MUST always generate an audit event, regardless of audit_required setting | arsia-audit-record | STV-04, ITV-103, ITV-233, ITV-529, ITV-683, ITV-684, ITV-686, ITV-687 |
 | STATE-§3.2.2-09 | 3.2.2 | OPTIONAL | sdk_enabled | behavioural_positive | PURGE audit event reason field is OPTIONAL (e.g., "gdpr_erasure", "data_subject_request") | arsia-audit-record | STV-04 |
 | STATE-§3.2.2-10 | 3.2.2 | MUST_NOT | sdk | behavioural_negative | PURGE audit event MUST NOT contain the purged value (erasure would be defeated) | arsia-audit-record | ITV-237 |
 | STATE-§3.2.2-11 | 3.2.2 | MUST_NOT | sdk | behavioural_negative | arsiaprotocol.state.purge MUST NOT be included in wildcard capability grants | — | ITV-238, ITV-285 |
 | STATE-§3.2.2-12 | 3.2.2 | MUST | sdk | behavioural_positive | arsiaprotocol.state.purge MUST be explicitly granted in the access token scope | — | STV-04, ITV-238, ITV-284 |
-| STATE-§3.2.2-13 | 3.2.2 | MUST | sdk | behavioural_positive | Repeated PURGE on the same key MUST return success with the original purged_at timestamp | arsia-state-operations | ITV-239 |
-| STATE-§3.2.2-14 | 3.2.2 | MUST_NOT | sdk | behavioural_negative | A second PURGE on the same key MUST NOT generate a second audit event. | — | ITV-239 |
+| STATE-§3.2.2-13 | 3.2.2 | MUST | sdk | behavioural_positive | Repeated PURGE with no later write MUST return success with the original purged_at timestamp | arsia-state-operations | ITV-239, ITV-680 |
+| STATE-§3.2.2-14 | 3.2.2 | MUST_NOT | sdk | behavioural_negative | A repeated PURGE with no later write MUST NOT generate a second audit event. | — | ITV-239, ITV-680 |
+| STATE-§3.2.2-15 | 3.2.2 | MUST | sdk | behavioural_positive | A PURGE after a later write MUST execute the procedure and generate a new audit event | arsia-audit-record | ITV-680 |
+| STATE-§3.2.2-16 | 3.2.2 | MUST | sdk | procedural | The implementation MUST determine from stored state the generations whose values PURGE removes and entry_retained_until (latest instant), with or without a live entry | — | ITV-683, ITV-686, ITV-687 |
+| STATE-§3.2.2-17 | 3.2.2 | MUST_NOT | sdk | behavioural_negative | Within-retention status and retention instants MUST NOT be taken from the PURGE request | arsia-state-operations | INV-99 |
+| STATE-§3.2.2-18 | 3.2.2 | MUST | sdk | behavioural_positive | A PURGE within retention MUST carry retention_override (reason, determination_ref) | arsia-state-operations | ITV-682, INV-95, INV-96 |
+| STATE-§3.2.2-19 | 3.2.2 | MUST | sdk | behavioural_negative | Without retention_override, a PURGE within retention MUST be rejected with invalid_request and {within_retention, entry_retained_until}, removing nothing | arsia-message | ITV-685, INV-97, INV-98 |
+| STATE-§3.2.2-20 | 3.2.2 | MUST | sdk | behavioural_positive | The state_purge audit event MUST record within_retention, entry_retained_until and, when carried, retention_override | arsia-audit-record | ITV-683, ITV-684, INV-92, INV-93, INV-94, INV-100 |
+| STATE-§3.2.2-21 | 3.2.2 | MUST | operational_policy | behavioural_positive | The operator MUST keep the determination referenced by determination_ref retrievable while the state_purge record is retained | — | — |
 | STATE-§3.3.1-01 | 3.3.1 | REQUIRED | sdk | structural | GRANT payload.args.key_pattern field is REQUIRED | arsia-state-operations | ITV-51 |
 | STATE-§3.3.1-02 | 3.3.1 | REQUIRED | sdk | structural | GRANT payload.args.grantee_agent_id field is REQUIRED | arsia-state-operations | ITV-51 |
 | STATE-§3.3.1-03 | 3.3.1 | REQUIRED | sdk | structural | GRANT payload.args.access_level field is REQUIRED ("read" or "read_write") | arsia-state-operations | ITV-51, ITV-52, ITV-113 |
@@ -211,20 +233,20 @@
 | STATE-§3.3.2-01 | 3.3.2 | MUST | sdk | behavioural_positive | In-flight operations arriving after a REVOKE MUST be rejected | — | ITV-245 |
 | STATE-§3.3.2-02 | 3.3.2 | MUST | sdk | behavioural_positive | REVOKE of a non-existent or already-revoked grant MUST return success (idempotent) | arsia-state-operations | ITV-106, ITV-246 |
 | STATE-§3.3.2-03 | 3.3.2 | MUST_NOT | sdk | behavioural_negative | Repeated REVOKE on the same grant MUST NOT generate a second audit event | — | ITV-246 |
-| STATE-§3.3.2-04 | 3.3.2 | MAY | sdk_enabled | behavioural_positive | Only the grantor agent MAY revoke a grant | — | ITV-247 |
+| STATE-§3.3.2-04 | 3.3.2 | MUST_NOT | sdk_enabled | behavioural_negative | An agent other than the grantor agent MUST NOT revoke a grant | — | ITV-247 |
 | STATE-§3.3.2-05 | 3.3.2 | MUST | sdk | behavioural_positive | REVOKE request's from field MUST match the original grantor of the grant | — | ITV-247, ITV-248 |
 | STATE-§3.3.2-06 | 3.3.2 | MUST | sdk | behavioural_positive | REVOKE by a non-grantor MUST return error code "forbidden" | arsia-message | ITV-248 |
 | STATE-§3.3.2-07 | 3.3.2 | MUST | sdk | procedural | REVOKE MUST generate a "state_revoke" audit event when audit_required is true | arsia-audit-record | ITV-104, ITV-249, ITV-531 |
 | STATE-§3.3.2-08 | 3.3.2 | REQUIRED | sdk | structural | REVOKE payload.args.grant_id field is REQUIRED | arsia-state-operations | ITV-107 |
 | STATE-§4.1-01 | 4.1 | MUST | sdk | behavioural_positive | Retention policy governs how long state entries MUST be kept before physical removal | — | — |
-| STATE-§4.1.1-01 | 4.1.1 | MUST_NOT | sdk | behavioural_negative | Entries MUST NOT be physically deleted before the regulatory minimum retention expires | — | ITV-250 |
-| STATE-§4.1.1-02 | 4.1.1 | MUST_NOT | sdk | behavioural_negative | Entry-level retention_days MUST NOT reduce retention below the regulatory minimum | — | ITV-251 |
+| STATE-§4.1.1-01 | 4.1.1 | MUST_NOT | sdk | behavioural_negative | Entries MUST NOT be physically deleted before the profile retention minimum expires, except via PURGE with a recorded retention override (§3.2.2) | — | ITV-250 |
+| STATE-§4.1.1-02 | 4.1.1 | MUST_NOT | sdk | behavioural_negative | Entry-level retention MUST NOT reduce retention below the profile retention minimum | — | ITV-251 |
 | STATE-§4.1.2-01 | 4.1.2 | RECOMMENDED | sdk_enabled | behavioural_positive | GDPR-STANDARD profile RECOMMENDED default retention is 90 days when no expires_at is set | — | — |
-| STATE-§4.1.2-02 | 4.1.2 | MUST_NOT | sdk | behavioural_negative | EU-AI-ACT-HIGH-RISK entries MUST NOT be physically removed before 180 days from creation | arsia-compliance-field | — |
-| STATE-§4.1.2-03 | 4.1.2 | MUST_NOT | sdk | behavioural_negative | MIFID-II entries MUST NOT be physically removed before 1827 days (5 years) from creation | arsia-compliance-field | — |
+| STATE-§4.1.2-02 | 4.1.2 | MUST_NOT | sdk | behavioural_negative | EU-AI-ACT-HIGH-RISK entries MUST NOT be physically removed before created_at + P6M (six calendar months) | arsia-compliance-field | — |
+| STATE-§4.1.2-03 | 4.1.2 | MUST_NOT | sdk | behavioural_negative | MIFID-II entries MUST NOT be physically removed before 1827 days from creation (profile floor) | arsia-compliance-field | — |
 | STATE-§4.1.2-04 | 4.1.2 | MUST_NOT | sdk | behavioural_negative | PAC-AGRICULTURE entries MUST NOT be physically removed before 1096 days (3 years) from creation | arsia-compliance-field | ITV-252 |
-| STATE-§4.1.2-05 | 4.1.2 | MUST_NOT | sdk | behavioural_negative | DSA-VLOP entries MUST NOT be physically removed before 730 days (2 years) from creation | arsia-compliance-field | — |
-| STATE-§4.1.2-06 | 4.1.2 | MUST_NOT | sdk | behavioural_negative | DORA entries MUST NOT be physically removed before 1827 days (5 years) from creation | arsia-compliance-field | — |
+| STATE-§4.1.2-05 | 4.1.2 | MUST_NOT | sdk | behavioural_negative | DSA-VLOP entries MUST NOT be physically removed before created_at + P1096D | arsia-compliance-field | — |
+| STATE-§4.1.2-06 | 4.1.2 | MUST_NOT | sdk | behavioural_negative | DORA entries MUST NOT be physically removed before 1827 days from creation (conservative policy floor) | arsia-compliance-field | — |
 | STATE-§4.1.3-01 | 4.1.3 | MAY | sdk_enabled | behavioural_positive | Post-retention entries MAY be handled by archival (cold storage) or permanent deletion | — | — |
 | STATE-§4.1.3-02 | 4.1.3 | MUST | deployment | behavioural_positive | Archived entries MUST remain SNAPSHOT-accessible for 12 months after archival | — | — |
 | STATE-§4.1.3-03 | 4.1.3 | MAY | sdk_enabled | behavioural_positive | After the 12-month archival period, the entry MAY be permanently deleted. | — | — |
@@ -256,35 +278,34 @@
 | STATE-§5.1-02 | 5.1 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD provide tooling (reports, exports, APIs) to facilitate Art. 30 compliance | — | — |
 | STATE-§5.2-01 | 5.2 | MUST | sdk | behavioural_positive | compliance.legal_basis MUST be set to a GDPR Art. 6(1) value for SET operations on personal entries | arsia-compliance-field | — |
 | STATE-§5.2-02 | 5.2 | MUST | sdk | behavioural_positive | SET for personal entries MUST be rejected when compliance.legal_basis is missing from the envelope | — | ITV-257 |
-| STATE-§5.2-03 | 5.2 | MUST | sdk | behavioural_positive | The rejection error MUST use code "invalid_request" with details including missing_legal_basis | arsia-message | — |
+| STATE-§5.2-03 | 5.2 | MUST | sdk | behavioural_positive | The rejection error MUST use code "invalid_request" with details including missing_legal_basis | arsia-message | ITV-730, INV-234 |
 | STATE-§5.2-04 | 5.2 | SHOULD | sdk_enabled | behavioural_positive | Pseudonymised entries SHOULD include a legal_basis but are not required to | — | — |
 | STATE-§5.2-05 | 5.2 | MUST | operational_policy | behavioural_positive | When the legal basis changes, the operator MUST delete the entry or update it with a new SET carrying the new basis | — | — |
+| STATE-§5.2-06 | 5.2 | MUST | sdk | behavioural_positive | When the missing_legal_basis details carry pii_classification, it MUST be the pii_classification of the entry the SET declares | arsia-message | ITV-730 |
 | STATE-§5.3.1-01 | 5.3.1 | MAY | operational_policy | behavioural_positive | Operators MAY decline an Art. 17 erasure request when an Art. 17(3) exception applies | — | — |
 | STATE-§5.3.1-02 | 5.3.1 | MUST | operational_policy | behavioural_positive | Operators declining erasure MUST inform the data subject of the grounds for refusal | — | — |
 | STATE-§5.3.1-03 | 5.3.1 | SHOULD | deployment | behavioural_positive | Purge propagation to backup media SHOULD complete within 30 days | — | — |
 | STATE-§5.3.1-04 | 5.3.1 | RECOMMENDED | deployment | behavioural_positive | A 30-day purge propagation timeline to backup media is RECOMMENDED | — | — |
 | STATE-§5.3.1-05 | 5.3.1 | MUST | operational_policy | behavioural_positive | Operators MUST document the expected backup propagation timeline and communicate it on request | — | — |
 | STATE-§5.3.2-01 | 5.3.2 | MUST | operational_policy | behavioural_positive | The operator MUST make the legal determination when GDPR erasure conflicts with regulatory retention | — | — |
-| STATE-§5.3.2-02 | 5.3.2 | MAY | operational_policy | behavioural_positive | Operators MAY argue MiFID II Art. 16(7) retention takes precedence over erasure under Art. 17(3)(b) | — | — |
-| STATE-§5.3.2-03 | 5.3.2 | SHOULD | operational_policy | behavioural_positive | Operators SHOULD consider pseudonymisation as an alternative satisfying both erasure and retention | — | — |
 | STATE-§5.4-01 | 5.4 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD enforce configurable per-agent limits on entry count and storage size | — | ITV-258 |
 | STATE-§5.4-02 | 5.4 | RECOMMENDED | operational_policy | behavioural_positive | RECOMMENDED per-agent limits: 10,000 entries, 100 MiB storage, 1,000 personal data entries | — | — |
 | STATE-§5.4-03 | 5.4 | SHOULD | operational_policy | behavioural_positive | Per-agent storage limits SHOULD be configurable by the platform operator | — | — |
 | STATE-§5.4-04 | 5.4 | SHOULD | operational_policy | behavioural_positive | Implementations SHOULD apply per-agent limits as safeguards against unbounded data accumulation | — | — |
 | STATE-§5.4-05 | 5.4 | MUST | sdk | behavioural_positive | Session-scoped entries MUST expire when the session ends | — | ITV-259 |
-| STATE-§5.4-06 | 5.4 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD apply a default expiry to entries without explicit expires_at or retention_days | — | ITV-261 |
+| STATE-§5.4-06 | 5.4 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD apply a default expiry to entries without explicit expires_at or retention | — | ITV-261 |
 | STATE-§5.4-07 | 5.4 | MUST | sdk | behavioural_positive | Session scope default expiry is the session duration (MUST) | — | ITV-260 |
 | STATE-§5.4-08 | 5.4 | RECOMMENDED | operational_policy | behavioural_positive | Agent scope default expiry of 90 days is RECOMMENDED | — | ITV-261 |
 | STATE-§5.4-09 | 5.4 | RECOMMENDED | operational_policy | behavioural_positive | Shared scope default expiry of 90 days is RECOMMENDED | — | — |
-| STATE-§5.4-10 | 5.4 | MUST | sdk | behavioural_positive | Agents needing longer retention MUST explicitly set expires_at or retention_days | — | — |
+| STATE-§5.4-10 | 5.4 | MUST | sdk | behavioural_positive | Agents needing longer retention MUST explicitly set expires_at or retention | — | — |
 | STATE-§5.4-11 | 5.4 | SHOULD | operational_policy | behavioural_positive | Implementations SHOULD issue warnings when an agent approaches its storage limits | — | — |
 | STATE-§5.4-12 | 5.4 | SHOULD | operational_policy | behavioural_positive | Storage limit warnings SHOULD be issued at 80% of any configured limit | — | — |
 | STATE-§5.5-01 | 5.5 | MAY | operational_policy | behavioural_positive | Operators MAY transform exported entries into other formats (CSV, XML, etc.) for portability requests | — | — |
-| STATE-§5.6-01 | 5.6 | MUST | sdk | behavioural_negative | "sensitive" entries MUST declare an Art. 9(2) legal basis; Art. 6(1) grounds rejected (Core §4.3.8, Rule 8) | arsia-compliance-field | ITV-555, INV-20 |
+| STATE-§5.6-01 | 5.6 | MUST | sdk | behavioural_negative | "sensitive" entries MUST declare an Art. 9(2) legal basis; Art. 6(1) grounds rejected (Core §4.3.8, Rule 8) | arsia-compliance-field, arsia-message | ITV-555, INV-20 |
 | STATE-§5.6-02 | 5.6 | SHOULD | operational_policy | behavioural_positive | Art. 30 records SHOULD include pii_special_categories values in "categories of personal data" | — | — |
 | STATE-§5.7-01 | 5.7 | MUST | sdk | behavioural_positive | Breach notification payload type is arsiaprotocol.compliance/breach-notification with intent "event" | arsia-breach-notification, arsia-message | ITV-556, ITV-557 |
-| STATE-§5.7-02 | 5.7 | MUST | sdk | schema_positive | REQUIRED fields: notification_target, breach_id, nature_of_breach, awareness_timestamp, likely_consequences, measures_taken | arsia-breach-notification | ITV-556, ITV-557 |
-| STATE-§5.7-03 | 5.7 | SHOULD | sdk_enabled | behavioural_positive | supervisory_authority notifications SHOULD include categories_of_data, categories_of_data_subjects, approximate_data_subject_count, approximate_record_count, dpo_contact | arsia-breach-notification | ITV-556 |
+| STATE-§5.7-02 | 5.7 | MUST | sdk | schema_positive | REQUIRED fields: notification_target, breach_id, nature_of_breach, awareness_timestamp, dpo_contact, likely_consequences, measures_taken (GDPR Art. 33(3)(a)-(d), Art. 34(2)) | arsia-breach-notification | ITV-713, ITV-714, ITV-715, ITV-716, INV-178, INV-179, INV-180, INV-181, INV-182, INV-183, INV-184, INV-185, INV-186, INV-187, INV-188, INV-189, INV-190, INV-191, INV-192, INV-193, INV-194, INV-195, INV-196, INV-197, INV-198, INV-199, INV-200, INV-201, INV-202, INV-203, INV-204, INV-205, INV-206 |
+| STATE-§5.7-03 | 5.7 | SHOULD | sdk_enabled | behavioural_positive | supervisory_authority notifications SHOULD include categories_of_data, categories_of_data_subjects, approximate_data_subject_count, approximate_record_count | arsia-breach-notification | ITV-556 |
 | STATE-§5.7-04 | 5.7 | SHOULD | sdk_enabled | behavioural_positive | data_subject notifications SHOULD include remediation_advice | arsia-breach-notification | ITV-557 |
 | STATE-§5.7-05 | 5.7 | MUST | sdk | behavioural_positive | breach_id enables correlation of multiple notifications about the same breach per Art. 33(4) | arsia-breach-notification | ITV-556, ITV-557 |
 | STATE-§6.1-01 | 6.1 | RECOMMENDED | sdk_enabled | behavioural_positive | GDPR-STANDARD profile: retention of 90 days is RECOMMENDED as platform default | — | — |
@@ -293,24 +314,23 @@
 | STATE-§6.1-04 | 6.1 | MUST | sdk | behavioural_positive | GDPR-STANDARD with pii_involved true: audit_required is always effectively true (Core §4.3.8, Rule 7) | arsia-compliance-field | ITV-553, ITV-554 |
 | STATE-§6.2-01 | 6.2 | RECOMMENDED | sdk_enabled | behavioural_positive | EU-AI-ACT-HIGH-RISK: data_residency "EU" is RECOMMENDED for EU-based operators | — | — |
 | STATE-§6.2-02 | 6.2 | MUST | sdk | behavioural_positive | EU-AI-ACT-HIGH-RISK: every response MUST include payload.explanation with reasoning, confidence, and inputs_used | arsia-compliance-field | — |
-| STATE-§6.2-03 | 6.2 | MUST_NOT | sdk | behavioural_negative | EU-AI-ACT-HIGH-RISK: actions MUST NOT execute until human approval via pending_approval flow | arsia-compliance-field, arsia-message | — |
-| STATE-§6.2-04 | 6.2 | MUST | sdk | behavioural_positive | EU-AI-ACT-HIGH-RISK: agent IdentityRecord.ai_system_classification MUST be "high-risk" | arsia-compliance-field | — |
-| STATE-§6.2-05 | 6.2 | SHOULD | sdk_enabled | behavioural_positive | Agents detecting a profile vs. ai_system_classification mismatch SHOULD log a compliance warning | — | — |
+| STATE-§6.2-03 | 6.2 | MUST_NOT | sdk | behavioural_negative | EU-AI-ACT-HIGH-RISK: when the effective oversight set includes required_before_execution, the action MUST NOT execute until human approval via the pending_approval flow | arsia-compliance-field, arsia-message | ITV-421, ITV-609 |
+| STATE-§6.2-05 | 6.2 | SHOULD | sdk_enabled | behavioural_positive | A receiving agent that receives EU-AI-ACT-HIGH-RISK from an agent not classified as high-risk SHOULD log a compliance warning | — | — |
 | STATE-§6.3-01 | 6.3 | MUST | external | behavioural_positive | MIFID-II: major ICT-related incidents MUST be reported to competent authorities | — | — |
 | STATE-§6.3-02 | 6.3 | MUST | sdk | procedural | MIFID-II: all AssetTransferRequest messages MUST generate MiFID II audit records | arsia-compliance-field | — |
 | STATE-§6.3-03 | 6.3 | MUST | sdk | procedural | MIFID-II: asset transfer audit records MUST contain all fields per ARSIA-Assets §6.1.1 | arsia-compliance-field | — |
 | STATE-§6.4-01 | 6.4 | MUST | sdk | behavioural_positive | PAC-AGRICULTURE profile name MUST be accepted without error (active profile) | arsia-compliance-profiles | ITV-262 |
-| STATE-§6.4-02 | 6.4 | MUST | sdk | behavioural_negative | PAC-AGRICULTURE: retention_days MUST NOT be less than 1096 (3-year CAP minimum) | arsia-compliance-field | — |
+| STATE-§6.4-02 | 6.4 | MUST | sdk | behavioural_negative | PAC-AGRICULTURE: retention MUST NOT be less than 1096 (3-year CAP minimum) | arsia-compliance-field | — |
 | STATE-§6.5-01 | 6.5 | MUST | sdk | behavioural_positive | EU-AI-ACT-LIMITED-RISK profile name MUST be accepted without error (active profile) | arsia-compliance-profiles | ITV-558 |
 | STATE-§6.5-02 | 6.5 | MUST | sdk | behavioural_positive | EU-AI-ACT-LIMITED-RISK: transparency obligations per Art. 50 MUST be enforced | arsia-compliance-profiles | — |
 | STATE-§6.6-01 | 6.6 | MUST | sdk | behavioural_positive | DSA-VLOP profile name MUST be accepted without error (active profile) | arsia-compliance-profiles | ITV-559 |
-| STATE-§6.6-02 | 6.6 | MUST | sdk | behavioural_negative | DSA-VLOP: retention_days MUST NOT be less than 730 (2-year DSA minimum) | arsia-compliance-field | — |
+| STATE-§6.6-02 | 6.6 | MUST | sdk | behavioural_negative | DSA-VLOP: retention MUST NOT be less than 730 (2-year DSA minimum) | arsia-compliance-field | — |
 | STATE-§6.7-01 | 6.7 | MUST | sdk | behavioural_positive | DORA profile name MUST be accepted without error (active profile) | arsia-compliance-profiles | ITV-560 |
-| STATE-§6.7-02 | 6.7 | MUST | sdk | behavioural_negative | DORA: retention_days MUST NOT be less than 1827 (5-year DORA minimum) | arsia-compliance-field | — |
+| STATE-§6.7-02 | 6.7 | MUST | sdk | behavioural_negative | DORA: retention MUST NOT be less than 1827 days (profile conservative policy, not a DORA period) | arsia-compliance-field | — |
 | STATE-§7.1-01 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord fields are REQUIRED unless explicitly marked OPTIONAL | arsia-audit-record | — |
 | STATE-§7.1-02 | 7.1 | OPTIONAL | sdk | structural | Some ArsiaAuditRecord fields are marked OPTIONAL per individual field definitions | arsia-audit-record | — |
 | STATE-§7.1-03 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.record_id field is REQUIRED (string, UUID v4) | arsia-audit-record | — |
-| STATE-§7.1-04 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.event_type field is REQUIRED (enum of 17 protocol event types) | arsia-audit-record | ITV-17, ITV-88, ITV-89, ITV-90, ITV-91, ITV-93, ITV-94, ITV-96, ITV-99, ITV-100, ITV-101, ITV-102 |
+| STATE-§7.1-04 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.event_type field is REQUIRED (enum of 23 protocol event types) | arsia-audit-record | ITV-17, ITV-88, ITV-89, ITV-90, ITV-91, ITV-93, ITV-94, ITV-96, ITV-99, ITV-100, ITV-101, ITV-102, ITV-632, ITV-633, ITV-634, ITV-636, ITV-698 |
 | STATE-§7.1-05 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.from_agent field is REQUIRED (string, agent-id of sender) | arsia-audit-record | — |
 | STATE-§7.1-06 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.message_id field is REQUIRED (links audit record to originating message) | arsia-audit-record | — |
 | STATE-§7.1-07 | 7.1 | OPTIONAL | sdk | structural | ArsiaAuditRecord.human_oversight_status field is OPTIONAL (enum: not_required, pending, approved, denied, expired) | arsia-audit-record | ITV-16, ITV-17, ITV-89, STV-07 |
@@ -325,9 +345,21 @@
 | STATE-§7.1-16 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.intent field is REQUIRED (intent from the originating message) | arsia-audit-record | — |
 | STATE-§7.1-17 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.payload_type field is REQUIRED (payload.type from the originating message) | arsia-audit-record | — |
 | STATE-§7.1-18 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.payload_hash field is REQUIRED (SHA-256 of canonicalised payload) | arsia-audit-record | — |
-| STATE-§7.1-19 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.compliance_profile field is REQUIRED (profile name or "none") | arsia-audit-record | — |
+| STATE-§7.1-19 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.compliance_profile_declared (profile as declared, null, or "none") and compliance_profile_resolved (profile actually applied, or "none") fields are REQUIRED | arsia-audit-record | — |
 | STATE-§7.1-20 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.operator_id field is REQUIRED (owner_id from the agent's IdentityRecord) | arsia-audit-record | — |
 | STATE-§7.1-21 | 7.1 | OPTIONAL | sdk | structural | ArsiaAuditRecord.plaintext_hash field is OPTIONAL; present only when the originating message has security.encrypted=true | arsia-audit-record | ITV-525, ITV-526 |
+| STATE-§7.1-22 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.declared_retention is REQUIRED (nullable; null when omitted, including a rejected declaration) | arsia-audit-record | INV-53, ITV-622 |
+| STATE-§7.1-23 | 7.1 | MUST_NOT | sdk | behavioural_positive | On a record carrying obligation_resolution, the retention fields MUST NOT diverge from those derived from its retention member (rejection records: evidence retained under the profile minimum) | arsia-audit-record | ITV-97, ITV-600, ITV-622 |
+| STATE-§7.1-24 | 7.1 | REQUIRED | sdk | structural | obligation_resolution is REQUIRED on covered records (intent request; event_type request, state_set, state_delete, state_purge, state_grant, state_revoke, asset_transfer, rollback) and on compliance rejection records | arsia-audit-record | ITV-601, ITV-600, INV-54, INV-56 |
+| STATE-§7.1-25 | 7.1 | MUST | sdk | structural | A record with rejection_cause compliance MUST have event_type error, a rejected obligation_resolution with non-empty conflicts, and correlation_id set to the rejected message's id | arsia-audit-record | ITV-600, INV-57, INV-58, INV-59, INV-60 |
+| STATE-§7.1-26 | 7.1 | MUST | sdk | behavioural_negative | Every rejection produced by compliance validation MUST produce a rejection_cause compliance record, whatever audit_required the rejected message declares | arsia-audit-record | ITV-603, ITV-622, INV-62 |
+| STATE-§7.1-27 | 7.1 | MUST | sdk | structural | review_pending, review_overdue, review_escalation and review_decision records MUST carry their extension fields (State §7.1 table) | arsia-audit-record | ITV-632, ITV-633, ITV-634, ITV-635, ITV-636, ITV-637, INV-72, INV-73, INV-74, INV-75 |
+| STATE-§7.1-28 | 7.1 | MUST | sdk | structural | A decision_rejected record carries correlation_id and root_request_id as received and rejection_code; rejection_code appears only on decision_rejected records | arsia-audit-record | ITV-698, INV-143, INV-144 |
+| STATE-§7.1-29 | 7.1 | MUST | sdk | structural | verified_kid and jwks_fetched_at are present together; verified_kid only for a successful verification; jwks_fetched_at is the instant of the fetch that supplied the key | arsia-audit-record | ITV-697, INV-141, INV-142 |
+| STATE-§7.1-30 | 7.1 | REQUIRED | sdk | structural | payment_reference is REQUIRED on every asset_transfer record: the reference of the transfer the record belongs to (a plain transfer's own, the escrow transfer's, the original's on a reversal) | arsia-audit-record | ITV-96, INV-213 |
+| STATE-§7.1-31 | 7.1 | REQUIRED | sdk | structural | A reversal record (event_type asset_transfer and payload_type arsiaprotocol.assets/transfer-reversal) requires payment_reference and original_audit_id; the payload type alone does not (an error record of a reversal request carries neither) | arsia-audit-record | ITV-725, ITV-728, INV-214, INV-215 |
+| STATE-§7.1-32 | 7.1 | REQUIRED | sdk | structural | ict_incident records require incident_type, affected_service, started_at, estimated_impact, severity and original_payment_reference with the incident payload's types, enums, formats and limits; resolved_at is OPTIONAL (absent, null or a timestamp) | arsia-audit-record | ITV-102, ITV-726, ITV-727, INV-216, INV-217, INV-218, INV-219, INV-220, INV-221, INV-222, INV-223, INV-224, INV-225 |
+| STATE-§7.1-33 | 7.1 | REQUIRED | sdk | structural | An approval_expired record carries timestamp, the ts of the pending_approval it documents (State §7.1 table; Actions §3.5) | arsia-audit-record | ITV-94, ITV-584, INV-248 |
 | STATE-§7.2-01 | 7.2 | MUST | deployment | behavioural_positive | Audit records MUST be append-only. | — | STV-07 |
 | STATE-§7.2-02 | 7.2 | MUST_NOT | deployment | behavioural_negative | Once an ArsiaAuditRecord is written, it MUST NOT be modified. | — | — |
 | STATE-§7.2-03 | 7.2 | MUST | sdk | procedural | New audit records MUST be created for status changes; existing records MUST NOT be updated | — | STV-07 |
@@ -335,38 +367,56 @@
 | STATE-§7.2-05 | 7.2 | MUST_NOT | deployment | behavioural_negative | No mechanism (API, admin tool, or database operation) may delete audit records within retention | — | — |
 | STATE-§7.2-06 | 7.2 | MUST | deployment | behavioural_positive | Implementations MUST use an append-only storage mechanism for audit records. | — | — |
 | STATE-§7.2-07 | 7.2 | MUST | deployment | behavioural_positive | Audit store MUST enforce INSERT-only semantics with durable persistence; application roles MUST NOT UPDATE or DELETE audit records | — | — |
-| STATE-§7.2-08 | 7.2 | RECOMMENDED | sdk_enabled | behavioural_positive | A cryptographic hash chain linking consecutive audit records is RECOMMENDED | arsia-audit-record | — |
-| STATE-§7.2-09 | 7.2 | SHOULD | sdk_enabled | behavioural_positive | Audit records SHOULD include a hash_chain field (SHA-256 of previous record_id + payload_hash) | arsia-audit-record | — |
-| STATE-§7.2-10 | 7.2 | OPTIONAL | sdk | structural | ArsiaAuditRecord.hash_chain field is OPTIONAL in v1.0 (expected REQUIRED in future) | arsia-audit-record | ITV-95 |
-| STATE-§7.2-11 | 7.2 | REQUIRED | sdk | structural | ArsiaAuditRecord.hash_chain is expected to become REQUIRED in a future protocol version | arsia-audit-record | — |
+| STATE-§7.2-08 | 7.2 | MUST | sdk | behavioural_positive | At Compliance and Full conformance every audit record MUST carry hash_chain, chain_id, chain_seq and chain_format and MUST be chained as defined in §7.2 | arsia-audit-record | ITV-95, ITV-592, ITV-593, ITV-594, ITV-595, ITV-596 |
+| STATE-§7.2-09 | 7.2 | RECOMMENDED | sdk_enabled | behavioural_positive | At Core conformance, chaining audit records is RECOMMENDED | arsia-audit-record | — |
+| STATE-§7.2-10 | 7.2 | MUST | sdk | procedural | Chain value MUST be the lowercase hex SHA-256 of RFC 8785({previous_chain_value, record}) where record is the complete record without hash_chain; no other member excluded | arsia-audit-record | ITV-95, ITV-592, ITV-593, ITV-594, ITV-595, ITV-596 |
+| STATE-§7.2-11 | 7.2 | MUST | sdk | structural | The first entry of a chain has chain_seq 1 and is computed with previous_chain_value null (part of the chaining MUST) | arsia-audit-record, arsia-audit-chain-tombstone | ITV-95, ITV-592 |
 | STATE-§7.2-12 | 7.2 | MUST | operational_policy | behavioural_positive | Operators MUST document in Art. 30 register if audit payload_hash could be linked to personal data | — | — |
+| STATE-§7.2-13 | 7.2 | MAY | deployment | informational | An audit log MAY consist of several chains; each record belongs to exactly one chain, identified by chain_id | arsia-audit-record | — |
+| STATE-§7.2-14 | 7.2 | MUST | operational_policy | procedural | The operator's audit policy MUST document the chains of the log | — | — |
+| STATE-§7.2-15 | 7.2 | MUST | sdk | structural | Chain entries MUST be ordered by chain_seq alone, consecutive from 1, with no gaps or duplicates (part of the chaining MUST) | arsia-audit-record, arsia-audit-chain-tombstone | ITV-592, ITV-593, ITV-594, ITV-595, ITV-596 |
+| STATE-§7.2-16 | 7.2 | MUST | deployment | behavioural_positive | Permanent deletion under §7.3 MUST be performed only through an operator-controlled maintenance path separate from application roles | — | — |
+| STATE-§7.2-17 | 7.2 | MUST | deployment | behavioural_positive | The maintenance path MUST write the tombstone for a deleted chained record: exactly chain_id, chain_seq, chain_format, hash_chain and previous_chain_value, no field of the deleted record | arsia-audit-chain-tombstone | ITV-595, INV-52 |
+| STATE-§7.2-18 | 7.2 | MUST | sdk | behavioural_negative | A verifier holding an independent head MUST reject the chain on missing or duplicate positions, foreign chain_id or format, recomputed value mismatch, tombstone previous-value mismatch, or head mismatch | arsia-audit-record, arsia-audit-chain-tombstone | ITV-597, ITV-598, ITV-599 |
+| STATE-§7.2-19 | 7.2 | MUST_NOT | operational_policy | behavioural_negative | Implementations MUST NOT claim stronger tamper-evidence properties than those stated in §7.2 | — | — |
+| STATE-§7.2-20 | 7.2 | MUST | operational_policy | procedural | When external anchoring is deployed, its scope and cadence MUST be documented in the operator's audit policy | — | — |
+| STATE-§7.2-21 | 7.2 | MUST | sdk | structural | The four chain fields (hash_chain, chain_id, chain_seq, chain_format) MUST be present together or not at all | arsia-audit-record | INV-51, ITV-95, ITV-592, ITV-593, ITV-594, ITV-596 |
+| STATE-§7.2-22 | 7.2 | MUST | deployment | behavioural_positive | A tombstone MUST persist for as long as its chain exists | arsia-audit-chain-tombstone | ITV-595 |
 | STATE-§7.3-01 | 7.3 | RECOMMENDED | sdk_enabled | behavioural_positive | Minimum audit record retention varies by profile (RECOMMENDED: 90 days for GDPR-STANDARD) | arsia-compliance-field | — |
 | STATE-§7.3-02 | 7.3 | MAY | sdk_enabled | behavioural_positive | Audit records past retained_until MAY be moved to cold storage (archive) | — | — |
 | STATE-§7.3-03 | 7.3 | MUST | deployment | behavioural_positive | Archived audit records MUST remain available for regulatory inspection for 12 months | — | — |
 | STATE-§7.3-04 | 7.3 | MAY | sdk_enabled | behavioural_positive | Audit records MAY be permanently deleted after 12 months in archive | — | — |
 | STATE-§7.3-05 | 7.3 | SHOULD | operational_policy | behavioural_positive | Deletion of archived audit records SHOULD be documented in the operator's data retention policy | — | — |
 | STATE-§7.3-06 | 7.3 | MAY | operational_policy | behavioural_positive | Operators MAY extend audit retention beyond profile minimum via per-message or platform-wide policy | — | — |
-| STATE-§7.4-01 | 7.4 | MUST | deployment | interoperability | Compliance-level implementations MUST serve audit trail at GET /.well-known/arsia/audit | arsia-audit-query-response | ITV-55, ITV-56 |
+| STATE-§7.3-07 | 7.3 | MUST | deployment | behavioural_positive | Permanent deletion of a chained record MUST leave a tombstone at its chain position, written by the §7.2 maintenance path | arsia-audit-chain-tombstone | ITV-595 |
+| STATE-§7.4-01 | 7.4 | MUST | deployment | interoperability | Compliance-level implementations MUST serve audit trail at GET /.well-known/arsia/audit, incl. chain retrieval by chain_id (§7.2) | arsia-audit-query-response | ITV-55, ITV-56 |
 | STATE-§7.4-02 | 7.4 | MUST | deployment | interoperability | Audit trail endpoint MUST require the arsiaprotocol.audit.read capability | — | ITV-263 |
 | STATE-§7.4-03 | 7.4 | MUST | sdk | behavioural_positive | Audit trail recipients MUST verify the requester holds arsiaprotocol.audit.read | — | ITV-263, ITV-264 |
 | STATE-§7.4-04 | 7.4 | SHOULD | sdk_enabled | behavioural_positive | Access tokens for arsiaprotocol.audit.read SHOULD have a short lifetime | — | — |
 | STATE-§7.4-05 | 7.4 | RECOMMENDED | sdk_enabled | behavioural_positive | A maximum lifetime of 300 seconds for arsiaprotocol.audit.read tokens is RECOMMENDED | — | — |
 | STATE-§7.4-06 | 7.4 | MAY | sdk_enabled | behavioural_positive | Implementations MAY enforce additional record-level access controls on audit queries | — | — |
+| STATE-§7.4-07 | 7.4 | MUST | deployment | behavioural_positive | Tombstones are returned only by queries with chain_id: in a response containing a tombstone every entry MUST carry chain_id and chain_seq, and next_cursor, when present, MUST be a chain_seq, which the schema enforces; its correspondence with the query parameters is a runtime obligation | arsia-audit-query-response | ITV-739, ITV-740, INV-235, INV-236 |
 | STATE-§8.1-01 | 8.1 | MUST_NOT | sdk | behavioural_negative | Custom state operations MUST NOT use the reserved arsiaprotocol.state/ payload type prefix | arsia-state-operations, arsia-message | ITV-265, ITV-266 |
 | STATE-§8.1-02 | 8.1 | MUST | sdk | behavioural_positive | State extensions MUST use a non-reserved prefix (e.g., com.example.state/custom-operation) | arsia-state-operations, arsia-message | ITV-265, ITV-266 |
 | STATE-§8.2.1-01 | 8.2.1 | MUST | sdk | behavioural_positive | arsiaprotocol.state.purge and .snapshot MUST be explicitly granted; wildcards do not include them (non-delegable per Actions §1.2 condition 3) | — | ITV-267, INV-23, INV-24 |
 | STATE-§8.2.1-02 | 8.2.1 | MUST | external | behavioural_positive | Elevated capability restriction MUST be enforced by both Authorization Servers and state implementations | — | — |
 | STATE-§8.2.2-01 | 8.2.2 | MUST | sdk | behavioural_positive | State implementations MUST enforce capabilities per ARSIA-Core.md §6.4. | — | ITV-268 |
 | STATE-§8.3-01 | 8.3 | MUST | sdk | procedural | All state operations MUST generate audit events when the envelope's compliance.audit_required is true | — | ITV-269 |
-| STATE-§8.3-02 | 8.3 | MUST | sdk | behavioural_positive | Entry MUST inherit data_residency from envelope when payload.args does not set it | — | ITV-536 |
-| STATE-§8.3-03 | 8.3 | MUST | sdk | behavioural_positive | payload.args.data_residency MUST take precedence over compliance.data_residency | — | ITV-537 |
-| STATE-§8.3-04 | 8.3 | MUST | sdk | behavioural_positive | Entry MUST inherit retention_days from envelope when payload.args does not set it | — | ITV-538 |
-| STATE-§8.3-05 | 8.3 | MUST | sdk | behavioural_positive | Effective retention MUST be max(payload.args.retention_days, compliance.retention_days) | — | ITV-539 |
+| STATE-§8.3-02 | 8.3 | MUST | sdk | behavioural_positive | An entry of a scope other than session that has no zone of its own MUST inherit the message's filled data residency value (profile default included) when payload.args does not set data_residency; a SET without it does not change an entry's own zone | — | ITV-536 |
+| STATE-§8.3-03 | 8.3 | MUST | sdk | behavioural_positive | A payload.args.data_residency present in a SET MUST lie within the residency restriction composed for the message (Core §4.3.10.5): normalized, it MUST be a subset of it; precedence selects an equal or narrower zone | — | ITV-537, ITV-717, ITV-718 |
+| STATE-§8.3-04 | 8.3 | MUST | sdk | behavioural_positive | When the SET creates the entry, the entry MUST inherit the retention value that applies: payload.args.retention or, when absent, the envelope's compliance.retention | — | ITV-538 |
+| STATE-§8.3-05 | 8.3 | MUST | sdk | behavioural_positive | payload.args.retention takes precedence over compliance.retention; at creation the applying value is resolved against the profile retention_minimum, an explicit value below it MUST be rejected (Core §4.3.8 Rule 4), and the result is preserved for the generation | — | ITV-539 |
 | STATE-§8.3-06 | 8.3 | MUST | sdk | behavioural_positive | legal_basis MUST be checked when pii_classification is 'personal' or 'sensitive' | — | ITV-540, ITV-555 |
 | STATE-§8.3-07 | 8.3 | MUST_NOT | sdk | behavioural_negative | legal_basis MUST NOT be stored on the StateEntry itself | arsia-state-entry | — |
 | STATE-§8.3-08 | 8.3 | MUST | sdk | behavioural_positive | legal_basis MUST be recorded in the audit event | arsia-audit-record | ITV-542 |
 | STATE-§8.3-09 | 8.3 | MUST | sdk | behavioural_positive | Profile defaults MUST be applied for compliance fields not explicitly set | — | ITV-541 |
-| STATE-§8.4-01 | 8.4 | MUST | sdk | behavioural_positive | SET conflict errors MUST include current_version, expected_version, updated_at, and updated_by | arsia-message | ITV-82, ITV-87 |
+| STATE-§8.3-10 | 8.3 | MUST | sdk | behavioural_negative | A payload.args.data_residency that is not a subset of the composed restriction MUST be rejected with invalid_request and the diagnostic obligation_conflict on the residency axis; neither value is applied | — | INV-207, INV-208, INV-209 |
+| STATE-§8.4-01 | 8.4 | MUST | sdk | behavioural_positive | Conflict errors on a live entry MUST include current_generation, current_version, the stated preconditions, updated_at and updated_by | arsia-message | ITV-82, ITV-87, ITV-151, INV-86, INV-89 |
+| STATE-§8.4-02 | 8.4 | MUST | sdk | behavioural_positive | Absent-entry conflict details MUST consist of entry_live false and the stated preconditions | arsia-message | ITV-679, INV-87, INV-90, INV-91 |
+| STATE-§8.4-03 | 8.4 | MUST_NOT | sdk | behavioural_negative | Absent-entry conflict details MUST NOT include current_generation, current_version, updated_at or updated_by | arsia-message | INV-87 |
+| STATE-§8.4-04 | 8.4 | MUST | sdk | behavioural_positive | PURGE retention error details MUST consist of within_retention (true) and entry_retained_until | arsia-message | ITV-685, INV-97, INV-98 |
+| STATE-§8.4-05 | 8.4 | MUST | sdk | behavioural_positive | Fixed retention error details MUST consist of retention_fixed (true), entry_retained_until (or null) and required_retained_until | arsia-message | ITV-720, ITV-721, ITV-722 |
+| STATE-§8.4-06 | 8.4 | MAY | sdk | structural | The absent-entry conflict, PURGE retention and fixed-retention details MAY additionally carry localized_description; their other members remain those specified | arsia-message | ITV-736, ITV-737, ITV-738 |
 | STATE-§9-01 | 9 | MUST | sdk_enabled | behavioural_positive | Conformant implementations MUST pass all conformance tests at their applicable level | — | — |
 | STATE-§9-02 | 9 | MUST_NOT | sdk | behavioural_negative | PURGE audit event MUST NOT include the purged entry value (STATE-03 test) | arsia-audit-record | ITV-270 |
 | STATE-§9-03 | 9 | MUST_NOT | sdk | behavioural_negative | Implementation MUST NOT physically remove entries before the retention period elapses (STATE-05 test) | arsia-state-entry | ITV-271 |
@@ -374,7 +424,7 @@
 | STATE-§10.1-02 | 10.1 | MUST | sdk | interoperability | State operation messages MUST be signed per ARSIA-Core §5.1 | arsia-message | — |
 | STATE-§10.1-03 | 10.1 | MUST | sdk | interoperability | State operation messages MUST carry a valid access token with the required capabilities | arsia-message | ITV-272 |
 | STATE-§10.1-04 | 10.1 | SHOULD | sdk_enabled | behavioural_positive | Agents SHOULD request only the capabilities they need (least privilege) | — | — |
-| STATE-§10.1-05 | 10.1 | SHOULD | sdk_enabled | behavioural_positive | Read-only agents SHOULD request arsiaprotocol.state.read, not arsiaprotocol.state.* | — | — |
+| STATE-§10.1-05 | 10.1 | SHOULD | sdk_enabled | behavioural_positive | Read-only agents SHOULD request arsiaprotocol.state.read only (reserved-namespace wildcards satisfy nothing, ARSIA-Actions.md §1.2) | — | — |
 | STATE-§10.1-06 | 10.1 | SHOULD_NOT | sdk_enabled | behavioural_positive | Agents that never purge SHOULD NOT be granted arsiaprotocol.state.purge | — | — |
 | STATE-§10.2-01 | 10.2 | MUST | sdk | behavioural_positive | Implementations MUST validate keys against the §2.1.1 pattern before processing any operation | arsia-state-entry, arsia-state-operations | — |
 | STATE-§10.2-02 | 10.2 | MUST_NOT | sdk | behavioural_negative | Implementations MUST NOT interpret or execute state value contents | — | — |
@@ -383,6 +433,9 @@
 | STATE-§10.2-05 | 10.2 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD enforce rate limits on state operations per agent discovery metadata | — | — |
 | STATE-§10.2-06 | 10.2 | SHOULD_NOT | sdk_enabled | behavioural_positive | Agents SHOULD NOT be able to discover the existence of entries they cannot access | — | — |
 | STATE-§10.2-07 | 10.2 | MUST | sdk | behavioural_positive | QUERY and GET MUST return empty results (not errors) when agent lacks access, except missing capabilities | — | ITV-273 |
+| STATE-§10.2-08 | 10.2 | MUST | sdk | behavioural_positive | An implementation whose backend maps keys to paths, object names or another hierarchical namespace MUST treat every segment of a key as data | arsia-state-operations | ITV-745 |
+| STATE-§10.2-09 | 10.2 | MUST | sdk | behavioural_positive | Such an implementation MUST keep each operation confined to the storage space authorised for that operation, whatever the key contains | — | ITV-745 |
+| STATE-§10.2-10 | 10.2 | MUST | sdk | behavioural_positive | Such an implementation MUST preserve the identity of keys: different keys map to different stored objects | — | — |
 | STATE-§10.3-01 | 10.3 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD use constant-time key comparison when lookups may reveal other agents' entries | — | — |
 | STATE-§10.3-02 | 10.3 | SHOULD_NOT | sdk_enabled | behavioural_positive | Agents SHOULD NOT be able to infer the storage usage of other agents | — | — |
 | STATE-§10.3-03 | 10.3 | MUST | sdk | behavioural_positive | QUERY result counts MUST only reflect entries accessible to the requesting agent | — | ITV-274 |
@@ -403,34 +456,55 @@
 | STATE-§11.3-06 | 11.3 | RECOMMENDED | sdk_enabled | behavioural_positive | TTL-based cache with 60-second refresh for infrequently-changing global entries is RECOMMENDED | — | — |
 | STATE-§11.3-07 | 11.3 | MAY | sdk_enabled | behavioural_positive | Batch state operations MAY be defined as extensions under a custom payload type prefix | — | — |
 | STATE-§11.3-08 | 11.3 | MUST | sdk_enabled | procedural | Batch operations MUST generate individual audit events per affected entry (no aggregation) | — | ITV-277 |
-| STATE-§11.4-01 | 11.4 | RECOMMENDED | sdk_enabled | behavioural_positive | hash_chain field linking audit records via SHA-256 for tamper evidence is RECOMMENDED | arsia-audit-record | ITV-95 |
+| STATE-§11.4-01 | 11.4 | REQUIRED | sdk | behavioural_positive | The hash chain is REQUIRED at Compliance and Full conformance and RECOMMENDED at Core (restates §7.2) | arsia-audit-record | ITV-95, ITV-592, ITV-593, ITV-594, ITV-595, ITV-596 |
 
 ## Coverage Gaps
 
-**Generated:** 2026-09-29
+Generated: 2026-07-22
 
 ### Summary
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 400 |
-| Schema ≠ — | 149 |
-| Vector ≠ — | 195 |
-| Both ≠ — | 90 |
-| Both = — (gaps) | 146 |
+| Total requirements | 454 |
+| Schema ≠ — | 187 |
+| Vector ≠ — | 249 |
+| Both ≠ — | 134 |
+| Both = — (gaps) | 152 |
 
 ### Per-section breakdown
 
-| § | Rows | Schema | Vector | Both ≠ — | Gaps |
-|---|-----:|-------:|-------:|---------:|-----:|
+| § | Total | Schema ≠ — | Vector ≠ — | Both ≠ — | Both = — |
+|---|-------|-----------|-----------|---------|---------|
 | 1 | 38 | 7 | 17 | 4 | 18 |
-| 2 | 80 | 31 | 44 | 20 | 25 |
-| 3 | 94 | 46 | 75 | 38 | 11 |
+| 2 | 83 | 33 | 48 | 23 | 25 |
+| 3 | 114 | 56 | 93 | 49 | 14 |
 | 4 | 36 | 5 | 8 | 1 | 24 |
-| 5 | 35 | 8 | 12 | 6 | 21 |
-| 6 | 20 | 15 | 5 | 5 | 5 |
-| 7 | 45 | 26 | 12 | 8 | 15 |
-| 8 | 15 | 5 | 13 | 4 | 1 |
+| 5 | 34 | 9 | 14 | 8 | 19 |
+| 6 | 19 | 14 | 6 | 6 | 5 |
+| 7 | 69 | 46 | 33 | 29 | 19 |
+| 8 | 21 | 10 | 19 | 9 | 1 |
 | 9 | 3 | 2 | 2 | 2 | 1 |
-| 10 | 23 | 3 | 3 | 1 | 18 |
+| 10 | 26 | 4 | 5 | 2 | 19 |
 | 11 | 11 | 1 | 4 | 1 | 7 |
+
+## Draft-02 Delta (normative changes traced)
+
+| Change | Anchor | Schema | Vectors |
+|---|---|---|---|
+| value semantics (I-JSON); lexical fidelity dropped; 2^53 rule | §2.1.2 | — | ITV-577/578 |
+| entry retention override = duration; reject below floor | §2.1.8 | state-entry (Phase-5 note) | STATE-12/13 |
+| profile tables: retention_minimum durations + basis + clock_skew | §6.1-6.7 | catalog + profiles schema | consistency check |
+| DSA-VLOP P1096D | §6.6 | catalog | consistency check |
+| audit record: declared/resolved profile, retention fields, counterparty_owner_id | §7.1 | audit-record | 45 migrated |
+| per-event-type extension fields documented in prose | §7.1 | audit-record | — |
+| tamper-evidence scope statement (detected vs not) | §7.2 | — | — |
+| GDPR language qualified | §7.2 | — | — |
+| session-scope audit precedence (audit_required wins) | §1.1, §8.3 r4 | — | integration |
+| shared vs agent+GRANT guidance; scope table fixed | §1.5 | — | — |
+| reserved prefix examples arsiaprotocol.meta/ | §2.2 | — | — |
+| §2.1.10 item 2: SHOULD-set + MUST-warn | §2.1.10 | state-entry | — |
+| §10.4 rewritten; AEAD defined; legal_basis personal+sensitive | §10.4, §5.2 | — | — |
+| entry generation; preconditions across recreation (expected_generation, entry_live); PURGE repetition by generation; conflict details aligned | §2.1.14, §2.4, §3.1.2, §3.2.2, §8.4 | state-entry, state-operations, audit-record, message | ITV-676..681, INV-81..91 |
+| PURGE within retention needs a recorded retention_override, evaluated from stored state over every generation; state_purge records within_retention / entry_retained_until; erasure-vs-retention guidance no longer adjudicates; MIFID-II floor re-grounded as profile_floor | §3.2.2, §4.1.1, §4.1.2, §5.3.2, §6.3, §7.1, §8.4 | common, state-operations, audit-record, message, catalog | ITV-682..687, INV-92..100 |
+| decision_rejected event type with rejection_code; verified_kid ↔ jwks_fetched_at present together (the jwks_fetched_at exception row replaced) | §7.1 | audit-record | ITV-697, ITV-698, INV-141..144 |
