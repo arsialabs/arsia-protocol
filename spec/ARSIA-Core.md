@@ -1,23 +1,22 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Core Specification
 
 **Protocol:** ARSIA Protocol
-**Version:** 1.0
+**Version:** 2.0
 **Status:** Draft
 **Authors:**
 - Kirk Patrick (Arsia Labs) — kirk@arsialabs.ai
 - Greici Savoldi (Arsia Labs) — greici@arsialabs.ai
 
-**Draft-01.1**
-**September 2026**
+**Draft-02**
+**July 2026**
 **Arsia Labs — arsiaprotocol.org**
 
 ---
 
 ## Abstract
 
-ARSIA (Actions, Routing, State, Identity, Assets) is an open protocol for secure,
+ARSIA (Actions, Routing, State, Identity, Assets) is a protocol for secure,
 compliant communication between autonomous AI agents. The protocol defines a
 structured message envelope, cryptographic identity, capability-based authorization,
 and extensible compliance semantics. ARSIA operates above transport protocols such as
@@ -33,14 +32,14 @@ features.
 
 ## Status of This Memo
 
-This document specifies Draft-01.1 of the ARSIA Protocol Core Specification. This
+This document specifies Draft-02 of the ARSIA Protocol Core Specification. This
 specification is a working draft published by Arsia Labs for review and comment by
 the developer and standards community. This draft is not intended for production
 deployment. Implementors should expect breaking changes between draft revisions.
 
 The canonical location for this specification is:
 
-    https://arsiaprotocol.org/spec/core/draft-01
+    https://arsiaprotocol.org/spec/core/draft-02
 
 Comments and issues should be directed to:
 
@@ -52,8 +51,10 @@ Comments and issues should be directed to:
 
 Copyright (c) 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda).
 This specification is licensed under the Creative Commons
-Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0).
-See LICENSE-SPEC.md for full terms.
+Attribution-NonCommercial-NoDerivatives 4.0 International License
+(CC BY-NC-ND 4.0), with the additional permissions stated in
+[LICENSE-SPEC.md](../licenses/LICENSE-SPEC.md).
+Source: https://github.com/arsialabs/arsia-protocol
 
 ---
 
@@ -66,6 +67,7 @@ See LICENSE-SPEC.md for full terms.
 2. [Conventions and Terminology](#2-conventions-and-terminology)
    1. [RFC 2119 Keywords](#21-rfc-2119-keywords)
    2. [Definitions](#22-definitions)
+   3. [Regular Expression Patterns](#23-regular-expression-patterns)
 3. [Agent Identifier Format](#3-agent-identifier-format)
    1. [ABNF Grammar](#31-abnf-grammar)
    2. [Examples](#32-examples)
@@ -83,7 +85,7 @@ See LICENSE-SPEC.md for full terms.
          1. [`profile`](#4361-profile)
          2. [`data_residency`](#4362-data_residency)
          3. [`audit_required`](#4363-audit_required)
-         4. [`retention_days`](#4364-retention_days)
+         4. [`retention`](#4364-retention)
          5. [`human_oversight`](#4365-human_oversight)
          6. [`explainability_required`](#4366-explainability_required)
          7. [`pii_involved`](#4367-pii_involved)
@@ -161,27 +163,33 @@ for agent discovery, capability invocation, and message transport. However, none
 these protocols address the regulatory requirements that govern the deployment of AI
 systems within the European Union.
 
-The EU AI Act (Regulation 2024/1689), which entered into force in August 2024 with
-phased compliance deadlines extending through 2027, imposes specific obligations on
+The EU AI Act (Regulation 2024/1689), which entered into force in August 2024 and
+applies in phases under Article 113: the high-risk obligations of Chapter III, Sections
+1 to 3, apply from 2 December 2027 for Annex III systems and from 2 August 2028 for
+Annex I systems, imposes specific obligations on
 providers and deployers of AI systems. Article 13 requires transparency obligations,
 mandating that high-risk AI systems be designed and developed in such a way that their
 operation is sufficiently transparent to enable deployers to interpret the system's
 output and use it appropriately. Article 14 requires human oversight measures,
 stipulating that high-risk AI systems shall be designed and developed in such a way
 that they can be effectively overseen by natural persons during the period in which
-they are in use. Article 17 mandates a quality management system that includes
-procedures for record-keeping and documentation, including logging of agent decisions
-and actions. Article 26 places obligations on deployers of high-risk AI systems,
-requiring them to implement appropriate technical and organisational measures to
+they are in use. Article 17 mandates a quality management system that includes, in
+Article 17(1)(k), systems and procedures for record-keeping of all relevant
+documentation and information. The automatic recording of events (logs) is required by
+Article 12(1), and providers keep those logs under Article 19(1). Article 26 places
+obligations on deployers of high-risk AI systems, requiring them to implement
+appropriate technical and organisational measures to
 ensure that high-risk AI systems are used in accordance with their instructions for
 use, including monitoring and logging.
 
 Beyond the AI Act, the General Data Protection Regulation (GDPR, Regulation 2016/679)
 imposes data residency and processing constraints that directly affect how agent
 messages may be routed and stored across jurisdictions. The Markets in Financial
-Instruments Directive (MiFID II, Directive 2014/65/EU) requires financial services
-firms to retain records of all communications for a minimum of five years, including
-algorithmic communications between automated systems.
+Instruments Directive (MiFID II, Directive 2014/65/EU) and Regulation (EU) No 600/2014
+(MiFIR) require investment firms to keep specified records for five years — among
+them the relevant data relating to orders and transactions in financial instruments
+(MiFIR Art. 25(1)) and the records of telephone conversations and electronic
+communications covered by MiFID II Art. 16(7).
 
 Today, an AI agent operating under MiFID II obligations has no protocol-level mechanism
 to declare its audit retention requirements to a counterparty agent. A high-risk AI
@@ -245,9 +253,14 @@ regulatory obligations at the protocol level. Application-level compliance is on
 good as the weakest agent in a multi-agent interaction — a single non-compliant agent
 breaks the audit chain and creates systemic risk for every participant.
 
-The EU AI Act entered into force in August 2024, with high-risk provisions applicable
-from August 2025. GDPR has been enforced since May 2018. MiFID II has been enforced
-since January 2018. European enterprises cannot deploy autonomous AI agents without
+The EU AI Act entered into force in August 2024 and applies from 2 August 2026
+(Article 113). Chapter III Section 4 (notifying authorities and notified bodies)
+applied from 2 August 2025; Chapter III, Sections 1 to 3 (classification,
+requirements and obligations for high-risk AI systems) apply from 2 December 2027 for
+systems classified under Article 6(2) and Annex III, and from 2 August 2028 for
+systems classified under Article 6(1) and Annex I (Article 113(c), as amended by
+Regulation (EU) 2026/1744). GDPR has been enforced since May 2018. MiFID II has been
+enforced since January 2018. European enterprises cannot deploy autonomous AI agents without
 satisfying these regulations. A protocol that ignores them is a protocol that cannot be
 adopted in the European Union's €16 trillion economy — the world's second-largest
 single market. ARSIA's compliance extension is not a feature that can be deferred to a
@@ -294,8 +307,8 @@ instrumentation at the application layer.
 The fifth goal is developer adoption through simplicity. Despite its regulatory
 capabilities, the ARSIA core protocol is designed to be straightforward to implement. A
 minimal conformant agent requires only the ability to parse and produce JSON messages,
-verify Ed25519 signatures, expose a discovery endpoint, and handle the ten standard
-error codes. The compliance layer is opt-in: agents that do not operate under regulatory
+verify Ed25519 signatures, expose a discovery endpoint, and handle the fourteen
+standard error codes (§11.2). The compliance layer is opt-in: agents that do not operate under regulatory
 constraints can use ARSIA as a simple, secure messaging protocol without engaging with
 the compliance extensions.
 
@@ -403,7 +416,7 @@ that pre-populate the compliance object fields in a message envelope. Each profi
 corresponds to a specific regulatory framework or industry vertical — for example,
 `EU-AI-ACT-HIGH-RISK`, `MIFID-II`, or `PAC-AGRICULTURE`. Profiles are defined in
 ARSIA-State.md §6 and specify default values for fields such as `audit_required`,
-`retention_days`, `human_oversight`, `explainability_required`, and
+`retention`, `human_oversight`, `explainability_required`, and
 `data_residency`. When a compliance profile is referenced in a message, the receiving
 agent MUST apply the profile's defaults for any compliance fields not explicitly
 overridden in the message.
@@ -431,20 +444,35 @@ and serves as the target for all HTTP-based message delivery (§8.1). Each agent
 expose exactly one inbox endpoint. The inbox endpoint accepts POST requests containing
 ARSIA message envelopes and returns ARSIA response envelopes.
 
-**Correlation ID.** A correlation identifier is a UUID v4 string that links a response
-message to its originating request message. When an agent sends a response, error,
+**Correlation ID.** A correlation identifier is a UUID v4 string that links a message
+to its immediate causal parent. When an agent sends a response, error,
 pending_approval, or approval_decision message, it MUST include a `correlation_id`
-field whose value equals the `id` field of the original request message. Correlation identifiers enable
-request-response matching in asynchronous communication patterns and provide the
-linkage necessary for audit trail reconstruction.
+field whose value equals the `id` field of the message to which it directly replies —
+its immediate causal parent, NOT necessarily the request that initiated the
+interaction nor the message most recently exchanged (§4.2.1). For example, an
+`approval_decision` correlates to the `pending_approval` it answers, not to the
+original request.
+Correlation identifiers enable hop-by-hop request-response matching; reconstruction
+of the full interaction uses the root request identifier defined below.
+
+**Root Request ID.** A root request identifier is a UUID v4 string that links every
+message of a multi-step interaction to the request that initiated it. All messages
+that carry a `correlation_id` MUST also carry a `root_request_id` equal to the `id`
+of the interaction's initiating request (§4.2.4). Together, `correlation_id` (the
+immediate causal parent) and `root_request_id` (the interaction root) allow any
+participant — including the original requester, who may never see intermediate
+messages — to reconstruct the complete causal chain without payload-type-specific
+knowledge.
 
 **Idempotency Key.** An idempotency key is a unique string, between 1 and 128
 characters in length, that ensures duplicate requests produce the same result without
 re-execution. Idempotency keys are scoped to the tuple of (sender agent-id, recipient
 agent-id, payload type): the same key value sent by different senders or for different
-payload types is treated as a distinct request. Servers MUST store idempotency keys
-for the duration specified by the `idempotency.expires_at` field and MUST return the
-original response for any duplicate key received within that window (§10).
+payload types is treated as a distinct request. Servers MUST keep the association of
+an idempotency key as §10.2 specifies — for a retention window that is never shorter
+than the duration given by the `idempotency.expires_at` field, except for the safe
+release permitted by §10.2 item 2 — and MUST answer a duplicate key received while the
+association is kept as §10.3 specifies, without executing the request again.
 
 **Data Residency Zone.** A data residency zone is a geographic region — typically an
 ISO 3166-1 alpha-2 country code or a supranational identifier such as "EU" — where
@@ -453,6 +481,19 @@ residency zone in the `compliance.data_residency` field, the message MUST be rou
 through a compliance broker whose physical infrastructure resides entirely within the
 declared zone (§9.2). The data residency constraint applies to all processing of the
 message, including temporary storage, logging, and audit trail generation.
+
+### 2.3 Regular Expression Patterns
+
+Patterns given in the ARSIA specifications and in the `pattern` keyword of the JSON
+Schemas are regular expressions of the ECMA-262 dialect [ECMA-262], as JSON Schema uses
+them. `^` and `$` match only the start and the end of the value: a pattern anchored at
+both ends describes the whole value, and a value followed by a line break or by any
+other character does not match it. Digits are written `[0-9]` and match ASCII digits
+only. A pattern without an anchor is a search: it matches a value that contains it, and
+the specifications use that form only where a prefix or an infix selects a rule. An
+implementation whose regular expression library behaves otherwise — for example one in
+which `$` also matches before a final line break — MUST apply the semantics stated here,
+not the defaults of the library.
 
 ---
 
@@ -513,8 +554,8 @@ The org-segment is "contoso", the sub-segment is "crm", and the resource-segment
 agent:arsialabs.demo.risk-assessor
 ```
 
-This identifies the risk assessor demo agent operated by "arsia". The org-segment is
-"arsia" and the sub-segments are "demo" and "risk-assessor", forming a three-level
+This identifies the risk assessor demo agent operated by "arsialabs". The org-segment is
+"arsialabs" and the sub-segments are "demo" and "risk-assessor", forming a three-level
 hierarchy.
 
 ```
@@ -566,7 +607,7 @@ The following rules govern ARSIA agent identifiers:
    after the `agent:` prefix. No whitespace, no Unicode characters outside the ASCII
    range.
 
-7. **Segment restrictions.** Neither the org-segment nor any sub-segment MAY begin or
+7. **Segment restrictions.** The org-segment and each sub-segment MUST NOT begin or
    end with a hyphen. The resource-segment, if present, MUST NOT be empty (i.e., a
    trailing slash with no following characters is invalid).
 
@@ -603,16 +644,48 @@ is missing any of these fields is invalid and MUST be rejected with error code
 
 - **Type:** string
 - **Format:** Major and minor version, dot-separated.
-- **Pattern:** `^\d+\.\d+$`
-- **Current value:** `"1.0"`
+- **Pattern:** `^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`
+- **Current value:** `"2.0"`
 - **Constraints:** The `v` field declares the protocol version used to construct this
   message. The version string consists of a major version number and a minor version
   number separated by a period. Both numbers are non-negative integers with no leading
-  zeros (except for the value "0" itself). The current protocol version is `"1.0"`.
-  Implementations MUST reject messages whose major version exceeds the maximum major
-  version they support. Minor version differences within the same major version MUST
-  be handled gracefully: unknown fields introduced in a later minor version SHOULD be
-  ignored by implementations that do not recognise them.
+  zeros (except for the value "0" itself) — the pattern above enforces this. The
+  current protocol version is `"2.0"`.
+
+  **Version handling model.** The division of labour between JSON Schema validation
+  and wire tolerance is explicit:
+
+  1. **Schemas validate exactly one minor version.** The published
+     `arsia-message.schema.json` validates the `2.0` wire strictly
+     (`additionalProperties: false` is intentional). A schema is not the mechanism
+     for forward compatibility — each minor version has its exact schema.
+  2. **Minimal parsing accepts any `2.x`.** An implementation's structural parser
+     MUST recognise every message whose major version is 2 and select the schema
+     matching the declared minor version when it has one.
+  3. **Unknown minor version.** When a message declares a minor version newer than
+     the implementation knows (e.g. `"2.1"` at a `2.0` implementation), the
+     implementation MUST apply the major-2 compatibility rules instead of exact
+     schema validation: validate the fields it knows, and accept unknown
+     **top-level and payload fields** introduced by minor evolution.
+  4. **Unknown fields and signatures.** Unknown fields are part of the signed
+     envelope: they MUST be preserved byte-for-value in the signing input (§5.1)
+     and when forwarding (§9.2). After signature verification they MUST be ignored
+     semantically.
+  5. **Security invariance.** Minor versions MUST NOT change the semantics of the
+     security-relevant fields (`v`, `id`, `from`, `to`, `intent`,
+     `correlation_id`, `root_request_id`, `security`, `authorization`,
+     `capabilities`, `idempotency`, `expires_at`) — an implementation processing a
+     newer minor version applies its known security rules unchanged; unknown
+     fields MUST NOT alter authorization, signing, or compliance behaviour.
+  6. **Different major version.** Implementations MUST reject messages whose major
+     version they do not support with `not_implemented` and
+     `details.supported_versions` (§11.2), or negotiate per §7.4. A verification
+     failure under the v2 rules MUST NOT be retried under v1 rules (no downgrade;
+     see §5.2). Draft-01 (`1.x`) support, when offered at all, is an explicitly
+     configured compatibility profile with an isolated verifier; implementations
+     MUST NOT claim v2 security properties for v1 messages, and conformance claims
+     are stated separately ("ARSIA v2 conformant"; "ARSIA v1 compatibility
+     enabled").
 
 #### 4.1.2 `id` — Message Identifier
 
@@ -632,14 +705,22 @@ is missing any of these fields is invalid and MUST be rejected with error code
 - **Type:** string
 - **Format:** RFC 3339 [RFC 3339] date-time with mandatory millisecond precision and
   UTC timezone designator.
-- **Pattern:** `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`
+- **Pattern:** `^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\.[0-9]{3}Z$`
 - **Example:** `"2026-03-24T14:30:00.000Z"`
 - **Constraints:** The `ts` field records the moment the sender constructed this
   message. The timestamp MUST be expressed in UTC (indicated by the `Z` suffix) with
   exactly three fractional digits (millisecond precision). Implementations MUST NOT
-  use local timezone offsets. Recipients MAY reject messages whose `ts` value differs
+  use local timezone offsets. The value MUST denote a real instant of the proleptic
+  Gregorian calendar: the day MUST exist in that month of that year.
+  `2026-02-30T00:00:00.000Z` is invalid; `2000-02-29T00:00:00.000Z` is valid and
+  `2100-02-29T00:00:00.000Z` is not. *ARSIA profile:* [RFC 3339] §1 covers the years
+  `0000` to `9999` and §5.7 admits the second `60` at the insertion of a leap second;
+  ARSIA timestamps admit neither the year `0000` nor the second `60` — years range
+  from `0001` to `9999` and seconds from `00` to `59`. These rules apply to every
+  ARSIA field defined with this format. Recipients MAY reject messages whose `ts` value differs
   from the recipient's current time by more than the clock skew tolerance defined in
-  §8.3 (±300 seconds).
+  §8.3 (±300 seconds by default, or the applicable compliance profile's
+  `clock_skew_seconds`).
 
 #### 4.1.4 `from` — Sender Agent Identifier
 
@@ -710,24 +791,84 @@ and the field is absent, the message is invalid and MUST be rejected with error 
 - **Pattern:** `^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$`
 - **Condition:** REQUIRED when `intent` is `"response"`, `"error"`,
   `"pending_approval"`, or `"approval_decision"`.
-- **Constraints:** The `correlation_id` MUST equal the `id` field of the original
-  message to which this message is a reply. This linkage enables request-response
-  matching, audit trail reconstruction, and distributed tracing. An agent receiving a
-  response or error message with a `correlation_id` that does not match any known
-  outstanding request SHOULD log the discrepancy and MAY discard the message.
+- **Constraints:** The `correlation_id` MUST equal the `id` field of the message to
+  which this message directly replies — its immediate causal parent. That is NOT
+  necessarily the request that initiated the interaction, nor the message most
+  recently exchanged: an `approval_decision` correlates to the `pending_approval` it
+  answers (ARSIA-Actions.md §3.3); a `response` produced after an approval flow
+  correlates to the original `request`; and after an `accepted` acknowledgement the
+  terminal result still correlates to that `request` (ARSIA-Actions.md §4.3). This
+  linkage enables hop-by-hop request-response matching and distributed tracing;
+  interaction-level reconstruction uses `root_request_id` (§4.2.4).
+
+  Handling rules for the receiving agent. Rules 1–3 apply to a message of intent
+  `response`, `error`, `pending_approval` or `approval_decision` delivered to the
+  agent. For such a message the agent looks up, among the messages it sent and still
+  tracks, the one its `correlation_id` names; rule 1 decides the case in which there
+  is none. An `event` that carries a `correlation_id` is outside these rules: its
+  correlation and its handling are those of the section that defines it (for the
+  post-execution review messages, ARSIA-Actions.md §3.9.3), and its receiver need not
+  have sent the message it names.
+
+  The `correlation_id` identifies the causal parent of a reply, not the reply. Several
+  replies can name one parent, and after the verifications that apply to it a reply
+  takes effect only as a transition that the state of its flow permits:
+
+  - *Prior approval.* A `pending_approval` and, later, the terminal `response` or
+    `error` both reply to the request. While the `pending_approval` admits decisions,
+    the decision of each distinct approver replies to it (ARSIA-Actions.md §3.4, §3.6).
+  - *Asynchronous execution.* The `accepted` acknowledgement and the terminal result
+    both name the request (ARSIA-Actions.md §4.3).
+
+  1. **Unknown correlation:** a message whose `correlation_id` does not match any
+     message the receiving agent has sent and still tracks MUST NOT be processed as
+     a reply. The receiver MUST log the discrepancy; for `approval_decision` it MUST
+     reject with error code `invalid_request` (ARSIA-Actions.md §3.4, verification step 4); for
+     `response` and `error` it MAY discard the message silently.
+  2. **Repeated reply:** a delivered reply whose `id` the receiver has already
+     accepted is a redelivery and MUST NOT apply its transition again. A reply with a
+     new `id` MUST NOT take effect when the state of the flow no longer permits its
+     transition: it MUST NOT record a second terminal result for a request whose
+     terminal result was accepted, and it MUST NOT count a second decision of an
+     approver whose decision was admitted. In either case the recorded outcome MUST
+     NOT change; the receiver MUST log the reply and SHOULD respond (where a response
+     channel exists) with error code `invalid_request`. A rejected decision was not
+     admitted and does not consume its approver (ARSIA-Actions.md §3.4): a later
+     decision of that approver is not a repetition.
+  3. **Late correlation:** a reply delivered after its flow reached a terminal state
+     (expired, completed, or failed) MUST NOT alter that state. The receiver MUST log
+     the late arrival and treat the reply per rule 2.
+
+  Rules 2 and 3 concern messages delivered to the agent. A retrieval of the persisted
+  terminal result that the requester itself makes (ARSIA-Actions.md §4.3) is not a
+  delivery. Each retrieval remains subject to the retriever's current authorization
+  and to the verification of the signature and of the binding to the execution.
+  Repeating an authorised retrieval whose result was authenticated and bound to the
+  execution returns the same envelope, makes no transition, is not a duplicate and is
+  not answered with an error for being repeated.
+
+  For an `approval_decision`, the log that rules 1–3 require is the
+  `decision_rejected` audit record (ARSIA-State.md §7.1; ARSIA-Actions.md §3.4). A
+  post-execution review decision is an `event` handled by ARSIA-Actions.md §3.9.3: the
+  first verified decision resolves the review, also when the review is `overdue` —
+  which is not a terminal state (ARSIA-Actions.md §3.9.4) — and a later decision, of
+  the same or of another reviewer, does not reopen it and is logged as
+  `decision_rejected`, with the reply of rule 2. No review decision alters the
+  execution, whose terminal state is not reopened.
 
 #### 4.2.2 `expires_at` — Expiration Timestamp
 
 - **Type:** string
 - **Format:** RFC 3339 [RFC 3339] date-time with mandatory millisecond precision and
   UTC timezone designator.
-- **Pattern:** `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`
+- **Pattern:** `^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\.[0-9]{3}Z$`
 - **Condition:** REQUIRED when `intent` is `"request"` or `"pending_approval"`.
 - **Constraints:** The `expires_at` field declares the absolute timestamp after which
   this message MUST NOT be processed. The timestamp format is identical to the `ts`
   field (§4.1.3). The `expires_at` value MUST be strictly greater than the `ts`
   value. Recipients MUST reject messages whose `expires_at` is in the past (after
-  accounting for the clock skew tolerance of ±300 seconds defined in §8.3) with
+  accounting for the clock skew tolerance defined in §8.3 — ±300 seconds by default,
+  or the applicable compliance profile's `clock_skew_seconds`) with
   error code `invalid_request`. The `expires_at` field serves two purposes: it
   prevents stale requests from being executed, and it bounds the window during which
   replay attacks using captured messages could succeed.
@@ -751,6 +892,33 @@ and the field is absent, the message is invalid and MUST be rejected with error 
   capabilities (§6.4). If any listed capability is not covered by the token's scope,
   the receiving agent MUST reject the message with error code `forbidden` (§11.2).
 
+#### 4.2.4 `root_request_id` — Root Request Identifier
+
+- **Type:** string
+- **Format:** UUID version 4 per [RFC 9562].
+- **Pattern:** `^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$`
+- **Condition:** REQUIRED whenever `correlation_id` is REQUIRED — that is, when
+  `intent` is `"response"`, `"error"`, `"pending_approval"`, or
+  `"approval_decision"`. MUST be absent on the request that initiates an
+  interaction.
+- **Constraints:** The `root_request_id` MUST equal the `id` field of the request
+  that initiated the interaction. In a two-message interaction (request →
+  response), `root_request_id` and `correlation_id` are therefore equal. In
+  multi-step interactions (request → pending_approval → approval_decision →
+  response; asset transfers with subsequent receipts; timeouts; errors raised at
+  any step), every message after the initiating request carries the same
+  `root_request_id`, while each message's `correlation_id` points at its immediate
+  causal parent. This allows the original requester — who may never have seen the
+  intermediate messages — to match any message of the interaction to its request,
+  and allows audit queries to retrieve a complete interaction by a single
+  identifier without payload-type-specific knowledge. Receivers MUST verify that
+  the `root_request_id` of a reply equals the `root_request_id` (or, for direct
+  replies to the initiating request, the `id`) of the correlated message; on
+  mismatch they MUST reject the message with error code `invalid_request`. Payload
+  fields that reference the originating request (such as
+  `payload.args.original_request_id` in ARSIA-Actions.md §3.2) MUST equal the
+  envelope's `root_request_id`.
+
 ### 4.3 Optional Fields
 
 The following fields are OPTIONAL. Their absence does not affect envelope validity.
@@ -760,7 +928,7 @@ When present, they MUST conform to the formats and constraints defined below.
 
 - **Type:** string
 - **Format:** Major and minor version, dot-separated.
-- **Pattern:** `^\d+\.\d+$`
+- **Pattern:** `^[0-9]+\.[0-9]+$`
 - **Constraints:** The `min_v` field declares the minimum protocol version that the
   sender is willing to accept in a response. If the recipient's maximum supported
   version is less than `min_v`, the recipient MUST reject the message with error code
@@ -779,11 +947,12 @@ When present, they MUST conform to the formats and constraints defined below.
     (code points 0x20 through 0x7E). The full semantics of idempotency are defined in
     §10.
 
-  - **`expires_at`** (string, REQUIRED within this object): The absolute timestamp
-    after which the server MAY discard the stored idempotency record. Format is
-    identical to the `ts` field (§4.1.3): RFC 3339 with millisecond precision and UTC
-    timezone designator. The `expires_at` value MUST be strictly greater than the
-    message's `ts` value.
+  - **`expires_at`** (string, REQUIRED within this object): The earliest instant at
+    which the stored idempotency record may be discarded. Except for the safe release
+    permitted by §10.2 item 2, the server MUST NOT discard the record before it, and
+    §10.2 may require keeping it longer. Format is identical to the `ts` field
+    (§4.1.3): RFC 3339 with millisecond precision and UTC timezone designator. The
+    `expires_at` value MUST be strictly greater than the message's `ts` value.
 
 #### 4.3.3 `context` — Distributed Context
 
@@ -793,13 +962,16 @@ When present, they MUST conform to the formats and constraints defined below.
 
   - **`trace_id`** (string): A trace identifier conforming to the W3C Trace Context
     specification [W3C-TraceContext]. The value MUST be a 32-character lowercase
-    hexadecimal string representing a 128-bit trace identifier.
-    Pattern: `^[0-9a-f]{32}$`
+    hexadecimal string representing a 128-bit trace identifier. The all-zero value
+    (`00000000000000000000000000000000`) is invalid in W3C Trace Context and MUST NOT
+    be used.
+    Pattern: `^[0-9a-f]{32}$`, excluding the all-zero value.
 
   - **`span_id`** (string): A span identifier conforming to the W3C Trace Context
     specification. The value MUST be a 16-character lowercase hexadecimal string
-    representing a 64-bit span identifier.
-    Pattern: `^[0-9a-f]{16}$`
+    representing a 64-bit span identifier. The all-zero value (`0000000000000000`) is
+    invalid in W3C Trace Context and MUST NOT be used.
+    Pattern: `^[0-9a-f]{16}$`, excluding the all-zero value.
 
   - **`flags`** (integer): Trace flags as defined in W3C Trace Context. The value
     MUST be an integer between 0 and 255 (inclusive), representing an 8-bit field.
@@ -842,13 +1014,14 @@ When present, they MUST conform to the formats and constraints defined below.
 
   - **`kid`** (string, REQUIRED within this object): The key identifier of the signing
     key. The `kid` value MUST correspond to a key published in the sender's JWKS
-    endpoint (§7.3). The format MUST be `{agent-id}#{keyN}` (e.g.,
-    `"agent:acme.billing#key1"`).
+    endpoint (§7.3). The format MUST be `{agent-id}#{key-index}`, where `{key-index}`
+    is a short identifier matching `[a-zA-Z0-9][a-zA-Z0-9_-]*` (ARSIA-Identity.md §2.2)
+    — e.g., `"agent:acme.billing#key1"`, `"agent:acme.billing#2026q1"`.
 
   - **`sig`** (string, REQUIRED within this object): The digital signature, encoded as
     a base64url string without padding per [RFC 4648] §5. For Ed25519 signatures, this
     is a 64-byte value that encodes to 86 base64url characters. The signing input is
-    the RFC 8785 canonical form of the message with the `security` field removed, as
+    the RFC 8785 canonical form of the message with only the `security.sig` property removed (the rest of the `security` object stays in the signing input), as
     defined in §5.1.
 
   - **`encrypted`** (boolean, OPTIONAL): Indicates whether the `payload` field is
@@ -880,11 +1053,11 @@ When present, they MUST conform to the formats and constraints defined below.
   processing of this specific message. The formal JSON Schema for the `compliance`
   field is defined in `arsia-compliance-field.schema.json`.
 
-> **Note (informative):** The `compliance` object permits additional properties beyond
-> the sub-fields listed below. This is intentional — compliance profiles (§1.2) can
-> define profile-specific fields (e.g., `clock_skew_seconds`) without requiring changes
-> to this schema. Implementations are encouraged to validate known field names at the
-> application layer to detect typos in standard field names.
+> **Note (informative):** The `compliance` object carries only the sub-fields that this
+> specification registers — those listed below and the profile tolerance
+> `clock_skew_seconds` (§8.3) — and its schema rejects any other member. Extension profiles
+> (§4.3.8, Rule 1) define defaults, a retention minimum and an oversight mode, not new
+> `compliance` members.
 
 The `compliance` object contains the following sub-fields:
 
@@ -902,7 +1075,7 @@ The `compliance` object contains the following sub-fields:
 #### 4.3.6.2 `data_residency`
 
 - **Type:** string
-- **Format:** ISO 3166-1 alpha-2 country code or supranational identifier (e.g.,
+- **Format:** ISO 3166-1 alpha-2 country code or a registered supranational identifier (closed registry, ARSIA-Routing.md §5.1 — currently `"EU"`) (e.g.,
   `"EU"`, `"DE"`, `"PT"`).
 - **OPTIONAL.**
 - **Description:** The geographic zone where this message MUST be processed and stored.
@@ -919,16 +1092,55 @@ The `compliance` object contains the following sub-fields:
   When `true`, the receiving agent MUST create and persist an audit record before
   acknowledging the message. When `false`, audit record generation is OPTIONAL.
 
-#### 4.3.6.4 `retention_days`
+#### 4.3.6.4 `retention`
 
-- **Type:** integer
-- **Minimum:** 1
-- **OPTIONAL.** Default: per profile (ARSIA-State.md §6).
-- **Description:** The minimum number of days that the audit record for this message
-  MUST be retained. Per-message values override the profile default but MUST NOT be
-  less than the profile's minimum. If a per-message value is lower than the profile
-  minimum, the receiving agent MUST use the profile minimum and SHOULD log a compliance
-  warning.
+- **Type:** string
+- **Format:** ISO 8601 duration, restricted to the subset
+  `P[nY][nM][nD]` — one or more of years, months, and days components, in that
+  order, with non-negative integer values and no time (`T`) components. Pattern:
+  `^P(?=[0-9])([0-9]+Y)?([0-9]+M)?([0-9]+D)?$`. Examples: `"P180D"`, `"P6M"`, `"P1827D"`,
+  `"P5Y"`.
+- **OPTIONAL.** Default: the profile's retention minimum (ARSIA-State.md §6).
+- **Description:** The minimum period for which the audit record for this message
+  MUST be retained, expressed as a typed calendar duration. Retention periods are
+  compared and applied using **calendar arithmetic** anchored at the retention
+  anchor of the retained object (§4.3.6.4.1), never by converting months or years
+  to a fixed day count. Per-message values override the profile default. If the
+  declared value is explicitly below the profile's retention minimum, the message
+  is rejected per §4.3.8 Rule 4 — the receiving agent MUST NOT silently raise
+  ("clamp") a declared value to the minimum. If the field is absent, the effective
+  retention is the profile's retention minimum. Values above the minimum are
+  accepted; senders SHOULD declare no more than their compliance obligations
+  require, in line with data-minimisation and storage-limitation principles.
+
+  *Draft-01 compatibility:* Draft-01 used an integer field `retention_days`. In
+  Draft-02 (wire version 2.0) the field is `retention` with a duration value; a
+  Draft-01 `retention_days: N` maps to `retention: "PND"` (e.g. `1827` →
+  `"P1827D"`). Verifiers operating a v1 compatibility profile translate
+  accordingly; v2 messages MUST use `retention`.
+
+##### 4.3.6.4.1 Calendar arithmetic and the retention anchor
+
+The **retention anchor** is the instant at which the retention-bearing object was
+created or registered by the party responsible for retaining it:
+
+- for audit records, the record's own `created_at`/`processed_at` timestamp;
+- for state entries, the entry's `created_at` timestamp;
+- a message's `ts` value never starts the retention clock of a record that was
+  only received or produced later.
+
+`retained_until = retention_anchor + retention`, computed with calendar
+arithmetic: day components add whole days; month and year components advance the
+calendar month/year keeping the day-of-month, clamping to the last day of the
+target month when the source day does not exist there. Examples:
+`2026-08-31T10:00:00.000Z + P6M = 2027-02-28T10:00:00.000Z`;
+`2028-08-31T10:00:00.000Z + P6M = 2029-02-28T10:00:00.000Z` (2029 is not a leap
+year). Two durations are compared by comparing the `retained_until` instants they
+produce from the same anchor: `declared_until = anchor + declared_retention`;
+`minimum_until = anchor + profile.retention_minimum`; the declaration satisfies
+the minimum if and only if `declared_until >= minimum_until`. This preserves the
+calendar semantics of regulatory periods (e.g. the EU AI Act's "at least six
+months", which is a calendar period of six months, not 180 days).
 
 #### 4.3.6.5 `human_oversight`
 
@@ -939,25 +1151,29 @@ The `compliance` object contains the following sub-fields:
 - **Description:** The human oversight mode required for actions triggered by this
   message.
 
-  `"not_required"` — No human oversight is needed for this message. The agent MAY
-  execute actions autonomously.
+  `"not_required"` — The message requests no human oversight. It is a value, not a
+  dispensation: it removes no requirement contributed by another source
+  (§4.3.10.5).
 
   `"required_before_execution"` — The action MUST NOT execute until a human approves
-  it. This triggers the `pending_approval` / `approval_decision` flow defined in
-  ARSIA-Actions.md §3. The receiving agent MUST respond with a `pending_approval`
-  message and wait for an `approval_decision` from an agent with the
-  `arsiaprotocol.oversight.approve` capability.
+  it, through the `pending_approval` / `approval_decision` flow of
+  ARSIA-Actions.md §3.2–§3.6.
 
-  `"required_within_24h"` — The action MAY execute immediately, but a human MUST
-  review the action and its results within 24 hours of execution. If no review occurs
-  within 24 hours, the implementation MUST log a compliance warning with event type
-  `"oversight_timeout"`. This mode is suitable for time-sensitive actions where
-  blocking is impractical but post-hoc review is mandated.
+  `"required_within_24h"` — The action may execute without prior approval. A
+  post-execution review (ARSIA-Actions.md §3.9) is opened when execution ends, with a
+  review deadline of the execution instant plus 24 hours. No source extends this
+  deadline.
 
-  `"required_post_execution"` — The action executes immediately. Results are audited
-  and made available for human review. No blocking occurs, and no timeout enforcement
-  is applied. This mode is suitable for low-risk actions under profiles that require
-  traceability but not pre-approval.
+  `"required_post_execution"` — The action may execute without prior approval. A
+  post-execution review (ARSIA-Actions.md §3.9) is opened when execution ends, with a
+  review deadline of the execution instant plus the review period that the executing
+  agent announces for that action (`post_execution_review_period`,
+  ARSIA-Actions.md §2.1). An executing agent with no such period rejects the request
+  before any effect (ARSIA-Actions.md §3.9.1).
+
+  These modes apply to actions that an executing agent performs for a `request`
+  (§4.3.10.3). The applicable modes are the composed oversight set of §4.3.10.5; when
+  it contains several modes, each applies with its own semantics.
 
 #### 4.3.6.6 `explainability_required`
 
@@ -966,8 +1182,10 @@ The `compliance` object contains the following sub-fields:
 - **Description:** Whether responses to this message MUST include a
   `payload.explanation` object conforming to ARSIA-Actions.md §5.2. When `true`, the
   response MUST include an explanation with `reasoning`, `confidence`, and `inputs_used`
-  fields. This field implements EU AI Act Article 13 transparency obligations at the
-  message level.
+  fields. This field provides, at message level, a technical means to support the
+  transparency that EU AI Act Article 13 requires of high-risk systems (from 2 December
+  2027 for Annex III systems, Article 113(c)); it is not by itself evidence that a
+  system meets Article 13.
 
 #### 4.3.6.7 `pii_involved`
 
@@ -982,8 +1200,17 @@ The `compliance` object contains the following sub-fields:
 #### 4.3.6.8 `legal_basis`
 
 - **Type:** string
-- **Enum:** `"consent"`, `"contract"`, `"legal_obligation"`, `"vital_interests"`,
-  `"public_task"`, `"legitimate_interests"`
+- **Enum (Art. 6(1) bases):** `"consent"`, `"contract"`, `"legal_obligation"`,
+  `"vital_interests"`, `"public_task"`, `"legitimate_interests"`.
+- **Enum (Art. 9(2) conditions, for special-category data):**
+  `"explicit_consent"`, `"employment_social_security"`, `"vital_interests_incapacity"`,
+  `"legitimate_activities"`, `"manifestly_public"`, `"legal_claims"`,
+  `"substantial_public_interest"`, `"health_medicine"`, `"public_health"`,
+  `"archiving_research"`. These are REQUIRED instead of an Art. 6(1)
+  value when the processed data is special-category (State
+  `pii_classification: "sensitive"`, §4.3.8 Rule 8) — Article 9 processing needs an
+  Article 9(2) condition, not merely an Article 6(1) basis. The schemas enumerate
+  all sixteen values.
 - **OPTIONAL.** REQUIRED when `pii_involved` is `true`.
 - **Description:** The GDPR Article 6(1) legal basis for processing personal data.
   Each value maps to a specific sub-paragraph:
@@ -1027,19 +1254,29 @@ The `compliance` object contains the following sub-fields:
 #### 4.3.6.9 `ai_system_classification`
 
 - **Type:** string
-- **Enum:** `"minimal-risk"`, `"limited-risk"`, `"high-risk"`, `"unacceptable-risk"`
+- **Enum:** `"minimal-risk"`, `"limited-risk"`, `"high-risk"` — the per-message
+  field. `"unacceptable-risk"` is NOT a valid per-message value: an agent whose
+  IdentityRecord declares `unacceptable-risk` has ALL its messages rejected
+  (ARSIA-Identity.md §4.2), so a per-message declaration of that level is
+  logically unusable and MUST be rejected with `invalid_request`. The agent-level
+  classification (ARSIA-Identity.md §1.2) retains all four values.
 - **OPTIONAL.**
 - **Description:** Per-message EU AI Act risk classification. This field allows a
   message to declare a risk classification that differs from the agent-level
   classification in `IdentityRecord.ai_system_classification`
   (ARSIA-Identity.md §1.2), subject to the constraint defined in §4.3.7. A high-risk
-  agent MAY send a minimal-risk message (classification downgrade). A minimal-risk agent
-  MUST NOT send a high-risk message (classification escalation is prohibited).
+  agent MAY declare a lower classification for a message; the declaration is recorded,
+  but it does not by itself reduce any obligation derived from the agent-level
+  classification (§4.3.10.3). A minimal-risk agent MUST NOT send a high-risk message
+  (classification escalation is prohibited).
 
 #### 4.3.7 Field Inheritance and Defaults
 
-The effective value of each compliance sub-field is determined by the following
-precedence chain. Higher-priority sources override lower-priority sources.
+The precedence chain below determines the **filled value** of each compliance
+sub-field: it is the *fill* step of the effective obligation resolution (§4.3.10).
+Higher-priority sources override lower-priority sources. Filled values are then
+checked against the requirements of the applicable requirement sources (§4.3.10.4);
+the precedence chain fills values and never cancels a requirement.
 
 **Priority 1 — Per-message field value (highest).** An explicit value set in the
 message's `compliance` object takes precedence over all other sources. This is the
@@ -1056,21 +1293,32 @@ no `profile` is declared, the `GDPR-STANDARD` profile defaults apply. This ensur
 that any message with a `compliance` field receives at least baseline GDPR coverage.
 
 **Priority 4 — No compliance (lowest).** When the `compliance` field is entirely
-absent from the message envelope, no compliance obligations apply at the protocol level.
-The message is processed under Core conformance only (§12.1). This is
-the default for agents that do not operate in regulated environments.
+absent from the message envelope, no sub-field is filled: neither profile defaults
+nor `GDPR-STANDARD` defaults apply. Requirements of requirement sources still apply
+(§4.3.10) — in particular the high-risk requirement set derived from the sender's
+authenticated IdentityRecord (§4.3.10.3) — and a request that cannot satisfy them is
+rejected (§4.3.10.6). When no requirement source applies, the message is processed
+under Core conformance only (§12.1); this is the default for agents that do not
+operate in regulated environments.
 
 Profile defaults fill any field not explicitly set in the message. Per-message values
 override profile defaults for that specific message only — they do not modify the
-profile definition.
+profile definition. Profile defaults are defaults, not requirements: a per-message
+value may replace a profile default, and a replaced default never becomes an
+obligation (§4.3.10.5). The only profile member that acts as a requirement is
+`retention_minimum` (Rule 4).
 
 **`ai_system_classification` constraint.** The per-message `ai_system_classification`
 field interacts with the agent-level classification in
 `IdentityRecord.ai_system_classification` (ARSIA-Identity.md §1.2) as follows:
 
 - If `IdentityRecord.ai_system_classification` is `"high-risk"` and the message's
-  `compliance.ai_system_classification` is `"minimal-risk"`: this is ALLOWED. A
-  high-risk agent may perform actions that are individually classified as minimal-risk.
+  `compliance.ai_system_classification` is `"minimal-risk"`: the declaration is
+  ALLOWED and is recorded separately (§4.3.10.7), but it does not by itself reduce
+  any obligation derived from the authenticated agent-level classification. Reducing
+  an obligation requires an `authorized-reduction` source (§4.3.10.2); this
+  specification defines no instance of that class, so a declared downgrade never
+  dispenses a requirement.
 
 - If `IdentityRecord.ai_system_classification` is `"minimal-risk"` and the message's
   `compliance.ai_system_classification` is `"high-risk"`: this is PROHIBITED.
@@ -1079,9 +1327,15 @@ field interacts with the agent-level classification in
   classification per-message — this would allow agents to claim regulatory capabilities
   they have not been assessed for.
 
-**`retention_days` floor enforcement.** When a per-message `retention_days` value is
-lower than the profile's minimum, the effective value MUST be the profile's minimum.
-Implementations SHOULD log a compliance warning when this override occurs.
+**`retention` floor enforcement.** When the message declares no `retention` value,
+the effective retention is the profile's retention minimum (ARSIA-State.md §6).
+When the message explicitly declares a `retention` value below the profile's
+retention minimum (compared per §4.3.6.4.1), the message is rejected per §4.3.8
+Rule 4. Receiving agents MUST NOT silently raise a declared value to the minimum:
+clamping would make the declared and the applied obligation diverge, producing an
+audit trail that cannot prove which obligation was actually enforced. The audit
+record captures both the declared and the effective retention together with the
+resolution source (ARSIA-State.md §7.1).
 
 #### 4.3.8 Compliance Field Validation Rules
 
@@ -1090,35 +1344,95 @@ Validation MUST occur after message signature verification (§5.2) and
 before payload processing. A message that fails compliance validation MUST be rejected
 with the specified error code.
 
-**Rule 1 — Profile name validation.** If `compliance.profile` is set, it MUST be a
-known profile name as defined in ARSIA-State.md §6 or in a future extension of this specification. If
-the profile name is not known:
+**Rule 1 — Profile name validation.** If `compliance.profile` is set, it MUST be
+either (a) a **standard profile** name defined in ARSIA-State.md §6 — bare
+uppercase names, a registry extended only by revisions of this specification — or
+(b) an **extension profile** name in reverse-domain notation
+(`com.example.healthcare-profile`), following the same namespacing discipline as
+payload types (§4.4.1): the defining organisation controls its own namespace, so
+names cannot collide across organisations. Extension profiles MUST be published by
+their defining organisation as a catalog document conforming to
+`arsia-compliance-profiles.schema.json` at a stable HTTPS URL, and agents that
+support them MUST list them in `compliance_profiles_supported` (§7.1) — that list
+is the discovery mechanism; a sender MUST NOT assume a receiver knows an extension
+profile it does not advertise. An extension profile's semantics are defined
+entirely by its published catalog entry (defaults, retention minimum, oversight
+mode); the validation rules of this section apply to its resolved values exactly
+as to standard profiles. Extension profiles version by renaming (a changed
+obligation set is a new name), the same doctrine as standard profiles. If
+the profile name is not known to the receiver (neither standard nor an advertised
+extension):
 
 - In non-strict mode (default): the agent MUST log a compliance warning and apply
   `GDPR-STANDARD` defaults.
-- In strict mode (implementation-configurable): the agent MUST reject the message with
+- In strict mode: the agent MUST reject the message with
   error code `"invalid_request"` and `details: { "unknown_profile": true }`.
+
+  **Strict mode (normative definition).** Strict compliance mode is a per-agent
+  receiving-side configuration. An agent operating in strict mode MUST declare
+  `"strict_compliance": true` in its discovery document (§7.1); absence of the
+  field means non-strict. The declaration is informative for senders (it lets them
+  predict rejection behaviour before sending); the receiving agent's actual
+  configuration governs. Strict mode changes exactly the behaviours that
+  explicitly reference it (this rule and §4.3.6.1); it has no other effects. It
+  applies agent-wide, not per-message or per-profile.
 
 **Rule 2 — PII requires legal basis.** If `compliance.pii_involved` is `true` and
 `compliance.legal_basis` is not set, the message MUST be rejected with error code
-`"invalid_request"` and `details: { "missing_legal_basis": true }`. This enforces
-GDPR Article 6(1): processing of personal data requires a lawful basis.
+`"invalid_request"` and `details: { "missing_legal_basis": true }`. For a SET operation
+whose entry is classified `"personal"` or `"sensitive"`, the details MAY also carry
+`pii_classification` (ARSIA-State.md §5.2). This enforces GDPR Article 6(1): processing
+of personal data requires a lawful basis.
 
-**Rule 3 — High-risk requires human oversight.** If the effective
-`compliance.ai_system_classification` is `"high-risk"`, the effective
-`compliance.human_oversight` MUST NOT be null or absent. If no human oversight mode is
-declared (neither per-message nor via profile defaults), the message MUST be rejected
-with error code `"invalid_request"` and
-`details: { "high_risk_missing_oversight": true }`. This enforces EU AI Act
-Article 14.
+**Rule 3 — High-risk requires human oversight.** For a message with `intent`
+`"request"` to which the high-risk requirement set applies (§4.3.10.3), the composed
+oversight set (§4.3.10.5) MUST contain at least one mode other than `"not_required"`;
+a valid mode filled from a profile default counts. A request whose composed set
+contains no such mode — oversight absent or null, or filled only by a
+`"not_required"` default, with no source demanding a mode — or whose oversight is
+explicitly declared `"not_required"`, MUST be rejected with error code
+`"invalid_request"` and
+`details: { "high_risk_missing_oversight": true, "declared": <declared value or
+null>, "sources": [<requirement sources>] }`. A declared post-execution mode never
+cancels a requirement for prior approval; both apply (§4.3.10.5). This is a
+protocol rule (§4.3.10.3). It provides a technical basis for the human oversight
+that EU AI Act Article 14 requires of high-risk systems — applicable to Annex III
+systems from 2 December 2027 (Article 113(c)) — and is not by itself evidence that
+a system meets Article 14.
 
-**Rule 4 — MiFID II retention floor.** If `compliance.profile` is `"MIFID-II"`, the
-effective `retention_days` (after applying per-message override or profile default)
-MUST be at least 1827 (5 years). If the effective value is less than 1827, the message
-MUST be rejected with error code `"invalid_request"` and
-`details: { "insufficient_retention": true, "required": 1827, "provided": N }` where
-`N` is the effective value. This enforces MiFID II Article 16(7) as implemented via
-Commission Delegated Regulation (EU) 2017/565, Article 72.
+**Rule 4 — Profile retention floor.** If the effective profile defines a retention
+minimum (`retention_minimum`, ARSIA-State.md §6) and the message **explicitly
+declares** a `retention` value, the receiving agent MUST compare the two per
+§4.3.6.4.1: `declared_until = retention_anchor + declared_retention`;
+`minimum_until = retention_anchor + retention_minimum`. If
+`declared_until < minimum_until`, the message MUST be rejected with error code
+`"invalid_request"` and details:
+
+<!-- example: arsia-message.schema.json#/$defs/error-details-insufficient-retention; template=/profile,/declared_retention,/minimum_retention,/retention_anchor,/declared_retained_until,/minimum_retained_until -->
+```json
+{
+  "insufficient_retention": true,
+  "profile": "<profile name>",
+  "declared_retention": "<declared ISO 8601 duration>",
+  "minimum_retention": "<profile retention_minimum>",
+  "retention_anchor": "<RFC 3339 anchor instant used for the comparison>",
+  "declared_retained_until": "<anchor + declared_retention>",
+  "minimum_retained_until": "<anchor + retention_minimum>",
+  "resolution_source": "per-message"
+}
+```
+
+If `retention` is absent, the effective retention is the profile's retention
+minimum and this rule does not reject (`resolution_source: "profile-minimum"` in
+the audit record). This rule applies uniformly to every profile that declares a
+retention minimum — for example MIFID-II (`P1827D`, a profile floor grounded on
+MiFIR Art. 25(1) and MiFID II Art. 16(7) for the records they cover, ARSIA-State.md
+§6.3), DORA (`P1827D`, a conservative policy, ARSIA-State.md §6.7), PAC-AGRICULTURE (`P1096D`), DSA-VLOP,
+EU-AI-ACT-HIGH-RISK (`P6M`, a calendar period), and EU-AI-ACT-LIMITED-RISK. A
+profile's retention minimum is a **profile floor**; whether it is also a legal
+minimum is recorded per profile in the catalog (`retention_basis`,
+ARSIA-State.md §6). The retention minimum is a requirement source of the effective
+obligation resolution (§4.3.10.2); its composition follows §4.3.10.5.
 
 **Rule 5 — Data residency triggers brokered routing.** If `compliance.data_residency`
 is set, the message MUST be routed through a Compliance Broker whose infrastructure
@@ -1140,7 +1454,10 @@ value or profile default. If a sender explicitly sets `audit_required` to `false
 message with `pii_involved` set to `true`, the receiving agent MUST override
 `audit_required` to `true` and SHOULD log a compliance warning with `event_type`
 `"compliance_warning"`. This enforces GDPR Article 5(2) accountability: processing of
-personal data must produce evidence of compliance.
+personal data must produce evidence of compliance. The audit requirement and this
+override are entries of the obligation rules (§4.3.10.3); the override is the only
+case in which an explicit value conflicting with a requirement is replaced instead of
+rejected (§4.3.10.6).
 
 **Rule 8 — Sensitive data requires Art. 9(2) legal basis.** When a SET operation
 creates or updates a state entry with `pii_classification` of `"sensitive"`, the
@@ -1153,6 +1470,275 @@ sensitive entry, the SET MUST be rejected with error code `"invalid_request"` an
 `details: { "sensitive_requires_art9_basis": true }`. This enforces GDPR Article 9(2):
 processing of special categories of personal data requires a stricter legal basis than
 ordinary personal data.
+
+#### 4.3.9 `authorization` — Authorization Binding
+
+- **Type:** object
+- **OPTIONAL** for directly routed messages. **REQUIRED** when
+  `compliance.data_residency` is set (brokered routing, §9.2 and
+  ARSIA-Routing.md §1.2.2).
+- **Structure:**
+
+  | Field        | Type   | Required | Description                                             |
+  |--------------|--------|----------|---------------------------------------------------------|
+  | `token_hash` | string | REQUIRED | `"sha-256:<lowercase hex>"` — SHA-256 over the exact octets of the access token the sender obtained for the recipient (`T_e2e`). |
+  | `proof_type` | string | REQUIRED | `"bearer"` or `"dpop"` — how the token is presented.    |
+
+- **Description:** Binds the signed envelope to the specific access token the
+  sender intends to authorise it — the envelope is signed over this field (§5.1),
+  so no intermediary (including a Compliance Broker) can pair the envelope with a
+  different token without invalidating the signature. Receiving agents MUST, when
+  the field is present, compute SHA-256 over the exact octets of the presented
+  access token and reject the message with `unauthorized` on mismatch. Together
+  with the relay attestation's `authorization_token_hash`
+  (ARSIA-Routing.md §7.4.1), this closes mix-and-match splicing of envelopes,
+  tokens, proofs, and attestations.
+
+#### 4.3.10 Effective Obligation Resolution
+
+This section defines the single procedure by which a receiving agent determines the
+compliance obligations that apply to a message. The precedence chain (§4.3.7), the
+validation rules (§4.3.8), profile application (ARSIA-State.md §6), the onboarding
+context applied by infrastructure routers (ARSIA-Identity.md §7.7) and the audit
+provenance (ARSIA-State.md §7.1) reference this procedure; none of them defines
+another. The declarative content of the protocol's requirement rules is published in
+`arsia-obligation-rules.json`, validated by
+`arsia-obligation-rules.schema.json`; this section is the only algorithm that
+interprets it.
+
+##### 4.3.10.1 Terms and axes
+
+- **Filled value** — the value of a compliance sub-field after the precedence chain
+  of §4.3.7, together with its *fill source*: `message` (declared in the message),
+  `profile-default` (default of the applied profile), `no-profile-default` (the
+  `GDPR-STANDARD` defaults applied when `compliance` is present without `profile`) or,
+  for retention only, `platform-default` (ARSIA-State.md §7.3). A sub-field that is
+  not filled has no value (Priority 4).
+- **Requirement** — a constraint on an axis contributed by a requirement source
+  (§4.3.10.2). A requirement is **unambiguous** when exactly one value satisfies it
+  (for example `audit_required` MUST be `true`), and a **restriction** when it
+  excludes values without designating one (for example oversight MUST NOT be
+  `"not_required"`).
+- **Composed result** — the per-axis outcome of §4.3.10.5.
+- **Resolved, not fulfilled** — the resolution establishes which obligations apply.
+  It is not evidence that they were carried out: fulfilment is evidenced by the flows
+  that carry the obligations out (for example the oversight records of
+  ARSIA-Actions.md §3.5).
+
+The procedure resolves five axes:
+
+| Axis | Compliance sub-field | Composed result |
+|------|----------------------|-----------------|
+| `oversight` | `human_oversight` (§4.3.6.5) | a set of oversight modes |
+| `audit` | `audit_required` (§4.3.6.3) | a boolean |
+| `explainability` | `explainability_required` (§4.3.6.6) | a boolean |
+| `retention` | `retention` (§4.3.6.4) | a duration with its anchor and `retained_until` |
+| `residency` | `data_residency` (§4.3.6.2) | a set of ISO 3166-1 alpha-2 codes, or no restriction |
+
+##### 4.3.10.2 Sources
+
+**Value sources** (fill only): the message, the applied profile's defaults, and the
+no-profile defaults (§4.3.7). Value sources never contribute requirements.
+
+**Requirement sources** belong to the following classes. Each requirement is recorded
+with the identification of its source.
+
+| Class | Contributes | Identification |
+|-------|-------------|----------------|
+| `protocol-rule` | The requirements of an entry of the obligation rules (§4.3.10.3) whose scope and trigger hold | Entry `id` and the SHA-256 of the entry's RFC 8785 canonical form |
+| `profile-floor` | The applied profile's `retention_minimum` (Rule 4) | Profile name and the SHA-256 of the RFC 8785 canonical form of its catalog entry |
+| `identity-record` | Authenticated **facts** about the sender — its `ai_system_classification` (ARSIA-Identity.md §1.2). Facts are not requirements: a `protocol-rule` entry turns a fact into requirements, and the provenance links the two | `agent_id` and the identity evidence below |
+| `executor-policy` | Requirements of the executing agent, collected only by the agent that executes the requested action: its ActionDescriptor (ARSIA-Actions.md §2.1), the gateway CapabilityPolicy carried by the access token (§6.1, `arsia_oversight`; ARSIA-Identity.md §8) and its risk assessment (ARSIA-Assets.md §5.2). Each of them demands the oversight mode `"required_before_execution"` or nothing; a source that demands nothing contributes nothing, and no source removes a requirement contributed by another (ARSIA-Actions.md §3.7) | ActionDescriptor: `id` `action-descriptor:<action_id>`, `sha256` of the RFC 8785 form of the descriptor as published (ARSIA-Actions.md §2.3). CapabilityPolicy: `id` `capability-policy:<policy.issuer>/<policy.version>`, `sha256` = the claim's `policy.sha256`. Risk assessment: `id` `risk-assessment:<action_id>`, `sha256` of the RFC 8785 form of the assessment record (ARSIA-Assets.md §5.2) |
+| `authorized-reduction` | An authenticated, authorized reduction of an obligation, with defined scope and verifiable provenance | This specification defines no instance of this class. A declared lower classification is not a reduction (§4.3.7) |
+
+**Identity evidence.** The receiving agent obtains the sender's IdentityRecord
+through the signed identity endpoint (ARSIA-Identity.md §1.3) or, at an
+infrastructure router, from the context bound at onboarding
+(ARSIA-Identity.md §7.6–§7.7). The evidence recorded for an `identity-record` source
+is: the SHA-256 of the raw response body bytes that `X-ARSIA-Sig` signs
+(`signed_body_sha256`); the signature; the JWK actually used to verify it;
+`verified_at`; and the SHA-256 of the RFC 8785 canonical form of the parsed record
+(`record_sha256`), which identifies its semantic content. A key identifier and a
+verification instant document a verification but do not allow it to be repeated;
+the receiving agent therefore MUST retain the raw signed body bytes, retrievable by
+`signed_body_sha256`, for as long as any audit record that references them is
+retained.
+
+**Retrievability.** A digest identifies content; it does not reconstruct it. The
+publisher of a profile catalog (ARSIA-State.md §6; the defining organisation for
+extension profiles, §4.3.8 Rule 1) and of `arsia-obligation-rules.json` MUST keep
+every published revision retrievable by the digest that identifies it. The publisher
+of an ActionDescriptor or of a CapabilityPolicy MUST keep each published revision
+retrievable by its digest, and the executing agent MUST retain each risk-assessment
+record retrievable by its digest, for as long as any audit record that references
+them is retained.
+
+##### 4.3.10.3 The obligation rules
+
+An entry of the obligation rules declares a **scope** (the intents it applies to),
+a **trigger** (the fact or field condition that activates it), its
+**requirements** (per axis: unambiguous value, restriction or floor) and its
+**exceptions** (how an explicit conflicting declaration is handled, when it is not
+rejected). The entries are:
+
+| Entry `id` | Scope | Trigger | Requirements | Exceptions |
+|------------|-------|---------|--------------|------------|
+| `high-risk-request` | `request` | `ai_system_classification` is `"high-risk"`, from the sender's authenticated IdentityRecord or from a per-message declaration | `oversight`: restriction, excludes `"not_required"`; `audit`: `true`; `explainability`: `true` | `audit`: explicit `false` is overridden (Rule 7) |
+| `pii-audit` | all intents | effective `pii_involved` is `true` | `audit`: `true` | `audit`: explicit `false` is overridden (Rule 7) |
+| `profile-retention-floor` | all intents | the applied profile defines `retention_minimum` | `retention`: floor equal to `retention_minimum` | — |
+
+The `high-risk-request` entry is the **high-risk requirement set**. It is a protocol
+technical rule: it does not import the defaults or the retention minimum of the
+`EU-AI-ACT-HIGH-RISK` profile, and it does not require prior approval. A per-message
+classification may raise obligations — declaring `"high-risk"` triggers the set — but
+never lowers them (§4.3.7). The set applies to operations only: a `response`,
+`error`, `event`, `pending_approval` or `approval_decision` message is not an
+operation, and oversight is never required of it.
+
+The entries correspond one to one to the content of `arsia-obligation-rules.json`.
+
+##### 4.3.10.4 Procedure
+
+For each message, the receiving agent MUST perform the following steps in order:
+
+1. **Fill.** Determine the filled value and fill source of each axis (§4.3.7).
+2. **Collect.** Determine the facts of the `identity-record` source and evaluate
+   every entry of the obligation rules whose scope includes the message's intent and
+   whose trigger holds; add its requirements, each with its source identification.
+   Add the `profile-floor` requirement of the applied profile. The executing agent
+   also adds the `executor-policy` requirements (§4.3.10.2), before any effect of the
+   action. An agent that does not execute the requested action — an infrastructure
+   router among them — does not collect `executor-policy` sources.
+3. **Compose.** Compose each axis (§4.3.10.5).
+4. **Evaluate.** Evaluate sufficiency and conflicts on the composed result
+   (§4.3.10.6). A filled value is never rejected before composition. At the
+   executing agent, the evaluation includes the review configuration of every
+   post-execution mode of the composed oversight set (ARSIA-Actions.md §3.9.1).
+5. **Record.** Record the resolution (§4.3.10.7), whether the message is accepted or
+   rejected.
+
+##### 4.3.10.5 Per-axis composition
+
+**Defaults and declarations.** A filled value whose fill source is a default is not
+a declaration. A default that does not satisfy an unambiguous requirement is replaced
+by the required value, without a conflict. A default never becomes an obligation, and
+a value is never chosen for a restriction.
+
+**`oversight`.** The composed set is the filled mode, whatever its fill source —
+unless it is `"not_required"` — together with every mode that a requirement source
+demands. Restrictions are evaluated on the composed set: a restriction excluding
+`"not_required"` is satisfied when the set contains at least one other mode, including
+a valid mode filled from a profile default (for example `"required_before_execution"`
+from `MIFID-II`). When the set contains no such mode — no mode filled other than
+`"not_required"`, and no source demanding one — the restriction is unmet and the
+message is rejected (§4.3.10.6); a mode is never selected on the sender's behalf.
+There is no ordering among modes: a declared post-execution mode never cancels a
+requirement for prior approval, and when both are present both apply, each with the
+semantics of §4.3.6.5. Separately from sufficiency, an explicit `"not_required"`
+declaration conflicts with every requirement or restriction that demands oversight,
+and the message is rejected even if a source contributes a mode to the set.
+
+**Review configuration.** When the composed set contains `"required_within_24h"` or
+`"required_post_execution"` and the executing agent lacks an element of the review
+configuration that mode needs (ARSIA-Actions.md §3.9.1), the `oversight` axis has a
+conflict: its `status` is `"conflict"` and its `result` is `null`. The axis's
+`declared` and `fill` keep what the message declared and what was filled, with its
+fill source — a mode filled from a default stays a default and is never recorded as
+a declaration or as a requirement. The conflict item carries `declared` — the value
+the message declared, or `null` when `human_oversight` was omitted; `required` —
+`{"mode": <the post-execution mode>, "missing": <"review_endpoint" |
+"escalation_destination" | "post_execution_review_period">}`; and `sources` — the
+requirement sources that demanded the mode, empty when the mode is only a filled
+value.
+
+**`audit` and `explainability`.** A requirement of `true` replaces a `false` default.
+An explicit `false` declaration conflicts with it; on the `audit` axis the conflict
+is resolved by the Rule 7 override (`true`, with a `compliance_warning`), and on the
+`explainability` axis the message is rejected.
+
+**`retention`.** Retention requirements are floors on the same retained object. Each
+is compared by the instant it produces from that object's own retention anchor
+(§4.3.6.4.1); durations are never compared directly. A declared value that satisfies
+every floor is the composed retention. A declared value below a floor is rejected
+(Rule 4). When no value is declared, the composed retention is the floor whose
+`retained_until` is latest. When no value is declared and no floor applies, the
+composed retention is the platform default of ARSIA-State.md §7.3 (`P90D`), with fill
+source `platform-default`. Requirements that apply to different retained objects are
+not composed with each other. A rejected declaration is never applied: the audit
+record of the rejection is retained under the rule for `effective_retention`
+(ARSIA-State.md §7.1), which governs the retention of that evidence and is not an
+acceptance or correction of the rejected value.
+
+**`residency`.** Each restriction — a declared or filled `data_residency` and every
+residency requirement — is normalized to a set of ISO 3166-1 alpha-2 codes; a
+regional code is expanded to its member list (ARSIA-Routing.md §5.2), and the
+revision of that list is recorded. An absent value is *no restriction*, which is not
+the empty set. The composed result is the intersection of all restrictions; an empty
+intersection is a conflict. A state SET that declares `payload.args.data_residency`
+for an entry subject to ARSIA-State.md §8.3 rule 1 selects the zone of that entry
+within the composed result: the declared zone, normalized as above, MUST be a subset
+of the composed result, and a zone that is not is a conflict on this axis. It is
+never widened to, nor replaced by, the composed result.
+
+##### 4.3.10.6 Rejection and diagnostics
+
+A message that fails the evaluation is rejected with error code `"invalid_request"`
+(§11.2) in every case; the diagnostic is carried in `details`. Each failure has
+exactly one diagnostic, and the specific diagnostics of §4.3.8 take precedence over
+the generic one:
+
+| Failure | `details` diagnostic |
+|---------|----------------------|
+| Unknown profile in strict mode (Rule 1) | `unknown_profile: true` |
+| Personal data without legal basis (Rule 2) | `missing_legal_basis: true` |
+| High-risk oversight restriction unmet: absent, insufficient default or explicit `"not_required"` (Rule 3) | `high_risk_missing_oversight: true`, with `declared` and `sources` |
+| Declared retention below a floor (Rule 4) | `insufficient_retention: true`, with the members defined in Rule 4 |
+| Classification escalation (Rule 6) | `classification_escalation: true` |
+| Special-category data without an Art. 9(2) basis (Rule 8) | `sensitive_requires_art9_basis: true` |
+| Any other conflict between an explicit declaration and a requirement, an empty residency intersection, an entry zone outside the composed residency restriction (ARSIA-State.md §8.3), or a post-execution mode lacking its review configuration (§4.3.10.5) | `obligation_conflict: true`, with `axis`, `declared`, `required` and `sources` |
+
+The `details` object of each diagnostic MUST carry exactly the members its rule defines
+— the diagnostic member, with the value `true`, and the members listed for it above and
+in §4.3.8 — and MAY also carry `localized_description` (§11.1).
+`arsia-message.schema.json` defines each of these objects as `error-details-<diagnostic>`,
+with the diagnostic's underscores written as hyphens.
+
+When several failures apply, the reported diagnostic is the first in the order of
+the rules of §4.3.8, with `obligation_conflict` last; the provenance records every
+conflict found. Every rejection produced by this evaluation, for a message of any
+intent, MUST produce an audit record (ARSIA-State.md §7.1, `rejection_cause:
+"compliance"`) correlated with the rejected message, whatever value of
+`audit_required` that message declares.
+
+##### 4.3.10.7 Provenance
+
+The receiving agent MUST record the resolution, in the `obligation_resolution`
+member defined in ARSIA-State.md §7.1, on every audit record that State §7.1
+designates as covered for an accepted request, and on the audit record of every
+rejection. The record holds the resolution inline. It allows each axis to be rebuilt:
+the declared value, distinguishing omission from an explicit value; the default used
+and its source; each requirement with the identification of its source and, for a
+requirement derived from a fact, the fact and its evidence; the composed result,
+including accumulated oversight modes; and any override or conflict.
+
+Three situations are recorded distinctly and never by an invented value: an axis
+with **no value** (nothing declared or filled, and no requirement); an axis with **no
+obligation** (no requirement, whatever its value); and an axis whose **result was not
+obtained** because of a conflict. Conflicts raised by validation rules that have no
+composition axis (Rules 1, 2, 6 and 8) are recorded with the compliance sub-field or
+fact they concern instead of an axis; their diagnostics are unchanged.
+
+On records subject to the audit hash chain (ARSIA-State.md §7.2), the resolution is
+part of the committed record content. The retention fields of the record
+(`declared_retention`, `effective_retention`, `retention_source`, `retention_anchor`)
+are derived from the same resolution as defined in ARSIA-State.md §7.1, which also
+covers the retention of rejection records.
+
+The executing agent MUST also carry the resolution in the `obligation_resolution`
+member of the payload (§4.4.8) of the `pending_approval` it sends and of the
+`response` or `error` with which it reports the outcome of the action, so that its
+signed message records the effective requirements and their sources. The requester's
+envelope is never modified.
 
 ### 4.4 Payload Structure
 
@@ -1187,8 +1773,8 @@ contain additional fields depending on the message intent.
   own normative examples (`com.acme.billing/create-invoice` in ARSIA-Actions.md
   §2.1 and `com.example.notes/create/rollback` in ARSIA-Actions.md §4.2). The
   corrected pattern above is a strict superset of the earlier pattern — every
-  previously valid `payload.type` value remains valid. This is a text correction
-  only; the wire protocol version remains `1.0`.
+  previously valid `payload.type` value remains valid. The erratum was a text
+  correction only; it did not change the wire protocol version, then `1.0`.
 
 > **Informative note.** The `payload.type` format is distinct from the capability string
 > grammar defined in ARSIA-Actions.md §1.1. See that section for a comparison of the two
@@ -1199,11 +1785,20 @@ contain additional fields depending on the message intent.
 - **Type:** string
 - **OPTIONAL.**
 - **Format:** Major and minor version, dot-separated.
-- **Pattern:** `^\d+\.\d+$`
+- **Pattern:** `^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`
 - **Constraints:** The `version` field indicates the version of the payload schema
-  identified by `type`. When absent, the version is assumed to be the latest version
-  known to the receiving agent. Senders SHOULD include this field when communicating
-  with agents that may support multiple payload schema versions.
+  identified by `type`. **When absent, the version is exactly `"1.0"`** — the base
+  version of every payload type. (Draft-01's "latest version known to the receiving
+  agent" default was non-deterministic: two receivers knowing different versions
+  would execute different semantics for the same bytes; it is removed.) Senders
+  invoking any later payload version MUST declare it explicitly. The evolution
+  rules of ARSIA-Actions.md §2.4 — MAJOR/MINOR bump semantics, migration
+  coexistence, and the `not_implemented` + `supported_versions` error for
+  unsupported versions — apply uniformly to **every** payload type (actions,
+  receipts, events, notifications), not only to actions. Supported versions are
+  discoverable proactively via the ActionDescriptor's `supported_versions` field
+  (ARSIA-Actions.md §2.1) for actions, and via documentation for non-action
+  payload types.
 
 #### 4.4.3 `args` — Request Arguments
 
@@ -1252,7 +1847,7 @@ contain additional fields depending on the message intent.
 
 #### 4.4.7 Mutual Exclusivity of Content Fields
 
-Only one of `args`, `result`, `data`, or `error` SHOULD be present per message. The
+Exactly one of `args`, `result`, `data`, or `error` MUST be present per message. The
 correspondence between intent and content field is:
 
 | Intent               | Expected content field | Notes                        |
@@ -1264,9 +1859,30 @@ correspondence between intent and content field is:
 | `pending_approval`   | `args`                | Same as request              |
 | `approval_decision`  | `result`              | Approval or rejection result |
 
-Implementations SHOULD warn (via logging, not via protocol error) if more than one
-content field is present, but MUST process the field corresponding to the message
-intent and MUST ignore the others.
+A payload containing more than one content field is structurally invalid:
+implementations MUST reject it with error code `invalid_request`. This is a
+deliberate Draft-02 hardening — Draft-01's "warn and process the intent's field"
+rule made receivers diverge on which content they acted on while the message schema
+already rejected the combination; prose and schema now enforce the same hard rule.
+A payload with no content field at all is likewise rejected with
+`invalid_request`. `explanation` (ARSIA-Actions.md §5.2) and `obligation_resolution`
+(§4.4.8) are not content fields.
+
+#### 4.4.8 `obligation_resolution` — Executor Provenance
+
+- **Type:** object, as defined for the `obligation_resolution` member of
+  ARSIA-State.md §7.1.
+- **REQUIRED** on a `pending_approval` (ARSIA-Actions.md §3.2) and on the `response`
+  or `error` with which an executing agent reports the outcome of an action it
+  resolved (ARSIA-Actions.md §3.4, §3.7, §4.3), including the asynchronous terminal
+  result. OPTIONAL on other messages.
+- **Signature.** A message carrying `obligation_resolution` MUST be signed by the
+  executing agent, whatever its intent. Its receiver MUST verify that signature per
+  §5.2 before relying on the resolution, and MUST treat an unsigned or unverifiable
+  resolution as absent.
+- **Description:** The effective obligation resolution of the request (§4.3.10.7) as
+  computed by the executing agent, with its `executor-policy` sources. It is not a
+  content field and does not count towards §4.4.7.
 
 ### 4.5 Message Size Limits
 
@@ -1320,18 +1936,32 @@ message:
 envelope as a JSON-compatible object. This copy will be modified for signing; the
 original message is preserved.
 
-**Step 2: Remove the `security` field.** Delete the `security` field from the cloned
-object. If the `security` field is not present in the clone (because the message has
-not yet been signed), this step is a no-op. The `security` field is excluded from the
-signing input because it will contain the signature itself; including it would create
-a circular dependency.
+**Step 2: Populate `security` and remove only `sig`.** Set the `security` object's
+metadata fields in the clone — `alg`, `kid`, and, when used, `encrypted`,
+`enc_alg`, and `enc_method` — to their final values, then delete **only the
+`security.sig` property** from the clone. The rest of the `security` object remains
+present in the signing input: `alg`, `kid`, and the encryption metadata are
+integrity-protected by the signature, so they cannot be altered in transit without
+invalidating it. Only the signature value itself is excluded, because including it
+would create a circular dependency. The exclusion is precisely the removal of the
+`sig` property — not `sig: null`, not `sig: ""`, and not a partially rebuilt
+`security` object; every other property is byte-semantically present before
+canonicalization.
+
+*Draft-01 compatibility:* Draft-01 removed the entire `security` object from the
+signing input, leaving `alg` and `kid` malleable. A Draft-01 signature never
+verifies under the Draft-02 procedure and vice versa; verifiers MUST NOT fall back
+to the Draft-01 input on failure (§4.1.1 rule 6, §5.2).
 
 **Step 3: Canonicalize the remaining object.** Apply the JSON Canonicalization Scheme
 [RFC 8785] to the modified clone. This produces a deterministic byte sequence (a
 UTF-8 encoded string) that serves as the signing input. The JCS procedure:
 - Serializes the JSON value with no whitespace.
-- Orders object members lexicographically by their member names (Unicode code point
-  order).
+- Orders object members by their member names, recursively, comparing each name as
+  an array of UTF-16 code units treated as unsigned integers, independent of locale
+  settings ([RFC 8785] §3.2.3). This order differs from Unicode code point order when
+  member names contain characters outside the Basic Multilingual Plane (encoded as
+  surrogate pairs).
 - Represents numbers in their shortest form per ECMAScript rules.
 - Escapes string characters as required by [RFC 8785] §3.2.2.
 
@@ -1343,12 +1973,11 @@ algorithm produces a 64-byte signature value.
 without padding, as specified in [RFC 4648] §5. The resulting string is 86 characters
 long.
 
-**Step 6: Populate the `security` object.** Set the following fields in the message's
-`security` object:
-- `alg`: Set to `"EdDSA"`.
-- `kid`: Set to the key identifier of the signing key, as published in the sender's
-  JWKS endpoint (§7.3).
-- `sig`: Set to the base64url-encoded signature string from Step 5.
+**Step 6: Insert the signature.** Set `security.sig` in the actual message to the
+base64url-encoded signature string from Step 5. The `alg` and `kid` values in the
+message MUST be byte-identical to the values that were present in the signing input
+at Step 2 (`alg` = `"EdDSA"` for Ed25519; `kid` = the identifier of the signing key
+as published in the sender's JWKS endpoint, §7.3).
 
 #### Supported Algorithms
 
@@ -1384,7 +2013,55 @@ Receiving agents MUST verify digital signatures on all messages with `intent` va
 of `"request"`, `"response"`, `"pending_approval"`, and `"approval_decision"`.
 Signature verification on `"event"` messages is RECOMMENDED but not required, to
 accommodate high-throughput event streams where verification latency may be
-prohibitive. Signature verification on `"error"` messages is RECOMMENDED.
+prohibitive — except for compliance-relevant event payloads (breach notification,
+ICT incident, key revocation, on-wire audit events), which MUST be signed and
+verified per ARSIA-Identity.md §3.1. Signature verification on `"error"` messages
+is RECOMMENDED, and REQUIRED for an `error` that carries `obligation_resolution`
+(§4.4.8). Signature verification is also REQUIRED for the post-execution review
+events of ARSIA-Actions.md §3.9.3.
+
+#### Message Processing Pipeline (Normative Order)
+
+Signature verification sits inside a staged pipeline. **Pre-signature validation is
+limited to what a safe verification needs**; full schema, authorization, and
+compliance validation run only after the signature verifies. This bounds the work an
+unsigned attacker can trigger, avoids leaking semantic validation errors to
+unauthenticated senders, avoids rejecting forward-compatible messages prematurely,
+and ensures profile resolution never runs over unauthenticated input. The order is:
+
+1. Enforce transport size limits (§8.1, `payload_too_large`).
+2. Parse the JSON document. A recipient MAY limit the nesting depth of the documents
+   it parses ([RFC 8259] §9) and MUST reject a document that exceeds its limit with
+   error code `invalid_request`, in this step. The limit MUST NOT be lower than 32
+   levels. Each open object or array counts one level: the root container is level 1,
+   and scalar values add no level. *ARSIA profile:* [RFC 8259] permits depth limits;
+   the floor of 32 is an interoperability decision of this specification.
+3. Enforce I-JSON conformance ([RFC 7493] §2.1): the document is UTF-8, and no
+   member name or string value — written literally or as an escape, at any depth —
+   contains a surrogate code point outside a valid surrogate pair, or a
+   noncharacter.
+4. Reject documents containing duplicate object member names at any depth, compared
+   after escape processing ([RFC 7493] §2.3).
+5. Check the minimal presence and shape of the fields required to verify: `v`,
+   `from`, and the `security` object (`alg`, `kid`, `sig`) when required by the
+   intent.
+6. Select the version and signing profile from `v` (§4.1.1) — a v2 verification
+   failure is never retried under v1 rules.
+7. Reconstruct the signing input (Steps 3-4 below).
+8. Resolve the signing key (Step 2 below).
+9. Enforce algorithm coherence (Step 5 below).
+10. Verify the signature (Step 5 below).
+11. Only then: full schema and semantic validation of the envelope and payload.
+12. Token, capability, and compliance validation (§6.4, §4.3.8).
+13. Payload processing.
+
+A document that fails step 2, 3 or 4 MUST be rejected with error code
+`invalid_request` (§11.2). `NaN` and `Infinity` are not JSON and fail step 2. Passing
+steps 2–4 establishes only that the document is well-formed I-JSON text: it does not
+make the message valid, authenticated or authorized. Steps 2–4 add no limit on the
+magnitude or precision of JSON numbers; numbers remain subject to the RFC 8785
+canonicalization of step 7 and to the constraints of the fields that carry them
+(e.g. ARSIA-State.md §2.1.2).
 
 #### Verification Procedure (Normative)
 
@@ -1398,24 +2075,42 @@ produces an unexpected length, reject the message with error code `unauthorized`
 
 **Step 2: Resolve the public key.** Read the `security.kid` field from the message
 envelope. Resolve the corresponding public key by fetching the sender's JWKS endpoint
-(§7.3) — identified by the agent identifier in the `from` field — and locating the JWK
+(§7.3) at the origin resolved from the `from` agent identifier per §6.6 — and locating the JWK
 entry whose `kid` matches `security.kid`. If the key identifier cannot be resolved
 (sender's JWKS is unreachable, or no matching `kid` is found), reject the message with
 error code `unauthorized`. Implementations SHOULD cache JWKS responses according to
 the `Cache-Control` headers returned by the JWKS endpoint.
 
-**Step 3: Clone and strip.** Create a deep copy of the complete message envelope and
-remove the `security` field from the copy. This produces the same object that was used
-as signing input by the sender.
+**Step 3: Clone and strip only `sig`.** Create a deep copy of the complete message
+envelope and remove **only the `security.sig` property** from the copy — the
+`security` object itself, with `alg`, `kid`, and any encryption metadata, remains in
+place. This produces the same object that was used as signing input by the sender
+(§5.1 Step 2). Removing the whole `security` object (the Draft-01 procedure) yields
+a different input and MUST NOT be used, even as a fallback after failure.
 
 **Step 4: Canonicalize.** Apply the JSON Canonicalization Scheme [RFC 8785] to the
 modified clone, producing the canonical byte sequence.
 
-**Step 5: Verify.** Using the public key resolved in Step 2 and the algorithm
-identified by `security.alg`, verify the signature from Step 1 against the canonical
-byte sequence from Step 4. For Ed25519, use the Ed25519 verify function. For ES256,
-use ECDSA verify with P-256/SHA-256. For RS256, use RSASSA-PKCS1-v1_5 verify with
-SHA-256.
+**Step 5: Check algorithm coherence, then verify.** Before verifying:
+
+- `security.alg` MUST be in the implementation's algorithm allowlist (§5.1
+  Supported Algorithms); unknown or disallowed algorithms MUST be rejected with
+  `unauthorized`.
+- `security.alg` MUST be compatible with the resolved key's type (`kty`/`crv` from
+  the JWK): `EdDSA` requires OKP/Ed25519, `ES256` requires EC/P-256, `RS256`
+  requires RSA. The verification algorithm is never selected from untrusted input
+  alone — it is the intersection of the declared `alg`, the allowlist, and the
+  resolved key's type; any mismatch MUST be rejected with `unauthorized`.
+- The `security.kid` MUST identify a key belonging to `message.from` (the agent-id
+  prefix of the `kid` equals `from`, and the key is published in that agent's
+  JWKS).
+
+Then, using the public key resolved in Step 2, verify the signature from Step 1
+against the canonical byte sequence from Step 4. For Ed25519, use the Ed25519
+verify function. For ES256, use ECDSA verify with P-256/SHA-256. For RS256, use
+RSASSA-PKCS1-v1_5 verify with SHA-256. Note that `alg`, `kid`, and the encryption
+metadata are themselves part of the verified bytes (§5.1 Step 2): a signature that
+verifies proves those fields are the ones the sender signed.
 
 **Step 6: Accept or reject.** If verification succeeds, proceed with message
 processing. If verification fails, the receiving agent MUST reject the message with
@@ -1427,16 +2122,50 @@ implementation SHOULD log the failure with sufficient detail for operational deb
 #### Verification Caching
 
 Implementations MAY cache the result of JWKS lookups and public key resolution to
-avoid repeated network requests. Cached JWKS entries MUST be refreshed:
-- When a `kid` is encountered that is not present in the cached JWKS.
-- When the cached JWKS's `Cache-Control` max-age has expired.
-- At least once every 24 hours, regardless of cache headers.
+avoid repeated network requests. Caching interacts with key revocation: a
+compromised key continues to produce VALID signatures, so a refresh triggered only
+by verification failure never fires for exactly the keys that matter most. The
+following rules bound the exposure window:
+
+- **Maximum cache lifetime.** Cached JWKS entries MUST be refreshed when a `kid`
+  is encountered that is not present in the cached JWKS, when the cached JWKS's
+  `Cache-Control` max-age has expired, and in any case at least once every
+  **3600 seconds** — the JWKS endpoint's `max-age` ceiling (§7.3). (Draft-01
+  stated both 1 h and 24 h bounds; 3600 s is the single normative ceiling, and it
+  is also the worst-case revocation propagation delay for polling-only
+  recipients.)
+- **Revocation signal.** Removal of a key from the published JWKS is the
+  authoritative revocation signal (ARSIA-Identity.md §2.5). After a recipient
+  refreshes and no longer finds a `kid`, signatures by that key MUST be rejected —
+  including for messages already queued but not yet verified.
+- **Emergency rotation.** On compromise, the agent MUST remove the key
+  immediately, publish the successor key, and SHOULD additionally emit a signed
+  `event` with payload type `arsiaprotocol.identity/key-revocation`
+  (ARSIA-Identity.md §2.5) to its known counterparties, naming the revoked `kid` and
+  the effective instant. Recipients that authenticate this event
+  (ARSIA-Identity.md §2.5) MUST invalidate the cached key at once rather than waiting
+  for the next refresh.
+- **Stale-key behaviour.** A verification performed against a cached key is only
+  as fresh as the cache; implementations MUST record, in the audit record of a
+  compliance-relevant message whose signature they verified, the `kid` of the
+  verifying key (`verified_kid`) and the instant of the JWKS fetch that supplied that
+  key (`jwks_fetched_at`) — the fetch instant, also when the key was served from the
+  cache, never the instant of verification or of the record (ARSIA-State.md §7.1) —
+  so that post-incident review can bound which acceptances predate revocation
+  awareness. A record of a message whose signature was not verified, or failed
+  verification, carries neither.
+- **Compromise-window accounting.** Operators MUST treat all signatures produced
+  by a compromised key as invalid from the compromise instant
+  (ARSIA-Identity.md §2.5, §7.3): acceptance during the propagation window does
+  not legitimise them, and the audit trail (previous rule) identifies the affected
+  messages for remediation.
 
 ### 5.3 Payload Encryption (Optional)
 
 ARSIA supports optional payload encryption for messages that carry sensitive content
 requiring confidentiality beyond what TLS provides (e.g., end-to-end encryption
-through compliance brokers).
+through compliance brokers). Any message may carry an encrypted payload, error
+messages included.
 
 When payload encryption is enabled, the `security.encrypted` field MUST be set to
 `true`, and the `security.enc_alg` and `security.enc_method` fields MUST be present.
@@ -1471,9 +2200,24 @@ Recipients receiving a message where `security.encrypted` is `true`:
    encrypted payload string).
 2. MUST then decrypt the `payload` JWE string using their private encryption key and
    the algorithm specified in `security.enc_alg` and `security.enc_method`.
-3. MUST parse the decrypted plaintext as a JSON object conforming to §4.4.
-4. If decryption fails, the recipient MUST reject the message with error code
-   `unauthorized` (§11.2).
+3. MUST parse the decrypted plaintext under the rules of §5.2 steps 2–4 and MUST
+   validate the **decrypted view** of the message: a copy of the received envelope in
+   which `payload` is the decrypted object and `security.encrypted` is taken as
+   `false`. Every requirement that applies to an unencrypted message applies to that
+   view, among them the payload structure of §4.4, the requirements of the message's
+   `intent` and `payload.type`, and the error structure of §11.1 when `intent` is
+   `"error"`. Encryption exempts no requirement on the payload. The view exists only
+   for this validation: the received envelope is unchanged; the signature is verified
+   over the received envelope alone (step 1), never over the view; `payload_hash` and
+   `plaintext_hash` are computed as §5.3.1 specifies; and audit records document the
+   received envelope. Once the validation has succeeded the recipient processes the
+   decrypted payload, and its `type` is the `payload.type` that scopes an idempotency
+   key (§10.2 item 1).
+4. If decryption fails — the `payload` is not a well-formed JWE, its protected header
+   does not match `security.enc_alg` and `security.enc_method`, or key agreement or
+   authenticated decryption fails — the recipient MUST reject the message with error
+   code `unauthorized` (§11.2). If decryption succeeds and the plaintext fails step 3,
+   the recipient MUST reject the message with error code `invalid_request`.
 
 #### Encryption Algorithms
 
@@ -1511,14 +2255,20 @@ contains the hash of the plaintext.
 **Dispute resolution.** In the event of a dispute over the content of an encrypted
 message:
 
-1. Both parties export their signed audit records.
-2. `payload_hash` values MUST match — they prove the same ciphertext was
-   transmitted and received.
-3. `plaintext_hash` values, if both present and matching, prove consensus on the
-   plaintext content.
-4. If `plaintext_hash` values diverge, the Ed25519 signature on each audit record
-   establishes which party's record is authentic, without requiring a trusted third
-   party.
+1. Both parties export their audit records for the message, with the chain evidence
+   their conformance level provides (ARSIA-State.md §7.2).
+2. Matching `payload_hash` values show that the records identify the same ciphertext,
+   subject to the hash's collision resistance. They do not, by themselves, prove
+   transmission or receipt.
+3. `plaintext_hash` values, if both present and matching, show that both parties
+   recorded the same plaintext.
+4. If `plaintext_hash` values diverge, the records alone do not establish which is
+   authentic: audit records are not individually signed, and a chain shows only what
+   ARSIA-State.md §7.2 states. The sender's signature authenticates the bytes the
+   sender signed, the JWE string included (§5.3), and authenticated decryption lets a
+   party holding the decryption key verify the plaintext that corresponds to it.
+   Neither operation authenticates the recipient's record or proves that the recipient
+   received the message.
 
 ---
 
@@ -1549,12 +2299,29 @@ The following claim is OPTIONAL:
 | Claim   | Type    | Description                                              | Required |
 |---------|---------|----------------------------------------------------------|----------|
 | `cnf`   | object  | Confirmation claim for proof-of-possession per [RFC 9449]. | OPTIONAL |
+| `arsia_oversight` | object | Oversight requirement of the gateway CapabilityPolicy (ARSIA-Identity.md §9.1). REQUIRED when `scope` includes a capability that policy marks `oversight_required`. | OPTIONAL |
+
+**`arsia_oversight`.** An object with three members: `requirement` — the mode the
+policy demands, `"required_before_execution"`; `capabilities` — the exact capability
+strings of `scope` subject to it; and `policy` — its identification: `issuer` (the
+agent-id of the gateway that applied it), `version` (its `policy_version`) and
+`sha256` (the SHA-256 of its RFC 8785 form). A token whose scope includes a
+capability under that requirement MUST carry the claim listing it. A token issued in
+exchange for another (ARSIA-Identity.md §9.1) MUST carry, for every capability of its
+scope that the original claim lists, the same `requirement` and `policy`. A reduced
+scope reduces `capabilities` and never removes the requirement of a remaining
+capability.
 
 The `sub` claim MUST match the `from` field of any message presented with this token.
 The `aud` claim MUST match the `to` field of any message presented with this token.
 The `scope` claim MUST contain, as a space-separated string, capability identifiers
 that cover all capabilities listed in the `capabilities` field of any message presented
 with this token.
+
+The `scope` value follows [RFC 6749] §3.3: one or more scope tokens separated by
+exactly one space (U+0020), with no leading or trailing space. A scope token is one or
+more visible ASCII characters other than `"` and `\` (%x21 / %x23-5B / %x5D-7E). The
+same grammar applies to the `scope` of a token request and of a token response (§6.2).
 
 Token lifetime SHOULD be short — a maximum of 3600 seconds (1 hour) is RECOMMENDED.
 For high-risk compliance profiles, a maximum of 300 seconds (5 minutes) is
@@ -1677,12 +2444,18 @@ Authorization: DPoP eyJhbGciOiJFZERTQSIs...
 DPoP: eyJ0eXAiOiJkcG9wK2p3dCIs...
 ```
 
-4. The receiving agent verifies:
-   - The DPoP proof JWT signature.
-   - The `jkt` in the token's `cnf` claim matches the DPoP proof's signing key.
-   - The `htm` and `htu` claims in the DPoP proof match the HTTP method and URL.
-   - The `iat` claim is within the clock skew tolerance (±300 seconds).
-   - The `jti` claim has not been seen before (replay protection).
+4. The receiving agent MUST verify the DPoP proof as specified in ARSIA-Identity.md
+   §3.3 — the checks of [RFC 9449] §4.3, among them that `ath` equals the
+   base64url-encoded SHA-256 hash of the presented access token and that the key
+   bound by the token's `cnf.jkt` is the proof's key, together with the restrictions
+   of the ARSIA profile (EdDSA, `htm: POST`, the acceptance window of §8.3,
+   single-use `jti`) — and MUST reject a request whose proof fails verification as
+   specified there: with error code `unauthorized`, or, under its nonce-challenge
+   exception, with the nonce challenge. A receiving agent MAY require a
+   server-provided nonce (ARSIA-Identity.md §3.3).
+
+A receiving agent MUST NOT accept a DPoP-bound token presented under the `Bearer`
+scheme (ARSIA-Identity.md §3.3).
 
 Implementations SHOULD use DPoP for proof-of-possession security, especially when
 the compliance profile requires high-risk controls.
@@ -1697,24 +2470,34 @@ message. The enforcement procedure is as follows:
 2. **Verify the token signature** using the Authorization Server's public key.
 
 3. **Validate standard JWT claims:**
-   - `exp` MUST be in the future (with clock skew tolerance of ±300 seconds).
-   - `iat` MUST be in the past (with clock skew tolerance).
+   - `iss` MUST exactly match a trusted issuer in the agent's issuer trust
+     configuration (§6.5); the signing key MUST be resolved from that issuer's
+     configured key origin.
+   - `exp` MUST be in the future (with the clock skew tolerance of §8.3 — ±300
+     seconds by default, or the applicable compliance profile's
+     `clock_skew_seconds`).
+   - `iat` MUST be in the past (with the same clock skew tolerance).
    - `sub` MUST equal the message's `from` field.
-   - `aud` MUST equal the message's `to` field (the receiving agent's own identifier).
+   - `aud` MUST equal the message's `to` field (the receiving agent's own
+     identifier), and MUST be within the audience policy configured for the issuer
+     (§6.5).
 
-4. **Extract the granted scope** from the token's `scope` claim. Parse the
-   space-separated string into a set of capability strings.
+4. **Extract the granted scope** from the token's `scope` claim. The value MUST
+   conform to the grammar of §6.1 as a whole; a token whose `scope` does not conform
+   MUST be rejected with error code `unauthorized` (§11.2) before the value is split.
+   Other white space MUST NOT be normalised into separators. Split the conforming
+   value at its single spaces into a set of capability strings.
 
 5. **Compare against required capabilities.** For each capability listed in the
    message's `capabilities` array (§4.2.3), verify that the granted scope set
-   contains a matching capability string. Matching is exact string comparison (no
-   wildcards, no hierarchical expansion).
-
-> **Note (informative).** This exact-match rule applies to
-> the `capabilities` field in the message envelope.
-> Wildcard expansion for access token scopes is defined in
-> ARSIA-Actions.md §1.2 and operates at the authorization
-> layer, not at message validation.
+   satisfies it per the **capability matching algorithm of ARSIA-Actions.md §1.2**,
+   which is the single normative matching rule for this comparison: a scope entry
+   satisfies a requested capability by exact string match, or by single-trailing
+   wildcard expansion (`prefix.*`) for capabilities outside the reserved
+   `arsiaprotocol.` namespace. Reserved (`arsiaprotocol.`) capabilities are
+   satisfied ONLY by an exact scope entry — wildcard expansion never applies to the
+   reserved namespace. Requested capabilities are always concrete (§4.2.3);
+   wildcards appear only in token scopes.
 
 6. **Accept or reject:**
    - If all required capabilities are present in the granted scope: proceed with
@@ -1723,6 +2506,7 @@ message. The enforcement procedure is as follows:
      `forbidden` (§11.2). The error response MUST include the following fields in
      `payload.error.details`:
 
+     <!-- example: arsia-message.schema.json#/$defs/error-details-forbidden -->
      ```json
      {
        "required_capabilities": ["com.example.notes.read", "com.example.notes.write"],
@@ -1735,7 +2519,80 @@ message. The enforcement procedure is as follows:
      that were present in the token's scope. This information helps the requesting
      agent or its operator diagnose the authorization failure.
 
+**Oversight claim.** When the token carries `arsia_oversight`, the executing agent
+supplies to the effective obligation resolution (§4.3.10.4, step 2) one
+`executor-policy` requirement demanding the claim's `requirement` for each capability
+of the message's `capabilities` listed in the claim, before any effect of the action.
+A token that lacks the claim for a capability that the onboarding decision bound to
+it lists in `oversight_required` is handled per ARSIA-Identity.md §7.7.
+
 ---
+
+### 6.5 Authorization Server Trust
+
+Verifying a token signature with a key published by the token's own issuer proves
+only self-consistency — it does not establish that the issuer is entitled to
+authorise anything. A receiving agent MUST therefore maintain an explicit **issuer
+trust configuration** and MUST evaluate every access token against it. For each
+trusted Authorization Server, the configuration records at minimum:
+
+1. **Issuer identifier** — the exact value expected in the token's `iss` claim.
+2. **Key origin** — the JWKS endpoint (or pinned keys) for this issuer, obtained
+   from explicit configuration or from the issuer's authorization-server metadata
+   [RFC 8414] retrieved over TLS from the configured issuer origin. Keys MUST NOT
+   be resolved from any URL carried inside the token itself.
+3. **Audience policy** — which of the recipient's own identifiers this issuer is
+   trusted to audience tokens for.
+4. **Allowed algorithms** — the signature algorithms accepted from this issuer.
+
+Token validation (§6.4 step 3) MUST include: the token's `iss` claim MUST exactly
+match a configured trusted issuer, and the signing key MUST be resolved from that
+issuer's configured key origin. A token whose `iss` is not in the trust
+configuration MUST be rejected with error code `unauthorized` — regardless of
+whether its signature verifies against any published key. If the configured key
+origin is unreachable and no valid cached keys are available, the agent MUST fail
+closed (reject with `unauthorized`); it MUST NOT fall back to keys from any other
+source. How the trust configuration is provisioned (static configuration,
+onboarding per ARSIA-Identity.md §7, or an operator-run registry) is
+deployment-specific, but it MUST be provisioned out-of-band from the messages being
+validated, over an authenticated channel. Key caching, revocation, and rotation
+interact with this configuration as specified in §7.3 and ARSIA-Identity.md §2.
+
+### 6.6 Agent Identifier Resolution
+
+Signature verification (§5.2), discovery (§7.1), and message delivery (§9.1) all
+require mapping an agent identifier (`agent:acme.billing`) to an **origin** — the
+`https` base URL that hosts that agent's `/.well-known/arsia` document, JWKS
+endpoint, and inbox. The `agent:` identifier is not a hostname, and the ARSIA wire
+protocol does not embed origins in identifiers. Resolution is therefore an explicit
+mapping with the following normative minimum requirements:
+
+1. **Mapping source.** Each deployment maintains an agent directory mapping
+   agent-ids to origins. Entries are provisioned by explicit configuration, by the
+   onboarding flow (ARSIA-Identity.md §7 — the gateway learns and records the
+   agent's origin), or by an operator-run directory service. Every entry MUST be
+   obtained over an authenticated TLS channel from a source the operator trusts,
+   out-of-band from the messages being validated.
+2. **Determinism.** For a given agent-id, resolution MUST be deterministic within a
+   deployment: one agent-id maps to exactly one origin at any time. Implementations
+   MUST NOT derive origins heuristically from the identifier's segments (e.g.
+   guessing DNS names from the org segment).
+3. **Consistency check.** The discovery document served at the resolved origin MUST
+   declare the same `agent_id` (§7.1); on mismatch, the resolution entry MUST be
+   treated as invalid and the message rejected with `unauthorized`.
+4. **Failure behavior.** A message whose `from` agent-id cannot be resolved MUST
+   NOT be accepted on the strength of an unverifiable signature: the receiving
+   agent MUST reject it with error code `unauthorized` (verification requires the
+   sender's keys, which require resolution). Resolution failures for the `to` side
+   (delivery) surface as `service_unavailable` per §11.2.
+5. **Caching.** Resolution entries MAY be cached; cached entries MUST be refreshed
+   or revalidated at least as often as the JWKS caching rules of §7.3 require, and
+   MUST be invalidated when onboarding revocation (ARSIA-Identity.md §7) removes
+   the agent.
+
+This minimal mechanism is deliberately registry-based. A future revision MAY add a
+standardised DNS-based convention; any such addition will be additive and MUST NOT
+weaken requirements 2-4.
 
 ## 7. Discovery
 
@@ -1764,14 +2621,14 @@ fields:
 | `agent_id`                      | string   | The agent's identifier (§3).                   |
 | `name`                          | string   | Human-readable display name of the agent.      |
 | `version`                       | string   | The agent's software version (e.g., `"2.1.0"`). |
-| `protocol_version`              | string   | The ARSIA protocol version supported (e.g., `"1.0"`). |
+| `protocol_version`              | string   | The ARSIA protocol version supported (e.g., `"2.0"`). |
 | `inbox`                         | string   | The absolute URL of the agent's inbox endpoint (§8.1). |
 | `jwks`                          | string   | The absolute URL of the agent's JWKS endpoint (§7.3). |
 | `capabilities_supported`        | array    | Array of capability strings that this agent accepts. |
 | `max_message_bytes`             | integer  | Maximum message size in bytes that this agent accepts. |
 | `request_timeout_ms`            | integer  | Maximum time in milliseconds that this agent will spend processing a request before timing out. |
-| `server_min`                    | string   | Minimum ARSIA protocol version this agent supports (e.g., `"1.0"`). |
-| `server_max`                    | string   | Maximum ARSIA protocol version this agent supports (e.g., `"1.0"`). |
+| `server_min`                    | string   | Minimum ARSIA protocol version this agent supports (e.g., `"2.0"`). |
+| `server_max`                    | string   | Maximum ARSIA protocol version this agent supports (e.g., `"2.0"`). |
 
 #### Optional Fields
 
@@ -1780,6 +2637,8 @@ fields:
 | `features`                      | object   | Feature flags indicating optional protocol support. |
 | `rate_limits`                   | object   | Rate limiting parameters.                      |
 | `compliance_profiles_supported` | array    | Array of compliance profile name strings.      |
+| `iso4217_edition` | string   | OPTIONAL. Edition/date of the ISO 4217 currency catalog used for fixed-scale amount validation (ARSIA-Assets.md §3.1.1), e.g. `"ISO4217:2024-06"`. The receiver's declared edition governs validation on receipt. |
+| `strict_compliance` | boolean | OPTIONAL (default `false`). Announces strict compliance mode (§4.3.8 Rule 1): unknown profiles rejected rather than defaulted. Informative for senders; the receiving agent's configuration governs. |
 
 The `features` object, when present, contains:
 
@@ -1819,12 +2678,13 @@ The discovery endpoint SHOULD set the following HTTP response headers:
 
 #### Example Discovery Response
 
+<!-- example: arsia-discovery-response.schema.json -->
 ```json
 {
   "agent_id": "agent:acme.billing",
   "name": "Acme Billing Service",
   "version": "2.1.0",
-  "protocol_version": "1.0",
+  "protocol_version": "2.0",
   "inbox": "https://billing.acme.example/v1/arsia/inbox",
   "jwks": "https://billing.acme.example/.well-known/arsia/jwks.json",
   "capabilities_supported": [
@@ -1847,8 +2707,8 @@ The discovery endpoint SHOULD set the following HTTP response headers:
     "EU-AI-ACT-HIGH-RISK",
     "MIFID-II"
   ],
-  "server_min": "1.0",
-  "server_max": "1.0"
+  "server_min": "2.0",
+  "server_max": "2.0"
 }
 ```
 
@@ -1894,6 +2754,7 @@ sending agent SHOULD be prepared to handle a `pending_approval` response.
 
 #### Example Capability Discovery Response
 
+<!-- example: arsia-capability-descriptor.schema.json @/* -->
 ```json
 [
   {
@@ -1938,8 +2799,8 @@ Each Ed25519 public key is represented as a JWK with the following fields:
 | `x`   | string | Base64url-encoded 32-byte public key (no padding). | REQUIRED |
 | `use` | string | `"sig"` for signing keys.                      | REQUIRED |
 
-The `kid` (key identifier) MUST follow the pattern `{agent-id}#{keyN}`,
-where `{agent-id}` is the agent's full identifier (§3) and `{keyN}` is a sequential
+The `kid` (key identifier) MUST follow the pattern `{agent-id}#{key-index}`,
+where `{agent-id}` is the agent's full identifier (§3) and `{key-index}` is a short alphanumeric identifier (`[a-zA-Z0-9][a-zA-Z0-9_-]*`, ARSIA-Identity.md §2.2) — sequential labels like `key1` and period labels like `2026q1` are both valid; it is NOT restricted to a sequential
 key label. For example:
 
 ```
@@ -2002,6 +2863,7 @@ rules govern key rotation:
 
 #### Example JWKS Response
 
+<!-- example: arsia-jwk-entry.schema.json @/keys/* -->
 ```json
 {
   "keys": [
@@ -2048,22 +2910,28 @@ envelope and the `server_min` and `server_max` fields in the discovery response.
    - `v` against its own supported range (`server_min` through `server_max`).
    - If `min_v` is present, checks that its own `server_max` ≥ `min_v`.
 
-3. **Negotiation succeeds** if and only if both conditions hold:
-   - `server_min` ≤ `v` (the recipient supports the sender's version or an earlier
-     version in the same range).
-   - `min_v` ≤ `server_max` (the recipient's maximum version meets the sender's
-     minimum requirement). If `min_v` is absent, this condition is trivially
-     satisfied.
+3. **Negotiation succeeds** if and only if all three conditions hold:
+   - **Lower bound:** `server_min` ≤ `v`.
+   - **Upper bound:** `v` ≤ `server_max`, or `v` has the same major version as
+     `server_max` and a newer minor version — such a `v` satisfies the upper bound,
+     because a newer minor version within a supported major version is accepted
+     under the major-version compatibility rules (§4.1.1 rules 2-3). A `v` whose
+     major version differs from that of `server_max` does not satisfy the upper
+     bound (§4.1.1 rule 6).
+   - **Sender minimum:** `min_v` ≤ `server_max` (the recipient's maximum version
+     meets the sender's minimum requirement). If `min_v` is absent, this condition
+     is trivially satisfied.
 
-4. **Negotiation fails** if either condition is violated. The recipient MUST respond
+4. **Negotiation fails** if any of these conditions is violated. The recipient MUST respond
    with error code `not_implemented` (§11.2) and MUST include the following fields in
    `payload.error.details`:
 
+   <!-- example: arsia-message.schema.json#/$defs/error-details-not-implemented -->
    ```json
    {
      "supported_versions": {
        "min": "1.0",
-       "max": "1.0"
+       "max": "2.0"
      },
      "requested_version": "2.0",
      "requested_min_version": "1.5"
@@ -2106,7 +2974,7 @@ Messages are delivered to the recipient's inbox via HTTP POST:
 ```http
 POST /v1/arsia/inbox HTTP/2
 Host: billing.acme.example
-Content-Type: application/arsia+json; v=1
+Content-Type: application/arsia+json; v=2
 Authorization: Bearer eyJhbGciOiJFZERTQSIs...
 Idempotency-Key: acme-billing-inv-20260324-001
 X-Request-Priority: 7
@@ -2120,7 +2988,7 @@ X-Request-Priority: 7
 is advertised in the discovery metadata (§7.1). The path includes a version prefix
 (`/v1/`) to support future incompatible path changes.
 
-**Content-Type:** `application/arsia+json; v=1`. The media type is
+**Content-Type:** `application/arsia+json; v=2`. The media type is
 `application/arsia+json` (§14.1) with a required `v` parameter indicating the major
 protocol version. Implementations MUST reject requests with an unsupported Content-Type
 with HTTP status 415 (Unsupported Media Type).
@@ -2145,13 +3013,14 @@ When the receiving agent processes the request synchronously:
 
 ```http
 HTTP/2 200 OK
-Content-Type: application/arsia+json; v=1
+Content-Type: application/arsia+json; v=2
 
 {ARSIA response envelope as JSON body}
 ```
 
 The response body MUST be a valid ARSIA message envelope with `intent` set to
-`"response"`, `"error"`, or `"pending_approval"`, and `correlation_id` set to the
+`"response"`, `"error"`, or `"pending_approval"`, with `correlation_id` and
+`root_request_id` (§4.2.4) set to the
 `id` of the request message.
 
 #### Response — Asynchronous
@@ -2166,7 +3035,21 @@ Retry-After: 5
 ```
 
 The `Location` header provides a URL where the sender can poll for the eventual
-response. The `Retry-After` header indicates the suggested interval (in seconds)
+response.
+
+> **Relationship to Actions §4.3 (`status_url`).** The protocol defines exactly one
+> asynchronous pattern with two equivalent surfaces: the transport surface (this
+> section — HTTP 202 + `Location`) and the envelope surface
+> (ARSIA-Actions.md §4.3 — an immediate `response` whose `payload.result` carries
+> `status_url`). When a receiving agent responds asynchronously over HTTP it MUST
+> use 202 + `Location`; it MAY additionally include the envelope-level `response`
+> with `status_url`, and when it does the two URLs MUST be identical. Over
+> transports without HTTP status semantics (WebSocket, §8.2), the envelope surface
+> is the only one and MUST be used. The two surfaces are the same mechanism —
+> implementations MUST NOT treat them as alternative protocols with different
+> semantics.
+
+The `Retry-After` header indicates the suggested interval (in seconds)
 between polling attempts.
 
 The status endpoint MUST return:
@@ -2226,6 +3109,7 @@ sending any ARSIA messages:
 
 **Step 1:** Client sends an authentication frame:
 
+<!-- example: arsia-websocket-frame.schema.json -->
 ```json
 {
   "type": "auth",
@@ -2240,6 +3124,7 @@ prefix).
 
 On success:
 
+<!-- example: arsia-websocket-frame.schema.json -->
 ```json
 {
   "type": "auth_ok",
@@ -2249,6 +3134,7 @@ On success:
 
 On failure:
 
+<!-- example: arsia-websocket-frame.schema.json -->
 ```json
 {
   "type": "auth_error",
@@ -2267,6 +3153,7 @@ envelopes as JSON text frames. Binary frames MUST NOT be used for ARSIA messages
 
 The client MUST send a heartbeat frame every 30 seconds to maintain the connection:
 
+<!-- example: arsia-websocket-frame.schema.json -->
 ```json
 {
   "type": "ping"
@@ -2275,6 +3162,7 @@ The client MUST send a heartbeat frame every 30 seconds to maintain the connecti
 
 The server MUST respond within 5 seconds:
 
+<!-- example: arsia-websocket-frame.schema.json -->
 ```json
 {
   "type": "pong"
@@ -2361,11 +3249,15 @@ exceed 300 seconds — compliance profiles can only tighten the tolerance, never
 it. This tolerance applies to:
 
 - The `ts` field (§4.1.3): A message with a `ts` that differs from the recipient's
-  current time by more than 300 seconds MAY be rejected.
+  current time by more than the tolerance MAY be rejected. The `ts` of a terminal
+  result retrieved from `result_url` is not compared with the current time
+  (ARSIA-Actions.md §4.3): such a result is a persisted, authenticated result whose
+  `ts` records the execution instant. This exempts no other message and does not
+  widen the tolerance.
 - The `expires_at` field (§4.2.2): A message is considered expired when the
-  recipient's current time exceeds `expires_at` + 300 seconds.
-- Access token `exp` and `iat` claims (§6.1): Token validation applies the same
-  ±300-second tolerance.
+  recipient's current time exceeds `expires_at` + the tolerance.
+- Access token `exp` and `iat` claims (§6.1) and DPoP proof `iat` (§6.3): Token and
+  proof validation apply the same tolerance.
 
 When a compliance profile specifies `clock_skew_seconds`, the profile-specific tolerance
 replaces the 300-second default for all timestamp validation listed above. For example, a
@@ -2441,10 +3333,16 @@ When a message envelope contains a `compliance.data_residency` value:
    residency zone. The sending agent MUST NOT send the message directly to the
    recipient, even if direct connectivity is available.
 
-2. **Broker capability.** A Compliance Broker is an ARSIA-conformant agent that
-   declares the capability `arsiaprotocol.broker.relay` in its discovery metadata (§7.1). The
-   `arsiaprotocol.broker.relay` capability indicates that the agent is authorised to receive
-   messages destined for other agents and relay them to the final recipient.
+2. **Broker capability and dual authorization.** A Compliance Broker is an
+   ARSIA-conformant agent that declares the capability `arsiaprotocol.broker.relay`
+   in its discovery metadata (§7.1) — the broker-only role capability. Senders never
+   hold `broker.relay`; a sender is authorised to *use* a broker by the delegable
+   capability `arsiaprotocol.broker.use` (ARSIA-Actions.md §1.4). The sender's
+   end-to-end token (audienced to the final recipient and hash-bound to the
+   envelope via `authorization`, §4.3.9) travels with the message; the broker
+   authenticates itself to the recipient with a signed relay attestation. The full
+   executable flow is defined in ARSIA-Routing.md §1.2.2/§2.3, and the recipient's
+   token validation (§6.4) is identical for direct and brokered delivery.
 
 3. **Envelope integrity.** Brokers MUST NOT modify the contents of the message
    envelope in any way. The message forwarded by the broker to the recipient MUST be
@@ -2453,10 +3351,14 @@ When a message envelope contains a `compliance.data_residency` value:
    end-to-end — the recipient verifies the signature against the sender's public key,
    not the broker's.
 
-4. **Audit obligation.** Brokers MUST append an audit record for every message they
-   relay. The audit record MUST include at minimum: the message `id`, `from`, `to`,
-   `ts`, the broker's own agent identifier, the relay timestamp, and the data
-   residency zone. The audit record format is defined in ARSIA-State.md §7.
+4. **Audit and attestation obligation.** Brokers MUST attach a signed relay
+   attestation to every forwarded message and MUST append an `ArsiaAuditRecord`
+   with `event_type: "broker_relay"` for every message they receive for relay,
+   including messages they do not forward (ARSIA-Routing.md §7.3 Rule 7), including
+   at minimum: the message `id`, `from`, `to`, `ts`, the broker's own agent
+   identifier, the relay timestamps, and the data residency zone
+   (ARSIA-Routing.md §7.4; ARSIA-State.md §7). Recipients of residency-constrained
+   messages MUST require and verify the attestation (ARSIA-Routing.md §7.4.1).
 
 5. **Broker discovery.** Sending agents discover available brokers by querying:
 
@@ -2468,6 +3370,7 @@ When a message envelope contains a `compliance.data_residency` value:
    registry, the sender's own organisation, or a third-party broker directory). The
    response is a JSON array of `BrokerEntry` objects (ARSIA-Routing.md §7.2):
 
+   <!-- example: arsia-broker-entry.schema.json @/* -->
    ```json
    [
      {
@@ -2490,6 +3393,7 @@ When a message envelope contains a `compliance.data_residency` value:
    agent MUST return an error to its caller with error code `service_unavailable`
    (§11.2) and the following details:
 
+   <!-- example: arsia-message.schema.json#/$defs/error-details-service-unavailable-residency -->
    ```json
    {
      "data_residency_violation": true,
@@ -2532,7 +3436,7 @@ A -> Local Broker -> Cross-Org Broker -> B
 
 A multi-hop topology for cross-organisational communication where both organisations
 operate their own broker infrastructure. The federated topology is OPTIONAL and is
-**out of scope for ARSIA v1.0**. Future versions of this specification may define the
+**out of scope for ARSIA v2.0**. Future versions of this specification may define the
 federated topology in ARSIA-Routing.md.
 
 ### 9.4 Topology Determination Procedure
@@ -2611,54 +3515,112 @@ Idempotency keys may be provided in two locations:
 Receiving agents that support idempotency — which is REQUIRED for Core conformance
 (§12.1) — MUST implement the following storage behaviour:
 
-1. When a message with an idempotency key is received and processed successfully, the
-   server MUST store the association between the idempotency key (scoped to the
-   `from`, `to`, `payload.type` tuple) and the complete response envelope.
+1. **Reservation.** After the verifications that precede processing (§5.2, §6, and the
+   decryption procedure of §5.3 for an encrypted payload) and before any effect of
+   processing a message whose envelope carries `idempotency.key` (§4.3.2), the server
+   MUST atomically reserve the key, scoped to the (`from`, `to`, `payload.type`) tuple.
+   For a message with an encrypted payload, the `payload.type` of the scope is the
+   `type` of the decrypted payload, which the recipient takes only after the decryption
+   procedure of §5.3 has succeeded, the validation of the decrypted view included. Of
+   two messages with the same scoped key, at most one obtains the reservation,
+   whichever instances of the server receive them; the other is a duplicate (§10.3). A
+   message that fails those verifications reserves nothing. A key provided only via
+   the HTTP header is reserved only when the server chooses to use it (§10.4).
 
-2. The stored association MUST be retained for the duration specified by
-   `idempotency.expires_at` (§4.3.2). If the idempotency key is provided only via
-   the HTTP header (without a corresponding envelope field), the server MUST retain
-   the association for a minimum of 24 hours.
+2. **Stored response and safe release.** The server MUST store with the reservation
+   the complete envelope of the terminal response the operation produces, whether it
+   reports success or an error. A successful response is stored even when the
+   operation modified nothing, as for a read. The server MAY instead release the
+   reservation, so that a retry is processed as a new request, only when all of the
+   following hold: the attempt has ended; the server has established that no effect of
+   the operation occurred; no execution remains pending that could still produce one;
+   and the attempt produced no response or an error response. An error code does not
+   by itself establish that no effect occurred: after a timeout or a
+   `service_unavailable` that follows a call to an external system the outcome may be
+   undetermined, and the reservation remains. Once an effect has occurred, the
+   reservation MUST NOT be released for retry; the association may only be discarded
+   under item 5. A reservation whose operation had an effect and has no stored
+   response yet — for example after a recovery that confirmed the effect — remains
+   reserved until the response is stored.
 
-3. The storage mechanism is implementation-defined. Options include in-memory caches,
-   database tables, or distributed key-value stores. The storage MUST survive server
-   restarts within the retention window for production deployments.
+3. **Retention window.** Except for the safe release permitted by item 2, the server
+   MUST retain the reservation and its stored response at least until the latest of:
+   - `idempotency.expires_at` (§4.3.2);
+   - the end of the message's acceptance window, that instant included. For a message
+     that carries `expires_at` (§4.2.2) it is `expires_at` plus the clock skew
+     tolerance applicable to the message (§8.3). For a message without `expires_at` it
+     is the last instant at which the server would accept the message under its own
+     validation of `ts` (§8.3); a server that sets no such limit has no instant under
+     this item at which the association may be discarded, and MUST retain it for as
+     long as it would accept the message;
+   - the instant at which the operation the reservation covers ends with a determined
+     outcome.
 
-4. After the retention window expires, the server MAY delete the stored association.
-   A subsequent request with the same key after expiry is treated as a new request.
+   When the server uses a key provided only via the HTTP header (§10.4), it MUST
+   retain that association for a minimum of 24 hours.
+
+4. **Storage.** The storage mechanism is implementation-defined. Options include
+   in-memory caches, database tables, or distributed key-value stores. The storage
+   MUST survive server restarts within the retention window for production
+   deployments. A reservation does not by itself make an external effect happen
+   exactly once: after an interruption between the reservation and the stored
+   response, the outcome stays undetermined (item 2) until the implementation resolves
+   it.
+
+5. **Discard.** Except for the safe release permitted by item 2, the server MAY
+   discard the association only after the retention window has ended, the operation
+   has terminated with a determined outcome, and its terminal response has been
+   stored. A subsequent request with the same key is then treated as a new request.
 
 ### 10.3 Duplicate Detection Behaviour
 
-When a server receives a message with an idempotency key that matches an existing
-stored association (same key, same `from`, same `to`, same `payload.type`):
+A message that carries an idempotency key is evaluated in this order (a key matches
+a reservation with the same key, the same `from`, the same `to` and the same
+`payload.type`):
 
-1. The server MUST return the previously stored response without re-executing the
-   request.
+1. The message passes the verifications that apply to any message, expiration
+   (§4.2.2) included. A message rejected there is not executed; its rejection does not
+   return a stored response and does not release an existing reservation.
 
-2. The HTTP status code of the duplicate response MUST be identical to the original
-   response (HTTP transport only — over WebSocket, the stored response envelope is
-   returned as a JSON text frame; see §8.2).
+2. If the message is admissible and its scoped key matches a reservation that has no
+   stored response — the operation is in progress, its outcome is undetermined, or its
+   effect occurred and the response is not yet available (§10.2) — the server MUST NOT
+   execute the request and MUST reject it with error code `conflict` (§11.2). Over
+   HTTP the status is 409 and the response SHOULD carry a `Retry-After` header
+   suggesting when to retry; over WebSocket the error envelope is returned as a JSON
+   text frame (§8.2).
 
-3. The response body MUST be the exact ARSIA envelope that was stored when the
-   original request was processed.
-
-4. If the original request is still being processed (i.e., the server has received the
-   key but has not yet produced a response), the server SHOULD return HTTP 409
-   (Conflict) with error code `conflict` and a `Retry-After` header suggesting when
-   to retry.
+3. If the message is admissible and its scoped key matches a stored response, the
+   server MUST return the previously stored response without re-executing the
+   request. In that case:
+   - the HTTP status code of the duplicate response MUST be identical to the original
+     response (HTTP transport only — over WebSocket, the stored response envelope is
+     returned as a JSON text frame; see §8.2);
+   - the response body MUST be the exact ARSIA envelope that was stored when the
+     original request was processed.
 
 ### 10.4 Header vs. Envelope Precedence (HTTP Transport)
 
-When both the HTTP header `Idempotency-Key` and the envelope field `idempotency.key`
-are present in the same request:
+The envelope field `idempotency.key` is inside the signed envelope; the HTTP header
+`Idempotency-Key` is not. Because idempotency is part of the protocol's replay
+defence (§13.2.2), the unsigned transport value MUST NOT be able to override the
+signed one. When both are present in the same request:
 
-1. The HTTP header value takes precedence for duplicate detection purposes.
+1. **The signed envelope field is authoritative** for duplicate detection.
 
-2. If the header value and envelope value differ, the server MUST use the header value
-   and SHOULD log the discrepancy for operational monitoring.
+2. If the header value differs from the envelope value, the server MUST ignore the
+   header, MUST use the envelope value, and SHOULD log the discrepancy for
+   operational monitoring. Servers MAY instead reject mismatched requests with
+   `invalid_request` under a strict transport policy — but MUST NOT dedupe on the
+   header value. (Draft-01 gave the header precedence, which allowed an attacker
+   replaying a captured signed envelope to bypass deduplication for the entire
+   `expires_at` window simply by attaching a fresh header; Draft-02 closes this.)
 
-3. The `idempotency.expires_at` field from the envelope is used as the retention
-   duration regardless of which key source is used for detection.
+3. When the header is present WITHOUT an envelope `idempotency` field, the header
+   MAY be used for transport-level deduplication as a best-effort courtesy; it
+   provides no replay-defence guarantees.
+
+4. The retention, safe-release and discard rules are those of §10.2.
 
 > **Note:** This section applies only to HTTP transport (§8.1). Over WebSocket
 > transport (§8.2), the `Idempotency-Key` header is not available and the envelope
@@ -2694,7 +3656,12 @@ The `payload.error` object contains:
 | `details`     | object | Structured error context (varies by code).     | OPTIONAL |
 
 The `description` field is intended for developers and operators. It MUST be written
-in English. It MUST NOT contain sensitive information such as internal implementation
+in English — the stable single language for cross-organisation tooling and audit
+review. When the originating request carried `context.locale` (§4.3.3), the error
+MAY additionally carry a localized rendering in `details.localized_description`;
+the English `description` remains authoritative. This member is permitted in every
+`details` object, including those whose members are otherwise fixed (§4.3.10.6;
+ARSIA-State.md §8.4). The `description` MUST NOT contain sensitive information such as internal implementation
 details, stack traces, database queries, file system paths, or credentials.
 
 The `details` field provides machine-readable context that helps the sender diagnose
@@ -2738,14 +3705,23 @@ application-specific error codes using the reverse domain notation (e.g.,
 | `internal_error`      | 500         | An unexpected error occurred during message processing. | Yes |
 | `not_implemented`     | 501         | The requested feature, capability, payload type, or protocol version is not supported by the recipient. | No |
 | `service_unavailable` | 503         | The recipient is temporarily unable to process requests (maintenance, overload, dependency failure). | Yes |
+| `certificate_invalid` | 401         | The presented certificate chain fails validation (ARSIA-Identity.md §6.4.3): malformed, untrusted issuer, or constraint violation. | No |
+| `certificate_expired` | 401         | A certificate in the presented chain is outside its validity period (ARSIA-Identity.md §6.4.3). | No |
+| `key_mismatch`        | 401         | The presented key does not match the certificate or the published JWKS entry (ARSIA-Identity.md §6.4.3). | No |
+| `certificate_revoked` | 401         | A certificate in the presented chain is revoked per OCSP/CRL (ARSIA-Identity.md §6.4.3). | No |
 
 † See §11.3 exception for idempotent in-progress signals.
+
+The four certificate codes are standard codes registered here for the Level 2/3
+identity verification flows of ARSIA-Identity.md §6.4; they follow the standard
+`snake_case` convention because they are part of this registry, not custom codes.
 
 #### Error-Specific Detail Requirements
 
 The following error codes have specific requirements for the `details` object:
 
 **`forbidden`:** The `details` object MUST include:
+<!-- example: arsia-message.schema.json#/$defs/error-details-forbidden -->
 ```json
 {
   "required_capabilities": ["cap.one", "cap.two"],
@@ -2754,15 +3730,17 @@ The following error codes have specific requirements for the `details` object:
 ```
 
 **`not_implemented`:** The `details` object MUST include:
+<!-- example: arsia-message.schema.json#/$defs/error-details-not-implemented -->
 ```json
 {
   "supported_versions": {
     "min": "1.0",
-    "max": "1.0"
+    "max": "2.0"
   }
 }
 ```
 When the error is due to an unsupported payload type, `details` SHOULD also include:
+<!-- example: arsia-message.schema.json#/$defs/error-details-not-implemented; partial=/supported_versions -->
 ```json
 {
   "unsupported_type": "com.example.unknown/action"
@@ -2770,6 +3748,7 @@ When the error is due to an unsupported payload type, `details` SHOULD also incl
 ```
 
 **`rate_limited`:** The `details` object SHOULD include:
+<!-- example: arsia-message.schema.json#/$defs/error-details-rate-limited -->
 ```json
 {
   "retry_after_seconds": 30,
@@ -2780,6 +3759,7 @@ When the error is due to an unsupported payload type, `details` SHOULD also incl
 ```
 
 **`payload_too_large`:** The `details` object SHOULD include:
+<!-- example: arsia-message.schema.json#/$defs/error-details-payload-too-large -->
 ```json
 {
   "max_message_bytes": 1048576,
@@ -2789,6 +3769,7 @@ When the error is due to an unsupported payload type, `details` SHOULD also incl
 
 **`service_unavailable`:** When caused by a data residency violation (§9.2), the
 `details` object MUST include:
+<!-- example: arsia-message.schema.json#/$defs/error-details-service-unavailable-residency -->
 ```json
 {
   "data_residency_violation": true,
@@ -2887,6 +3868,9 @@ Core conformance does NOT require:
 - Capability discovery endpoint (§7.2).
 - ES256 or RS256 signature support.
 
+Implementations at Core conformance that produce audit records SHOULD chain them as
+defined in ARSIA-State.md §7.2.
+
 An implementation that meets Core conformance provides a secure, interoperable agent
 communication layer without regulatory compliance features.
 
@@ -2900,6 +3884,7 @@ conformance requirements (§12.1) and additionally implement the following:
 | Compliance field processing        | §4.3.6                          | Parse, validate, and enforce the compliance object in message envelopes. |
 | At least one compliance profile    | ARSIA-State.md §6               | Implement at least one named compliance profile (e.g., `EU-AI-ACT-HIGH-RISK`). |
 | Audit trail                        | ARSIA-State.md §7               | Generate and persist audit records for messages that require auditing. |
+| Audit hash chain                   | ARSIA-State.md §7.2             | Chain every audit record and serve chains by identifier (ARSIA-State.md §7.4). |
 | Human oversight signaling          | ARSIA-Actions.md §3             | Support the `pending_approval` and `approval_decision` intents. |
 | Brokered routing (conditional)     | §9.2                            | Route through compliant brokers when `data_residency` is set. |
 | Capability discovery endpoint      | §7.2                            | Expose `/.well-known/arsia/capabilities` with risk levels and oversight flags. |
@@ -2924,7 +3909,7 @@ conformance requirements (§12.2) and additionally implement the following:
 | WebSocket transport                | §8.2                            | Support persistent bidirectional communication. |
 | Payload encryption                 | §5.3                            | Support end-to-end payload encryption. |
 | ES256 signature support            | §5.1                            | Support ECDSA P-256 in addition to EdDSA. |
-| Conformance test runner            | @arsia-protocol/conformance-test         | Pass the conformance test suite at 100%. |
+| Conformance tests and test vectors | §12.4, the conformance tests of the five primitive specifications, and the ARSIA Protocol test vectors published with this specification revision | Pass every conformance test applicable to a Full implementation. For each test vector exercising an applicable requirement, produce the stated result for the behavior and conditions it tests. |
 
 Full conformance represents a complete implementation of the ARSIA protocol, suitable
 for deployment as a reference implementation or as the basis for a commercial agent
@@ -2965,7 +3950,67 @@ a conformant implementation MUST pass all tests at the Compliance conformance le
 | **description**   | Verify that an MCP tool call wrapped in an ARSIA envelope retains compliance enforcement |
 | **preconditions** | An MCP tool call is wrapped in an ARSIA message with `payload.type = "arsiaprotocol.mcp/tool-call"` and `compliance.profile = "EU-AI-ACT-HIGH-RISK"`. |
 | **action**        | The ARSIA layer processes the message: validates compliance, generates an audit record, and forwards the MCP tool call to the MCP server. |
-| **expected**      | An `ArsiaAuditRecord` is generated with `compliance_profile = "EU-AI-ACT-HIGH-RISK"` and `payload_type = "arsiaprotocol.mcp/tool-call"`. The MCP tool call executes normally on the MCP server. Compliance is enforced by the ARSIA layer, not by MCP. |
+| **expected**      | An `ArsiaAuditRecord` is generated with `compliance_profile_resolved = "EU-AI-ACT-HIGH-RISK"` and `payload_type = "arsiaprotocol.mcp/tool-call"`. The MCP tool call executes normally on the MCP server. Compliance is enforced by the ARSIA layer, not by MCP. |
+
+#### CORE-COMPLIANCE-04: Profile retention floor rejection (Rule 4)
+
+| Field             | Value                                                               |
+|-------------------|---------------------------------------------------------------------|
+| **test_id**       | `CORE-COMPLIANCE-04`                                                |
+| **description**   | Verify below-floor retention declarations are rejected, never clamped |
+| **preconditions** | Message declares `compliance.profile = "MIFID-II"` and `compliance.retention = "P365D"`. |
+| **action**        | Receiver validates per §4.3.8 Rule 4 (calendar comparison, §4.3.6.4.1). |
+| **expected**      | Rejected with `invalid_request`, details incl. `insufficient_retention`, `declared_retention`, `minimum_retention`, both `retained_until` instants, `resolution_source`. Vectors ITV-563/564; boundary pass ITV-561/562; absent-field pass ITV-565. |
+
+#### CORE-COMPLIANCE-05: Unknown profile behaviour (Rule 1)
+
+| Field             | Value                                                               |
+|-------------------|---------------------------------------------------------------------|
+| **test_id**       | `CORE-COMPLIANCE-05`                                                |
+| **description**   | Verify unknown-profile handling in both strict modes                 |
+| **preconditions** | Message declares an unknown `compliance.profile` (neither standard nor advertised extension). |
+| **action**        | Receiver applies §4.3.8 Rule 1 in non-strict, then strict mode (`strict_compliance` in discovery). |
+| **expected**      | Non-strict: warning + GDPR-STANDARD defaults, audit record shows `compliance_profile_declared` = the unknown name, `compliance_profile_resolved = "GDPR-STANDARD"`. Strict: rejected `invalid_request` `{unknown_profile: true}`. Vector ITV-416. |
+
+#### CORE-COMPLIANCE-06: Effective oversight resolution (Rule 3)
+
+| Field             | Value                                                               |
+|-------------------|---------------------------------------------------------------------|
+| **test_id**       | `CORE-COMPLIANCE-06`                                                |
+| **description**   | Verify Rule 3 checks the EFFECTIVE oversight mode                   |
+| **preconditions** | Three messages with `ai_system_classification = "high-risk"`: (a) explicit `human_oversight`; (b) no per-message value, profile EU-AI-ACT-HIGH-RISK; (c) no per-message value, no profile. |
+| **action**        | Receiver resolves the effective mode per §4.3.7 and applies Rule 3. |
+| **expected**      | (a), (b) accepted; (c) rejected `invalid_request` `{high_risk_missing_oversight: true}`. Vectors ITV-421, ITV-579. |
+
+#### CORE-COMPLIANCE-07: Residency enforcement, both sides (Rule 5)
+
+| Field             | Value                                                               |
+|-------------------|---------------------------------------------------------------------|
+| **test_id**       | `CORE-COMPLIANCE-07`                                                |
+| **description**   | Verify broker requirement and recipient-side attestation enforcement |
+| **preconditions** | Message with `compliance.data_residency = "EU"`, `authorization` binding present. |
+| **action**        | Sender routes via broker (ARSIA-Routing.md §1.2.2); recipient validates the relay attestation (§7.4.1); a second copy is delivered directly (bypass). |
+| **expected**      | Brokered copy accepted; direct copy rejected `service_unavailable` `{data_residency_violation: true}` — bypass detectable. Vectors ITV-569/570; ROUTING-02/03 cover the sender side. |
+
+#### CORE-COMPLIANCE-08: PII legal basis incl. special categories (Rules 2, 7, 8)
+
+| Field             | Value                                                               |
+|-------------------|---------------------------------------------------------------------|
+| **test_id**       | `CORE-COMPLIANCE-08`                                                |
+| **description**   | Verify legal-basis requirements for personal and sensitive data     |
+| **preconditions** | (a) `pii_involved: true` without `legal_basis`; (b) sensitive state entry with an Art. 6(1)-only basis; (c) sensitive entry with an Art. 9(2) condition. |
+| **action**        | Receiver applies Rules 2, 7, 8. |
+| **expected**      | (a) rejected `{missing_legal_basis: true}` (vector INV-06); (b) rejected per Rule 8 (vectors ITV-553/554); (c) accepted (ITV-555; INV-20 negative). |
+
+#### CORE-COMPLIANCE-09: Post-execution review deadline (`required_within_24h`)
+
+| Field             | Value                                                               |
+|-------------------|---------------------------------------------------------------------|
+| **test_id**       | `CORE-COMPLIANCE-09`                                                |
+| **description**   | Verify the within-24h review deadline and its overdue consequence   |
+| **preconditions** | An action is executed for a request whose effective oversight set includes `"required_within_24h"` (e.g. the DSA-VLOP or DORA default); the executing agent has a configured review endpoint and escalation destination; no review decision is sent. |
+| **action**        | The executing agent opens the review (ARSIA-Actions.md §3.9) and the deadline passes; an authorized decision then arrives. |
+| **expected**      | A `review-pending` event identifies the terminal result, with `review_deadline` equal to the execution instant + 24 hours. At the deadline a `review_overdue` record is appended and the overdue notice is sent, its delivery result recorded in a separate `review_escalation` record. The execution's terminal state and records are unchanged. The late decision completes the review as `completed_late` and the `review_overdue` record is kept. |
 
 ---
 
@@ -3003,6 +4048,63 @@ The ARSIA threat model considers the following adversaries and attack vectors:
    attempts to modify relayed messages, drop messages, inject forged messages, or
    exfiltrate message contents while the broker is trusted as an intermediary.
 
+7. **Broker bypass.** A sender required to route through a Compliance Broker
+   (`compliance.data_residency` set) delivers directly to the recipient instead,
+   defeating the residency control. Mitigation: recipients MUST require and verify
+   the relay attestation for residency-constrained messages
+   (ARSIA-Routing.md §7.4.1) — a bypassing sender cannot produce one. Residual:
+   the attestation is relay evidence by an identified broker, not physical proof
+   of every processing location (ARSIA-Routing.md §5.3).
+
+8. **Compromised approver.** An adversary controls an agent holding
+   `arsiaprotocol.oversight.approve` — the protocol's most sensitive capability —
+   and approves high-risk actions that a human never reviewed. Mitigations: the
+   capability is non-delegable (never wildcard-granted, ARSIA-Actions.md §1.2/§1.4);
+   Authorization Servers MUST apply additional verification before issuing it;
+   `approval_decision` messages are signed by the approver and chain-verified
+   (`correlation_id` + `root_request_id`, ARSIA-Actions.md §3.4); every decision is
+   audit-recorded with `approver_id`. Residual: a fully compromised approver agent
+   with a live token can still approve until revocation (§13.2 key/token
+   revocation applies); separation-of-duties for financial flows
+   (ARSIA-Assets.md §5.1.2) limits blast radius.
+
+9. **Wrongful PURGE.** An adversary with (or having escalated to)
+   `arsiaprotocol.state.purge` irreversibly destroys data ahead of retention
+   obligations, or purges to cover tracks. Mitigations: non-delegable capability; a
+   PURGE that removes values still within retention is rejected unless it carries a
+   `retention_override` identifying the operator's determination, and the executor —
+   never the requester — establishes from stored state whether the values are within
+   retention (ARSIA-State.md §3.2.2); every PURGE generates an audit event that
+   survives the purge (without the purged value) and records whether it removed
+   values within retention, until when they were to be retained, and the
+   determination referenced; propagation rules bound replica/backup deletion
+   windows. Residual: the override makes an early erasure attributable, not lawful —
+   the protocol neither verifies that the referenced determination exists nor that it
+   is legally correct (ARSIA-State.md §5.3.2), and an adversary holding the
+   capability can supply an override; an adversary with both purge capability and
+   audit store control defeats local tamper evidence (see ARSIA-State.md §7.2 scope
+   statement).
+
+10. **Escrow abuse.** A compromised `release_agent` (or escrow holder) releases
+    escrowed value to the wrong party or blocks timeout return. Mitigations:
+    release authorization is capability-gated and party-restricted
+    (ARSIA-Assets.md §4.2.2); timeout return is mandatory and time-bound
+    (§4.2.3); every transition is audit-recorded with `original_audit_id`
+    chaining. Residual: the escrow holder is trusted for custody by construction —
+    holder compromise is bounded by audit, not prevented.
+
+11. **Residency evasion by recipient.** A recipient accepts a residency-constrained
+    message but processes it outside the declared zone. The wire protocol cannot
+    detect this (ARSIA-Routing.md §5.1 item 4); the obligation is normative on the
+    recipient, evidenced by zone-stored audit records and operational attestation —
+    an accepted, explicitly declared residual limitation.
+
+12. **Approval/attestation splicing.** An adversary pairs a signed envelope with a
+    different token, proof, or attestation than the sender intended. Mitigation:
+    the three-way hash binding — envelope `authorization.token_hash` (signed,
+    §4.3.9), attestation `envelope_hash` + `authorization_token_hash`
+    (ARSIA-Routing.md §7.4.1), and DPoP proof binding where used.
+
 ### 13.2 Mitigations
 
 #### 13.2.1 Network Interception
@@ -3030,13 +4132,22 @@ ARSIA provides multiple defences against replay attacks:
 
 - **Idempotency keys.** Idempotency (§10) ensures that even if a message is
   successfully replayed within the expiration window, the receiving agent returns the
-  previously stored response without re-executing the action.
+  previously stored response without re-executing the action. This defence holds only
+  because the signed envelope's `idempotency.key` is authoritative for deduplication
+  (§10.4): the unsigned `Idempotency-Key` transport header can never override it, so
+  an attacker replaying a captured signed envelope cannot bypass deduplication by
+  attaching a fresh header. The association is kept for as long as the message
+  remains acceptable, except where §10.2 item 2 permits a safe release because no
+  effect occurred, so the passing of `idempotency.expires_at` does not reopen the
+  window.
 
 - **Token expiration.** Access tokens have limited lifetimes (§6.1). A replayed
   message with an expired token will be rejected at the authorization stage.
 
-- **DPoP proof.** When DPoP is used (§6.3), the proof JWT includes a unique `jti`
-  claim that prevents proof replay.
+- **DPoP proof.** When DPoP is used (§6.3), the receiving agent accepts each proof
+  `jti` only once for the same target URI within the proof's acceptance window
+  (ARSIA-Identity.md §3.3). This single-use rule is an ARSIA requirement;
+  [RFC 9449] §11.1 leaves `jti` tracking to deployments.
 
 #### 13.2.3 Capability Escalation
 
@@ -3052,13 +4163,18 @@ ARSIA mitigates capability escalation through independent verification:
   authorised to do.
 
 - The message's digital signature (§5.1) prevents modification of the `capabilities`
-  field after signing. Any modification invalidates the signature.
+  field after signing. Any modification invalidates the signature. In Draft-02 the
+  signing input covers the entire envelope except only `security.sig` — including
+  `security.alg`, `security.kid`, the encryption metadata, and the `authorization`
+  binding (§4.3.9) — closing the Draft-01 gap in which the whole `security` object
+  was outside the signature and `alg`/`kid` were malleable without invalidating it.
 
 #### 13.2.4 Timing Attacks
 
 ARSIA mitigates timing-based attacks through:
 
-- **Clock skew tolerance.** A tolerance of ±300 seconds is applied to all timestamp
+- **Clock skew tolerance.** A default tolerance of ±300 seconds, or the applicable
+  compliance profile's stricter `clock_skew_seconds`, is applied to all timestamp
   validation (§8.3). This tolerance is conservative enough to accommodate typical
   clock drift while narrow enough to limit the window for time-based exploits.
   Compliance profiles for regulated environments (e.g., MIFID-II, EU-AI-ACT-HIGH-RISK)
@@ -3121,10 +4237,11 @@ ARSIA's architecture limits the damage a compromised broker can inflict:
 
 The ARSIA protocol incorporates the following privacy protections:
 
-1. **Agent identifiers contain no PII.** Agent identifiers (§3) are opaque
+1. **Agent identifiers are designed to contain no PII (org/service segments, rule §3.3-3); this is a design rule, not a guarantee — a sole proprietor's org segment MAY relate to a natural person, and deployments MUST assess identifier linkability in their GDPR analysis (ARSIA-State.md §7.2).** Agent identifiers (§3) are opaque
    organisational identifiers that MUST NOT contain personally identifiable
-   information. There is no protocol-level association between an agent identifier
-   and a natural person.
+   information. The protocol itself defines no association between an agent
+   identifier and a natural person; whether one arises in deployment is
+   context-dependent, per the linkability assessment above.
 
 2. **Message identifiers are random.** Message identifiers (§4.1.2) are UUID v4
    values generated from cryptographically secure random sources. They do not encode
@@ -3137,9 +4254,9 @@ The ARSIA protocol incorporates the following privacy protections:
    protocol compliance.
 
 4. **Audit log retention is governed by compliance profiles.** The
-   `compliance.retention_days` field (§4.3.6) explicitly controls how long audit
-   records are retained. This allows agents to comply with data minimisation
-   requirements (GDPR Article 5(1)(e)) while meeting sector-specific retention
+   `compliance.retention` field (§4.3.6) explicitly controls how long audit
+   records are retained. This allows agents to comply with the storage-limitation
+   principle (GDPR Article 5(1)(e)) while meeting sector-specific retention
    obligations.
 
 5. **PII flag.** The `compliance.pii_involved` field (§4.3.6) allows messages to
@@ -3165,7 +4282,7 @@ This specification defines the following media type, to be registered with IANA 
 |--------------------|---------------------------------|
 | Type name          | application                     |
 | Subtype name       | arsia+json                      |
-| Required parameter | `v` (version string, e.g., "1") |
+| Required parameter | `v` (version string, e.g., "2") |
 | Optional parameters| none                            |
 | Encoding           | UTF-8                           |
 | Security considerations | See §13 of this specification. |
@@ -3176,7 +4293,7 @@ This specification defines the following media type, to be registered with IANA 
 Usage example:
 
 ```
-Content-Type: application/arsia+json; v=1
+Content-Type: application/arsia+json; v=2
 ```
 
 The `v` parameter indicates the major protocol version. Recipients MUST verify that
@@ -3236,6 +4353,9 @@ Registration Procedures", BCP 13, RFC 6838, DOI 10.17487/RFC6838, January 2013.
 **[RFC 6901]** Bryan, P., Ed., Zyp, K., and M. Nottingham, Ed., "JavaScript Object
 Notation (JSON) Pointer", RFC 6901, DOI 10.17487/RFC6901, April 2013.
 
+**[RFC 7493]** Bray, T., Ed., "The I-JSON Message Format", RFC 7493,
+DOI 10.17487/RFC7493, March 2015.
+
 **[RFC 7515]** Jones, M., Bradley, J., and N. Sakimura, "JSON Web Signature (JWS)",
 RFC 7515, DOI 10.17487/RFC7515, May 2015.
 
@@ -3268,6 +4388,9 @@ RFC 8615, DOI 10.17487/RFC8615, May 2019.
 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens", RFC 8705,
 DOI 10.17487/RFC8705, February 2020.
 
+**[RFC 8259]** Bray, T., Ed., "The JavaScript Object Notation (JSON) Data Interchange
+Format", STD 90, RFC 8259, DOI 10.17487/RFC8259, December 2017.
+
 **[RFC 8785]** Rundgren, A., Jordan, B., and S. Erdtman, "JSON Canonicalization
 Scheme (JCS)", RFC 8785, DOI 10.17487/RFC8785, June 2020.
 
@@ -3277,6 +4400,9 @@ DOI 10.17487/RFC9449, September 2023.
 
 **[RFC 9562]** Davis, K., Peabody, B., and P. Leach, "Universally Unique Identifiers
 (UUIDs)", RFC 9562, DOI 10.17487/RFC9562, May 2024.
+
+**[ECMA-262]** Ecma International, "ECMAScript Language Specification", Standard
+ECMA-262. https://ecma-international.org/publications-and-standards/standards/ecma-262/
 
 **[W3C-TraceContext]** W3C, "Trace Context", W3C Recommendation, February 2020.
 https://www.w3.org/TR/trace-context/
@@ -3290,6 +4416,12 @@ BCP 47, RFC 5646, September 2009.
 down harmonised rules on artificial intelligence (Artificial Intelligence Act)",
 Official Journal of the European Union, L series, 12 July 2024.
 
+**[EU-AI-Act-2026/1744]** European Parliament and Council, "Regulation (EU) 2026/1744
+of 8 July 2026 amending Regulations (EU) 2024/1689, (EU) 2018/1139 and (EU) 2023/1230
+as regards the simplification of the implementation of harmonised rules on artificial
+intelligence (Digital Omnibus on AI)", Official Journal of the European Union, L
+series, 24 July 2026. Art. 1(40) amends Article 113 of Regulation (EU) 2024/1689.
+
 **[GDPR]** European Parliament and Council, "Regulation (EU) 2016/679 on the
 protection of natural persons with regard to the processing of personal data and on
 the free movement of such data (General Data Protection Regulation)", Official Journal
@@ -3297,6 +4429,10 @@ of the European Union, L 119, 4 May 2016.
 
 **[MiFID-II]** European Parliament and Council, "Directive 2014/65/EU on markets in
 financial instruments (MiFID II)", Official Journal of the European Union, L 173,
+12 June 2014.
+
+**[MiFIR]** European Parliament and Council, "Regulation (EU) No 600/2014 on markets
+in financial instruments (MiFIR)", Official Journal of the European Union, L 173,
 12 June 2014.
 
 ---
@@ -3313,9 +4449,10 @@ This example shows a minimal ARSIA request message containing only required fiel
 the `payload` with a simple echo action, and the `security` object with an EdDSA
 signature.
 
+<!-- example: arsia-message.schema.json -->
 ```json
 {
-  "v": "1.0",
+  "v": "2.0",
   "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
   "ts": "2026-03-24T14:30:00.000Z",
   "from": "agent:arsialabs.demo.client",
@@ -3343,7 +4480,7 @@ signature.
 
 | Field          | Value                                      | Requirement     |
 |----------------|--------------------------------------------|-----------------|
-| `v`            | `"1.0"`                                    | §4.1.1 REQUIRED |
+| `v`            | `"2.0"`                                    | §4.1.1 REQUIRED |
 | `id`           | UUID v4                                    | §4.1.2 REQUIRED |
 | `ts`           | RFC 3339 with milliseconds and Z           | §4.1.3 REQUIRED |
 | `from`         | Valid agent-id with `agent:` prefix        | §4.1.4 REQUIRED |
@@ -3356,8 +4493,8 @@ signature.
 
 Note: The `security.sig` value in this example is illustrative. In a real
 implementation, it would be the base64url-encoded Ed25519 signature computed over the
-RFC 8785 canonical form of the message without the `security` field, as specified in
-§5.1.
+RFC 8785 canonical form of the message with only the `security.sig` property removed —
+`alg` and `kid` remain in the signing input — as specified in §5.1 Step 2.
 
 ### A.2 Full Request with EU-AI-ACT-HIGH-RISK Compliance Profile
 
@@ -3365,14 +4502,16 @@ This example shows a complete ARSIA request message using all optional fields,
 including the compliance object with the `EU-AI-ACT-HIGH-RISK` profile, distributed
 tracing context, and idempotency configuration.
 
+<!-- example: arsia-message.schema.json -->
 ```json
 {
-  "v": "1.0",
+  "v": "2.0",
   "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
   "ts": "2026-03-24T10:15:30.000Z",
   "from": "agent:europa.mifid.risk-engine",
   "to": "agent:europa.mifid.compliance-checker",
   "intent": "request",
+  "authorization": { "token_hash": "sha-256:abababababababababababababababababababababababababababababababab", "proof_type": "bearer" },
   "min_v": "1.0",
   "expires_at": "2026-03-24T10:16:00.000Z",
   "capabilities": [
@@ -3416,7 +4555,7 @@ tracing context, and idempotency configuration.
     "profile": "EU-AI-ACT-HIGH-RISK",
     "data_residency": "EU",
     "audit_required": true,
-    "retention_days": 180,
+    "retention": "P6M",
     "human_oversight": "required_before_execution",
     "explainability_required": true,
     "pii_involved": false,
@@ -3430,7 +4569,7 @@ tracing context, and idempotency configuration.
 
 | Field            | Value                                       | Requirement      |
 |------------------|---------------------------------------------|------------------|
-| `v`              | `"1.0"`                                     | §4.1.1 REQUIRED  |
+| `v`              | `"2.0"`                                     | §4.1.1 REQUIRED  |
 | `id`             | UUID v4                                     | §4.1.2 REQUIRED  |
 | `ts`             | RFC 3339 with milliseconds and Z            | §4.1.3 REQUIRED  |
 | `from`           | Valid agent-id                              | §4.1.4 REQUIRED  |
@@ -3452,7 +4591,7 @@ tracing context, and idempotency configuration.
 | `profile`                  | `"EU-AI-ACT-HIGH-RISK"`        | Loads profile defaults   |
 | `data_residency`           | `"EU"`                          | Triggers brokered routing (§9.2) |
 | `audit_required`           | `true`                          | Audit record MUST be generated |
-| `retention_days`           | `180`                           | 180-day audit retention  |
+| `retention`                | `"P6M"`                        | Six-calendar-month audit retention (EU AI Act Art. 26(6)) |
 | `human_oversight`          | `"required_before_execution"`   | Recipient MUST obtain human approval before executing |
 | `explainability_required`  | `true`                          | Response MUST include decision explanation |
 | `pii_involved`             | `false`                         | No PII in this message   |
@@ -3470,15 +4609,17 @@ assessment.
 This example shows an error response to the minimal request in §A.1. The error
 indicates that the sender's access token does not include sufficient capabilities.
 
+<!-- example: arsia-message.schema.json -->
 ```json
 {
-  "v": "1.0",
+  "v": "2.0",
   "id": "b8c96a3e-2d4f-4e8a-9b1c-3f5e7d9a0c2b",
   "ts": "2026-03-24T14:30:00.125Z",
   "from": "agent:arsialabs.demo.echo-server",
   "to": "agent:arsialabs.demo.client",
   "intent": "error",
   "correlation_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "root_request_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
   "payload": {
     "type": "arsiaprotocol.echo",
     "error": {
@@ -3506,7 +4647,7 @@ indicates that the sender's access token does not include sufficient capabilitie
 
 | Field            | Value                                         | Requirement       |
 |------------------|-----------------------------------------------|-------------------|
-| `v`              | `"1.0"`                                       | §4.1.1 REQUIRED   |
+| `v`              | `"2.0"`                                       | §4.1.1 REQUIRED   |
 | `id`             | UUID v4 (new, unique to this response)        | §4.1.2 REQUIRED   |
 | `ts`             | 125ms after the request's `ts`                | §4.1.3 REQUIRED   |
 | `from`           | The echo server (responder)                   | §4.1.4 REQUIRED   |
@@ -3593,7 +4734,7 @@ modification to those protocols.
 
 AAIF members — including Anthropic, OpenAI, Google, Microsoft, and AWS — declared in
 December 2025 that identity and governance are "works in progress" and invited external
-contributions. ARSIA provides a ready-made, open-source compliance layer
+contributions. ARSIA provides a ready-made, publicly specified compliance layer
 that any AAIF member can adopt. The compliance profiles defined in ARSIA-State.md §6 of this
 specification implement the EU AI Act, GDPR, MiFID II, and (planned) CAP requirements
 that European enterprises must satisfy. No AAIF member would need to independently
@@ -3605,9 +4746,9 @@ trillion economy with over 450 million consumers. The EU AI Act, GDPR, and MiFID
 apply to any AI agent operating within this market, regardless of where the agent's
 developer or operator is based. Adopting ARSIA compliance profiles gives AAIF protocols
 access to this market without each member having to build, validate, and maintain
-EU-specific compliance infrastructure independently. The ARSIA Protocol is licensed under CC BY-SA 4.0 — there are no licensing barriers to adoption.
+EU-specific compliance infrastructure independently. The licensing terms of the specification, schemas, profiles and test vectors are stated in [LICENSE.md](../LICENSE.md). If a use requires rights in Arsia Labs materials beyond those already granted to you, obtain prior written authorization from Arsia Labs.
 
-*End of ARSIA Protocol Core Specification — Draft-01.1*
+*End of ARSIA Protocol Core Specification — Draft-02*
 
 ---
 ARSIA Protocol ([arsiaprotocol.org](https://arsiaprotocol.org)) | by [Arsia Labs](https://arsialabs.ai)

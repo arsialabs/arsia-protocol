@@ -5,16 +5,17 @@
 ```
 Licensor:             Arsia Tecnologia Unipessoal Lda
 
-Licensed Work:        ARSIA Protocol software components, including SDKs,
-                      reference implementations, scripts, tools, CI/CD
-                      workflows, automation code, software source code,
-                      executable components, and buildable components,
-                      whether distributed as part of this repository or
-                      otherwise by the Licensor.
-
-                      For clarity, the Licensed Work includes .github/,
-                      .github/workflows/, and
+Licensed Work:        The scripts, tools, CI/CD workflows and automation
+                      code of the ARSIA Protocol specification repository
+                      (https://github.com/arsialabs/arsia-protocol): the
+                      contents of scripts/, except scripts/README.md, and
+                      of .github/, including .github/workflows/ and
                       .github/workflows/validate-vectors.yml.
+
+                      The Licensed Work does not include ARSIA Protocol SDKs
+                      or other software published in other repositories.
+                      Those are licensed by the license files of their own
+                      repositories.
 
 Copyright:            Copyright 2025-2026 Arsia Labs
                       (Arsia Tecnologia Unipessoal Lda)

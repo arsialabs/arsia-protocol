@@ -1,14 +1,13 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 
 # ARSIA Protocol
 
 **EU regulatory compliance as a protocol primitive for AI agents.**
 
-[![Spec License](https://img.shields.io/badge/spec-CC%20BY--SA%204.0-brightgreen.svg)](licenses/LICENSE-SPEC.md)
-[![Artifacts License](https://img.shields.io/badge/artifacts-Apache%202.0-green.svg)](licenses/LICENSE-ARTIFACTS.md)
-[![Code License](https://img.shields.io/badge/code-BSL%201.1-blue.svg)](licenses/LICENSE-CODE.md)
-[![Version](https://img.shields.io/badge/version-Draft--01.1-orange.svg)](CHANGELOG.md)
+[![Spec License](https://img.shields.io/badge/spec-CC%20BY--NC--ND%204.0-brightgreen.svg)](licenses/LICENSE-SPEC.md)
+[![Artifacts License](https://img.shields.io/badge/artifacts-PolyForm%20NC%20%7C%20Free%20Trial-green.svg)](licenses/LICENSE-ARTIFACTS.md)
+[![Scripts License](https://img.shields.io/badge/scripts-BUSL--1.1-blue.svg)](licenses/LICENSE-CODE.md)
+[![Version](https://img.shields.io/badge/version-Draft--02-orange.svg)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/status-draft-yellow.svg)](spec/ARSIA-Core.md)
 
 ---
@@ -19,13 +18,14 @@ ARSIA Protocol embeds compliance into the message envelope — the same way TLS 
 
 ```json
 {
-  "v": "1.0",
+  "v": "2.0",
   "from": "agent:acme.risk-assessor",
   "to": "agent:acme.compliance-checker",
   "intent": "request",
+  "authorization": { "token_hash": "sha-256:…", "proof_type": "dpop" },
   "compliance": {
     "profile": "MIFID-II",
-    "retention_days": 1827,
+    "retention": "P1827D",
     "data_residency": "EU",
     "human_oversight": "required_before_execution",
     "audit_required": true,
@@ -44,7 +44,7 @@ ARSIA Protocol embeds compliance into the message envelope — the same way TLS 
 
 ### For Developers
 
-**New here?** Start with the [Getting Started guide](docs/getting-started.md) — zero to a validated, signed message in 15 minutes. Then explore the [specifications table](#specifications) below for the full protocol design. Validate your implementation against [31 JSON Schemas](schemas/) (Draft 2020-12) and [613 test vectors](test-vectors/) — including real Ed25519, ES256, and RS256 cryptography. Use the [validation scripts](scripts/) to check envelopes and crypto locally.
+**New here?** Start with the [Getting Started guide](docs/getting-started.md) — zero to a validated, signed message in 15 minutes. Then explore the [specifications table](#specifications) below for the full protocol design. Validate your implementation against [34 JSON Schemas](schemas/) (Draft 2020-12) and [846 test vectors](test-vectors/) — including real Ed25519, ES256, and RS256 cryptography. Use the [validation scripts](scripts/) to check envelopes and crypto locally.
 
 ARSIA defines three [conformance levels](spec/ARSIA-Core.md#12-conformance-levels) — pick the one that fits your deployment:
 
@@ -64,9 +64,9 @@ Key protocol sections for regulatory review: human oversight workflow ([Actions 
 
 ### For Regulators
 
-Six [Requirements Traceability Matrices](docs/rtm/) (1,903 rows) trace every MUST, SHOULD, and MAY in the specification to the corresponding JSON Schema and test vector. [Core §12](spec/ARSIA-Core.md#12-conformance-levels) defines three conformance levels; [Core §13](spec/ARSIA-Core.md#13-security-considerations) covers the threat model and security considerations.
+Six [Requirements Traceability Matrices](docs/rtm/) (2,111 rows) trace every MUST, SHOULD, and MAY in the specification to the corresponding JSON Schema and test vector. [Core §12](spec/ARSIA-Core.md#12-conformance-levels) defines three conformance levels; [Core §13](spec/ARSIA-Core.md#13-security-considerations) covers the threat model and security considerations.
 
-All specifications follow [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) / [BCP 14](https://www.rfc-editor.org/info/bcp14) normative language. The [611 test vectors](test-vectors/) provide machine-verifiable conformance validation with real cryptographic operations. The [Security Model](SECURITY.md) provides a standalone summary of the threat model, cryptographic foundation, authorization, and data protection — designed for evaluation without reading the full spec suite.
+All specifications follow [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) / [BCP 14](https://www.rfc-editor.org/info/bcp14) normative language. The [1060 test vectors](test-vectors/) provide machine-verifiable conformance validation with real cryptographic operations. The security model — threat model, cryptographic foundation, authorization, and data protection — is defined in [ARSIA-Core.md §13](spec/ARSIA-Core.md), which also states the residual risks the protocol does not remove.
 
 ---
 
@@ -87,15 +87,15 @@ The protocol follows a **5+1 architecture**: one foundational spec — Core — 
 
 Seven normative profiles map EU regulation directly to protocol fields:
 
-| Profile                  | Regulation                      | Retention           | Human Oversight           | Audit    |
-| ------------------------ | ------------------------------- | ------------------- | ------------------------- | -------- |
-| `GDPR-STANDARD`          | GDPR Art. 5, 6                  | Per operator        | Not required              | Optional |
-| `EU-AI-ACT-HIGH-RISK`    | EU AI Act Art. 13, 14, 17, 26   | 180 days            | Required before execution | Required |
-| `EU-AI-ACT-LIMITED-RISK` | EU AI Act Art. 50               | 90 days             | Not required              | Required |
-| `MIFID-II`               | MiFID II Art. 16(7), DORA, PSD2 | 1827 days (5 years) | Required before execution | Required |
-| `PAC-AGRICULTURE`        | CAP Reg. 2021/2116              | 1096 days (3 years) | Required post-execution   | Required |
-| `DSA-VLOP`               | DSA Art. 15, 34, 37, 40, 42     | 730 days (2 years)  | Required within 24h       | Required |
-| `DORA`                   | DORA Art. 5, 17, 19, 28         | 1827 days (5 years) | Required within 24h       | Required |
+| Profile                  | Regulation                      | Retention minimum        | Human Oversight           | Audit    |
+| ------------------------ | ------------------------------- | ------------------------ | ------------------------- | -------- |
+| `GDPR-STANDARD`          | GDPR Art. 5, 6                  | Per operator             | Not required              | Optional |
+| `EU-AI-ACT-HIGH-RISK`    | EU AI Act Art. 13, 14, 17, 26   | `P6M` (6 calendar months)| Required before execution | Required |
+| `EU-AI-ACT-LIMITED-RISK` | EU AI Act Art. 50               | `P90D` (90 days)         | Not required              | Required |
+| `MIFID-II`               | MiFIR Art. 25(1), MiFID II Art. 16(7), DORA, PSD2 | `P1827D` (profile floor) | Required before execution | Required |
+| `PAC-AGRICULTURE`        | CAP Reg. 2021/2116              | `P1096D` (3 years)       | Required post-execution   | Required |
+| `DSA-VLOP`               | DSA Art. 15, 34, 37, 40, 42     | `P1096D` (3 years)       | Required within 24h       | Required |
+| `DORA`                   | DORA Art. 5, 17, 19, 28         | `P1827D` (conservative policy) | Required within 24h       | Required |
 
 Source: [arsia-compliance-profiles.json](profiles/arsia-compliance-profiles.json) — defined normatively in [ARSIA-State §6](spec/ARSIA-State.md).
 
@@ -106,13 +106,13 @@ The protocol is fully machine-verifiable:
 | Directory | Content |
 |-----------|---------|
 | [`spec/`](spec/) | 6 specification documents |
-| [`schemas/`](schemas/) | 31 JSON Schemas (Draft 2020-12) |
+| [`schemas/`](schemas/) | 34 JSON Schemas (Draft 2020-12) |
 | [`profiles/`](profiles/) | 7 compliance profiles |
-| [`test-vectors/`](test-vectors/) | 611 test vectors (413 valid, 123 invalid, 75 runtime-only) |
-| [`docs/rtm/`](docs/rtm/) | 6 Requirements Traceability Matrices (1,903 rows) |
-| [`scripts/`](scripts/) | Validation tools |
+| [`test-vectors/`](test-vectors/) | 1060 test vectors (519 schema-valid, 303 expected-invalid, 215 runtime-only, 23 raw parse) |
+| [`docs/rtm/`](docs/rtm/) | 6 Requirements Traceability Matrices (2,111 rows) |
+| [`scripts/`](scripts/) | Test-vector validator |
 
-57 test keypairs are published in [`keypairs.json`](test-vectors/keypairs.json) with real Ed25519, ES256, and RS256 cryptography.
+55 test signature keypairs and one test encryption keypair are published in [`keypairs.json`](test-vectors/keypairs.json), with real Ed25519, ES256, and RS256 signatures and real JWE payload encryption.
 
 - [`docs/FAQ.md`](docs/FAQ.md) — Frequently Asked Questions: design rationale and decision explanations
 
@@ -140,25 +140,31 @@ The specification is in draft. We welcome contributions — see [CONTRIBUTING.md
 
 ## License
 
-ARSIA Protocol uses different licenses for different types of materials.
+The terms of a file follow its path. [LICENSE.md](LICENSE.md) is the license
+map.
 
-Human-readable specification and documentation materials are licensed under
-the Creative Commons Attribution-ShareAlike 4.0 International License
-(CC BY-SA 4.0). See [LICENSE-SPEC.md](licenses/LICENSE-SPEC.md).
+- **Specification and documentation** — `spec/`, `docs/`, the root
+  Markdown except `LICENSE.md` and
+  `CODE_OF_CONDUCT.md`, and the README files of `schemas/`, `profiles/`,
+  `test-vectors/` and `scripts/`: Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0), with additional
+  permissions for noncommercial development, education, research and testing, for contributions to this repository, and for internal evaluation by organizations. See
+  [LICENSE-SPEC.md](licenses/LICENSE-SPEC.md).
+- **Schemas, profiles and test vectors** — the JSON files in `schemas/`,
+  `profiles/` and `test-vectors/`: two public licenses offered in parallel,
+  the PolyForm Noncommercial License 1.0.0 and the PolyForm Free Trial
+  License 1.0.0. See [LICENSE-ARTIFACTS.md](licenses/LICENSE-ARTIFACTS.md).
+- **Scripts and CI workflows** — `scripts/` except `scripts/README.md`, and
+  `.github/`: Business Source License 1.1, converting to MPL-2.0. See
+  [LICENSE-CODE.md](licenses/LICENSE-CODE.md).
+- [Code of Conduct](CODE_OF_CONDUCT.md) — incorporated Contributor Covenant 2.1 text retains CC BY 4.0. Arsia Labs’ own copyrightable additions are under CC BY-NC-ND 4.0.
 
-Machine-readable interoperability artifacts, including schemas, profiles,
-and test vectors, are licensed under the Apache License 2.0. See
-[LICENSE-ARTIFACTS.md](licenses/LICENSE-ARTIFACTS.md).
+If a use requires rights in Arsia Labs materials beyond those already granted
+to you, obtain prior written authorization from Arsia Labs.
 
-Software components, including SDKs, reference implementations, scripts,
-tools, CI/CD workflows, automation code, and `.github/workflows/validate-vectors.yml`,
-are licensed under the Business Source License 1.1. Production use is
-permitted except for competitive offerings, as described in
-[LICENSE-CODE.md](licenses/LICENSE-CODE.md). Each version converts to the Mozilla
-Public License Version 2.0 (MPL-2.0) four years after release.
-
-See [LICENSE.md](LICENSE.md) for an overview and [LICENSING-FAQ.md](licenses/LICENSING-FAQ.md)
-for practical examples.
+These terms apply from the transition revision identified in the licensing
+history of [LICENSE.md](LICENSE.md). Licenses offered for earlier revisions
+continue for that material. [LICENSING-FAQ.md](licenses/LICENSING-FAQ.md)
+explains the licenses in plain language.
 
 ---
 

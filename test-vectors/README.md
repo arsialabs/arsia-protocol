@@ -1,73 +1,241 @@
-<!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Test Vectors
 
-611 test vectors (413 valid, 123 invalid, 75 runtime-only skipped) for
-validating ARSIA Protocol implementations. Vectors use real Ed25519,
-ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures — no
-placeholders in valid vectors. Every signature in a valid vector
-verifies with a published key: 169 through `--check-crypto` (165
-message-only, 4 hybrid), and the 22 schema-ref envelopes signed in `data`
-separately, as the tool does not read `data`. `--check-crypto` checks 190
-vectors — the 169 valid ones plus 21 invalid ones, for which it checks
-canonical bytes but does not require verification to fail. In invalid
-vectors, a signature fails to verify only where the signature, key, `kid`
-or `alg` is the object of the test.
+1060 test vectors (519 schema-valid, 303 expected-invalid, 215 runtime-only, 23 raw parse vectors — validator classification) for
+validating ARSIA Protocol implementations. Vectors with a `crypto` block use real Ed25519,
+ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures, and declare the expected
+verification outcome (`crypto.expect_signature`). Signatures outside a crypto block verify with the
+catalog key of their `kid` unless the vector declares a signature negative (see
+[Signatures outside a crypto block](#signatures-outside-a-crypto-block)).
 
 ## Files
 
 | File | Description |
 |------|-------------|
-| [arsia-test-vectors.json](arsia-test-vectors.json) | 611 test vectors |
-| [keypairs.json](keypairs.json) | 57 test keypairs: 53 Ed25519, 2 ES256, 2 RS256 (NOT secrets — committed intentionally). Entries are keyed by agent-id, except when an agent publishes more than one key: then by the full kid. |
+| [arsia-test-vectors.json](arsia-test-vectors.json) | 1060 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
+| [keypairs.json](keypairs.json) | 55 test signature keypairs: 50 Ed25519, 2 ES256 (P-256), 3 RSA, and one X25519 encryption keypair in `encryption_keypairs`, declared by `use`/`kty`/`crv` and never used for signing (NOT secrets — committed intentionally). Of the 55 signing keypairs, 17 are listed under `draft-02`, 35 were imported from Draft-01.1, and 3 are listed under `generated`. The `provenance` member gives the key IDs and SHA-256 digest for each group, including the separate `encryption` group. One of the generated keys, `agent:arsialabs.demo.arbitrator#key1`, signs the dispute notification ITV-746. `agent:acme.legacy-system#rsa1024` is an RSA key of 1024 bits, deliberately below the 2048-bit minimum of Core §5.1, for the key-size negative ITV-425 only. Derivations are stated in the file |
 
 ## Vector Formats
 
-Each vector matches one of three discriminated formats defined by the
-meta-schema (`schemas/arsia-test-vectors.meta.json`):
+Each vector matches exactly one of four discriminated formats defined by the
+meta-schema (`schemas/arsia-test-vectors.meta.json`); the meta-schema excludes the
+fields of every other format, both ways:
 
 | Format | Count | Description |
 |--------|-------|-------------|
-| `message-only` | 293 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
-| `schema-ref` | 314 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
+| `message-only` | 365 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
+| `schema-ref` | 668 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
 | `hybrid` | 4 | Full message validated against a named schema. Uses `schema_ref` + `message` + `expected` fields. |
+| `raw` | 23 | Exact received bytes, checked only by the Core §5.2 pipeline steps 2–4. Uses `raw_hex` + `expected_parse` fields. |
+
+**Raw parse vectors (Core §5.2 steps 2–4).** `raw_hex` holds the exact received bytes
+(lowercase hex, an even number of digits); `expected_parse` is `accept` or `reject`,
+and a rejection carries `expected_error: "invalid_request"`. A consumer decodes the
+bytes as UTF-8 (step 2: UTF-8 and JSON, `NaN`/`Infinity` rejected), checks I-JSON
+(step 3: no surrogate outside a valid pair and no noncharacter, in any member name or
+string, literal or escaped, at any depth — [RFC 7493] §2.1) and then duplicate member
+names at any depth after escape processing (step 4, [RFC 7493] §2.3), in that order.
+Accepting a raw vector establishes only well-formed I-JSON text: it is not a valid,
+authenticated or authorized message, and the steps add no limit on JSON numbers (an
+integer beyond a library's default digit limit is still a number, CTV-16). This
+is a test-corpus format, not an ARSIA envelope. The descriptions write escapes as they
+are in the bytes (`\ud83d` is the six ASCII characters of the escape); `raw_hex` is
+authoritative. The repository tools also load every artifact through these steps
+(`strict_load` in `scripts/validate_vectors.py`): a duplicate member name in the corpus
+itself stops the tools.
 
 ## ID Prefixes
 
 | Prefix | Category | Count |
 |--------|----------|-------|
-| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 558 |
-| `INV-` | Invalid (all specs) | 25 |
-| `CTV-` | Core (envelope, intents, compliance) | 10 |
+| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 744 |
+| `INV-` | Invalid (all specs) | 273 |
+| `CTV-` | Core (envelope, intents, compliance, raw parsing) | 20 |
 | `STV-` | State (operations, audit records) | 7 |
 | `ATV-` | Assets (receipts, reversals, escrow) | 6 |
 | `ACTV-` | Actions (explainability, rollback) | 3 |
 | `RTV-` | Routing (broker relay) | 2 |
 
-Next available ID: **ITV-561** / **INV-26**
+Next available ID: **ITV-748** / **INV-276** / **CTV-21**
 
 ## Runtime-Only Vectors
 
-75 vectors have `skip_schema: true` with a corresponding `skip_reason`.
-These test runtime constraints (e.g. signature verification, temporal
-checks) that cannot be validated by JSON Schema alone.
+All signed vectors use the **Draft-02 (wire 2.0) signing profile**: the signing input
+is the RFC 8785 canonical form of the envelope with `security` present and only the
+`security.sig` property removed (Core §5.1). After editing a signed valid vector,
+re-sign it under the same profile and verify with
+`scripts/validate_vectors.py --check-crypto`.
 
-| Category | Count |
-|----------|-------|
-| Temporal / clock | 35 |
-| Token / credential context | 10 |
-| X.509 certificate validation | 7 |
-| Cross-field comparison | 9 |
-| Cross-object / cross-message | 5 |
-| Non-delegable capability matching | 3 |
-| Forward-compatibility | 3 |
-| Transport-specific | 3 |
+**Presented tokens (Core §4.3.9).** A vector whose envelope carries `authorization` and
+whose `test_metadata.input` has no `presented_token` binds the UTF-8 string
+`synthetic-token:<ID>` (its own vector ID): `authorization.token_hash` is
+`"sha-256:"` + the SHA-256 of those octets. The binding shows that the token hash
+holds, not that the vector's message is accepted (the vector may be invalid for another
+reason). `token_binding` and `attestation` scenarios state the
+presented token explicitly.
+
+215 vectors have `skip_schema: true` with a corresponding `skip_reason`.
+These test runtime constraints (e.g. signature verification, temporal
+checks) that cannot be validated by JSON Schema alone. A skip exempts only the
+runtime expectation: every runtime-only vector is still validated structurally
+against its schema. The `skip_reason` of each one states the runtime rule and the
+section that defines it. `scripts/validate_vectors.py` does not evaluate the runtime
+expectation: an implementation exercises it. 130 of the 215 carry a scenario with an
+`input` and an `expect` in `test_metadata` (below); 69 carry no `test_metadata`.
+
+ITV-337 illustrates the structure of an audit record. It carries the `message_id` of
+ITV-336, but its `payload_hash` is a fixture value and is not the hash of that message's
+payload. Do not use the pair as a reference for computing `payload_hash`.
+
+### Version handling (Core §4.1.1)
+
+`scripts/validate_vectors.py` validates a message under the procedure its own `v`
+selects:
+
+- `"2.0"` (or an absent or malformed `v`) — the exact published schema (rule 1);
+- a newer 2.x minor — the major-2 compatibility schema: derived from the 2.0 schema,
+  it accepts any 2.x `v` and unknown top-level and payload fields, keeps every known
+  field, conditional and format, and keeps the content fields mutually exclusive
+  (rules 2-3, §4.4.7);
+- another major — rejected with `not_implemented` (rule 6).
+
+### Scenarios in `test_metadata`
+
+A runtime vector may state, in `test_metadata`, a `scenario` with its `input` and
+hand-written `expect`. An implementation runs the scenario with its own code and
+compares its result with `expect`. The kinds are `resolution` and `router`, `execution`,
+`timing` and `state`. A `timing` scenario gives the recipient's clock
+(`input.recipient_time`); the expected result follows from the clock-skew tolerance (the
+profile's `clock_skew_seconds`, else 300 s), the `ts` offset and expiry, with temporal
+causes reported apart from compliance causes. A `state`
+scenario gives an operation sequence on one key (`input.ops`, with an optional
+`retention` on a SET and `override` on a PURGE); the data of the vector (ITV-677..681,
+ITV-683..687) is what a conformant store produces for that sequence. A `token_binding`
+scenario gives the presented token (`input.presented_token`); an `attestation` scenario
+gives the received envelope,
+the presented token, the broker entry, a simulated JWKS, the recipient's clock and the
+attestations already seen (`input.envelope`, `presented_token`, `broker_entry`, `jwks`,
+`now`, `seen`), and expects `accept` or `unauthorized` with the Routing §7.4.1 step. A
+vector whose `data` is the delivered envelope (schema `arsia-message.schema.json`) states the
+`ARSIA-Relay-Attestation` header as received in `input.attestation_header` (`null` = absent);
+an attestation vector without it is delivered with the base64url (no padding) encoding of its
+compact `data`. Such scenarios also expect `service_unavailable` at step 1 (header absent,
+with its `details`) or `not_required` (no `data_residency`); a header negative names in
+`input.permissive` the decoder that tolerates its single defect. In
+an `execution` scenario with approvals, each approval step may override the
+approver's signed access token (`issuer`, `scope`, `sub`, `aud`, `token_lifetime`,
+`token_tamper`, `token_drop`) or the decision (`capabilities`, `approver_id`,
+`correlation_id`, `root_request_id`, `tamper`, `alg`), pre-fill the executing agent's JWKS cache
+(`input.jwks_cache`), remove a key before verification (`remove_keys`), verify later
+than receipt (`verify_at`, also on a review decision event) or stay queued until the
+deadline timer (`queued`); the
+result lists the rejected decisions (`rejections`) and the verification evidence of the
+records (`evidence`: `verified_kid`, `jwks_fetched_at`). A `revocation` scenario
+gives the senders' published keys (`input.publishers`) and timed steps — `fetch`,
+`remove`, `publish`, `receive`, `verify` (a kid), `verify_message` (the vector's own
+signed message) and `event` (the vector's message as a key-revocation event, Identity
+§2.5) — and expects each step's result, including `invalidated` for an event. Two
+scenarios sit on schema-valid audit records: `assets_audit_chain` gives the
+`compliance` object the record's `obligation_resolution` is resolved from and, on the
+reversal record, the vectors of the original record and of the reversal receipt
+(`input.original`, `input.receipt`); `ict_incident_record` gives the incident event the
+record must mirror, as a vector ID (`input.event`) or as an explicit payload
+(`input.event_payload`). A schema-valid vector may also carry a scenario.
+
+### Signatures outside a crypto block
+
+A signed object (a `message`, or the `data` of an `arsia-message` or
+`arsia-relay-attestation` schema-ref) that carries `security.sig` but no `crypto` block
+has a signature that verifies mathematically, under the Draft-02 profile, with the key
+`keypairs.json` publishes for its `kid`. The exception is a vector that declares
+`signature_expectation`:
+
+```json
+"signature_expectation": { "result": "invalid", "cause": "kid", "condition": "binding" }
+```
+
+It may appear only on a vector without `crypto` whose signed object carries
+`security.sig` as a string; the meta-schema enforces both conditions. It does not change
+`valid`, `expected` or `expected_error`. Every `security.sig` outside a crypto block, declared
+or not, is canonical base64url without padding (the URL-safe alphabet only, no `=`, unused
+trailing bits zero), so a declared negative never carries an additional encoding defect.
+The causes are these; a vector carries the declared one while every other condition holds:
+- `kid`: `binding`, where the kid's agent differs from `from` (or, for an attestation, from
+  `broker_id`) while the signature verifies; or `unresolved`, where no key is published;
+- `alg`: `not-allowed`, outside the allowlist; or `incompatible` with the key;
+- `key`: `size`, an available RSA key below 2048 bits, under which the signature verifies;
+- `signature`: `length`, a validly encoded signature of the wrong decoded length; or
+  `mismatch`, a well-formed signature that does not verify.
+
+A missing key does not prove a weak one, and a malformed signature does not prove a
+wrong binding. The declared negatives are INV-11 and ITV-445 (`kid`/`binding`), ITV-425
+(`key`/`size`), ITV-426 (`signature`/`length`, 32 bytes) and ITV-550 (`alg`/`not-allowed`).
+
+### Encrypted payloads (Core §5.3)
+
+Six vectors carry in `payload` a JWE Compact Serialization encrypted to the catalog's
+encryption key, `agent:acme.echo-client#enc1` (X25519, in `encryption_keypairs` of
+[keypairs.json](keypairs.json)): ITV-742, INV-249, INV-250, INV-251, INV-253 and INV-254.
+Their `test_metadata.scenario` is `encrypted-payload`. The other vectors with
+`security.encrypted` `true` and a string payload (ITV-12, ITV-13, ITV-63, ITV-64, ITV-163,
+ITV-427, ITV-429) carry a string in JWE shape that is not a ciphertext for this key.
+
+This note is informative. It states how the six strings were built, so that an
+implementation can rebuild them and compare the output of its JOSE library with the
+corpus byte for byte. `<ID>` stands for a vector ID, for example `ITV-742`.
+
+| Element | Value |
+|---------|-------|
+| Ephemeral key | X25519 private key ([RFC 7748]): the 32 octets of the SHA-256 of the UTF-8 string `arsia-test-vectors jwe ephemeral <ID>` |
+| IV | The first 12 octets of the SHA-256 of the UTF-8 string `arsia-test-vectors jwe iv <ID>` |
+| Protected header | The octets of `{"alg":"ECDH-ES","enc":"A256GCM","epk":{"kty":"OKP","crv":"X25519","x":"<x>"}}`: the members in this order, no whitespace, `<x>` the base64url encoding of the ephemeral public key |
+| Content encryption key | ECDH-ES in Direct Key Agreement mode ([RFC 7518] §4.6): the X25519 shared secret of the ephemeral private key and the recipient's public key, then the Concat KDF with SHA-256 for 256 bits of output, with algorithm ID `A256GCM` and empty PartyUInfo and PartyVInfo (the header has no `apu` or `apv`) |
+| Content encryption | A256GCM ([RFC 7518] §5.3) over the plaintext octets stated below. The additional authenticated data is the ASCII of the base64url-encoded protected header |
+| Serialization | Five base64url segments without padding, joined by `.`: protected header, an empty encrypted key, IV, ciphertext and the 16-octet authentication tag ([RFC 7516] §7.1) |
+
+The ciphertext depends on the exact octets of the plaintext. Each vector uses these:
+
+| Vector | `<ID>` in the two strings | Plaintext |
+|--------|---------------------------|-----------|
+| ITV-742 | `ITV-742` | Its `test_metadata.plaintext` (252 octets) |
+| INV-250 | `INV-250` | Its `test_metadata.plaintext` (82 octets) |
+| INV-251 | `INV-251` | Its `test_metadata.plaintext` (96 octets) |
+| INV-253 | `INV-253` | The `test_metadata.plaintext` of ITV-742 (252 octets). The protected header is the one above; the defect of the vector is the `security.enc_alg` of its envelope |
+| INV-254 | `INV-254` | The literal text below (175 octets) |
+| INV-249 | none | Not encrypted anew: the JWE of ITV-742 with the first octet of its ciphertext XORed with `0x01`. The protected header, the IV and the tag are those of ITV-742 |
+
+A `test_metadata.plaintext` object is serialized as JSON text with its members in the
+order they have in the corpus, at every depth, and no whitespace. The texts are ASCII
+and need no escape. This is not the RFC 8785 form: the member order differs.
+
+INV-254 encrypts this text as it is, without a final newline:
+
+```text
+{"type":"com.acme.billing/create-invoice","error":{"code":"forbidden","description":"Insufficient capabilities for requested action"},"type":"com.acme.billing/create-invoice"}
+```
+
+Encrypt its octets directly. Loading the text into a JSON object first can drop the
+repeated `type` member.
+
+The deterministic derivation exists only to reproduce these fixtures. Conformance is
+assessed on the behavior Core §5.3 defines, not on these bytes: a sender can produce
+another valid JWE for the same content.
+
+### Posture
+
+A vector whose expected outcome rests on an option the protocol permits but does not
+require — a MAY, or an optional configuration such as strict mode — declares the
+option it assumes in `posture`: the specification, section, `basis` (`MAY` or
+`configuration`), the verbatim `text` that grants the option, and what the
+expectation `assumes`. The expectation holds for an implementation that takes that
+option. An implementation that does not take it is not non-conformant for failing
+the vector; a conformance runner should report such a vector as not applicable.
 
 ## Field Reference
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `id` | string | yes | Vector identifier (`^[A-Z]+-\d+$`) |
+| `id` | string | yes | Vector identifier (`^[A-Z]+-[0-9]+$`) |
 | `description` | string | yes | Human-readable description |
 | `expected_error` | string \| null | yes | Expected error for invalid vectors, `null` for valid |
 | `category` | string | no | Spec area: core, identity, actions, state, routing, assets |
@@ -76,11 +244,13 @@ checks) that cannot be validated by JSON Schema alone.
 | `message` | object | format-dep | Full ARSIA message envelope (message-only, hybrid) |
 | `data` | object | format-dep | Data payload (schema-ref) |
 | `schema_ref` | string | format-dep | Schema file or JSON Pointer reference (schema-ref, hybrid) |
-| `crypto` | object | no | Key material and signature (Ed25519, ES256, or RS256) |
+| `crypto` | object | no | Key material, canonical bytes and signature (Ed25519, ES256, or RS256), with `expect_signature`: `valid` (the signature MUST verify), `invalid` (it MUST fail — a signature negative) or `absent` (the message deliberately has no `security` object; only the canonical bytes are checked). Independent of `valid`/`expected`/`expected_error` |
 | `req_ids` | array | no | Linked requirement IDs (`req:hex`) |
-| `skip_schema` | boolean | no | If `true`, skip schema validation |
+| `skip_schema` | boolean | no | If `true`, validate structure only; the runtime expectation is evaluated separately |
 | `skip_reason` | string | dep | Required when `skip_schema` is `true` |
-| `test_metadata` | object | no | Auxiliary context for runtime-only vectors (e.g., token scope, authorization context) |
+| `test_metadata` | object | no | Auxiliary context for runtime-only vectors (e.g., token scope, authorization context, reference requests, scenarios) |
+| `posture` | object | no | Option the expectation assumes (see Posture) |
+| `signature_expectation` | object | no | Declared signature negative of a vector without `crypto` (see Signatures outside a crypto block) |
 
 ## Validation
 
@@ -123,11 +293,11 @@ from cryptography.hazmat.primitives.serialization import load_der_public_key
 
 data = json.load(open('arsia-test-vectors.json'))
 for v in data['vectors']:
-    valid = v.get('valid', v.get('expected') == 'valid')
-    if not valid or 'crypto' not in v:
+    c = v.get('crypto')
+    if not c or c['expect_signature'] != 'valid':
         continue
-    c = v['crypto']
-    alg = v['message']['security']['alg']
+    env = v['message'] if isinstance(v.get('message'), dict) else v['data']  # the signed object
+    alg = env['security']['alg']
     pub = bytes.fromhex(c['public_key_hex'])
     sig = base64.urlsafe_b64decode(c['signature_base64url'] + '==')
     canonical = bytes.fromhex(c['canonical_bytes_hex'])
@@ -148,11 +318,11 @@ import json, rfc8785
 
 data = json.load(open('arsia-test-vectors.json'))
 for v in data['vectors']:
-    valid = v.get('valid', v.get('expected') == 'valid')
-    if not valid or 'crypto' not in v:
+    if 'crypto' not in v:
         continue
-    msg = dict(v['message'])
-    msg.pop('security', None)
+    env = v['message'] if isinstance(v.get('message'), dict) else v['data']  # the signed object
+    msg = json.loads(json.dumps(env))
+    msg.get('security', {}).pop('sig', None)  # Draft-02 profile: only security.sig is removed
     canonical = rfc8785.dumps(msg)
     expected = bytes.fromhex(v['crypto']['canonical_bytes_hex'])
     assert canonical == expected, f'{v["id"]}: MISMATCH'
@@ -163,7 +333,8 @@ for v in data['vectors']:
 
 Vector validation runs automatically via `.github/workflows/validate-vectors.yml`
 on push and PR to `main`. The workflow validates all vectors against their schemas
-(with meta-schema check) and uploads a JUnit XML report as a build artifact.
+(with meta-schema check), verifies error paths and signatures, and uploads a JUnit XML
+report as a build artifact.
 
 ---
 

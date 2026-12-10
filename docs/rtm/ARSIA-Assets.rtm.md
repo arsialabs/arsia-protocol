@@ -1,4 +1,3 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA-Assets — Requirements Traceability Matrix
 
@@ -60,7 +59,7 @@
 | ASSETS-§3.1.1-10 | 3.1.1 | MUST | sdk | structural | currency_or_unit for currency type must be a valid ISO 4217 code (three uppercase ASCII letters) | arsia-asset-transfer-request | ITV-72, ITV-349 |
 | ASSETS-§3.1.1-11 | 3.1.1 | SHOULD | sdk | behavioural_positive | currency_or_unit should be validated against the ISO 4217 code list | arsia-asset-transfer-request | ITV-349 |
 | ASSETS-§3.1.1-12 | 3.1.1 | MUST | sdk | structural | Application-defined currency_or_unit identifiers must be lowercase ASCII, digits, and hyphens only | arsia-asset-transfer-request | ITV-350 |
-| ASSETS-§3.1.1-13 | 3.1.1 | MUST_NOT | sdk | behavioural_negative | Application-defined identifiers must not match any ISO 4217 code | arsia-asset-transfer-request | ITV-351 |
+| ASSETS-§3.1.1-13 | 3.1.1 | MUST_NOT | sdk | behavioural_negative | Application-defined identifiers must not match any ISO 4217 code under case-insensitive comparison | arsia-asset-transfer-request | ITV-351 |
 | ASSETS-§3.1.1-14 | 3.1.1 | REQUIRED | sdk | structural | asset_type field is required in AssetTransferRequest payload.args | arsia-asset-transfer-request | — |
 | ASSETS-§3.1.1-15 | 3.1.1 | REQUIRED | sdk | structural | from_agent field is required in AssetTransferRequest payload.args | arsia-asset-transfer-request | — |
 | ASSETS-§3.1.1-16 | 3.1.1 | MAY | sdk | structural | from_agent may differ from envelope from field under delegated authority | arsia-asset-transfer-request | — |
@@ -142,7 +141,7 @@
 | ASSETS-§3.3.2-05 | 3.3.2 | MUST | sdk | behavioural_positive | Cumulative reversals per payment_reference must not exceed the original transfer amount | — | ITV-375 |
 | ASSETS-§3.3.2-06 | 3.3.2 | MUST_NOT | sdk | behavioural_negative | Full reversal must not be issued after any partial reversal has been processed | — | ITV-376 |
 | ASSETS-§3.3.2-07 | 3.3.2 | MUST | sdk | behavioural_positive | Reversal receipt correlation_id must equal the AssetTransferReversal message id | — | ITV-377 |
-| ASSETS-§3.3.2-08 | 3.3.2 | MUST | sdk | behavioural_positive | Reversal audit record must reference original transfer's audit_id and payment_reference | — | — |
+| ASSETS-§3.3.2-08 | 3.3.2 | MUST | sdk | behavioural_positive | The reversal audit record (asset_transfer, payload_type arsiaprotocol.assets/transfer-reversal) MUST reference the original transfer: payment_reference is the original's reference and original_audit_id the record_id of the original record; the reversal receipt keeps its new reference and its audit_id references the reversal record | arsia-audit-record | ITV-725, INV-214, INV-215 |
 | ASSETS-§3.3.2-09 | 3.3.2 | RECOMMENDED | sdk | structural | Reversal payment_reference recommended format: {original_reference}-REV-{sequence} | — | — |
 | ASSETS-§4.1-01 | 4.1 | MUST | sdk | structural | EscrowConditions object MUST contain all specified fields | arsia-escrow-conditions | INV-13, ITV-121 |
 | ASSETS-§4.1-02 | 4.1 | REQUIRED | sdk | structural | All EscrowConditions fields are required unless explicitly marked OPTIONAL | arsia-escrow-conditions | INV-13, ITV-121 |
@@ -151,7 +150,7 @@
 | ASSETS-§4.1-05 | 4.1 | SHOULD | sdk_enabled | behavioural_positive | release_condition SHOULD be specific enough for a human auditor to evaluate | — | — |
 | ASSETS-§4.1-06 | 4.1 | REQUIRED | sdk | structural | release_trigger field is required in EscrowConditions | arsia-escrow-conditions | ITV-121 |
 | ASSETS-§4.1-07 | 4.1 | REQUIRED | sdk | structural | release_agent field is required in EscrowConditions | arsia-escrow-conditions | INV-13, ITV-121, ITV-394 |
-| ASSETS-§4.1-08 | 4.1 | MUST | sdk | behavioural_negative | Release triggers from agents other than release_agent MUST be rejected with forbidden | — | ITV-378 |
+| ASSETS-§4.1-08 | 4.1 | MUST | sdk | behavioural_negative | Release triggers from agents other than release_agent MUST be rejected with forbidden (arbitration_agent while DISPUTED excepted, §4.1) | — | ITV-378 |
 | ASSETS-§4.1-09 | 4.1 | MUST | sdk | behavioural_positive | release_agent MUST possess the arsiaprotocol.assets.escrow.release capability | — | ATV-05 |
 | ASSETS-§4.1-10 | 4.1 | SHOULD | operational_policy | procedural | release_agent SHOULD differ from payer and payee for third-party verification | — | ITV-379 |
 | ASSETS-§4.1-11 | 4.1 | REQUIRED | sdk | structural | timeout_at field is required in EscrowConditions | arsia-escrow-conditions | ITV-121, ITV-395 |
@@ -162,21 +161,37 @@
 | ASSETS-§4.1-16 | 4.1 | MAY | sdk_enabled | behavioural_positive | Implementations MAY enforce minimum and maximum escrow timeout constraints | — | — |
 | ASSETS-§4.1-17 | 4.1 | OPTIONAL | sdk | structural | arbitration_agent field is optional in EscrowConditions | arsia-escrow-conditions | ITV-121 |
 | ASSETS-§4.1-18 | 4.1 | MUST | sdk | behavioural_positive | Escrow without arbitration_agent MUST timeout normally when dispute arises | — | ITV-389 |
+| ASSETS-§4.1-19 | 4.1 | MUST | sdk | behavioural_positive | While DISPUTED, a release trigger or escrow-cancel from the arbitration_agent MUST be accepted in place of the release_agent / from_agent, subject to the remaining checks | — | ITV-591 |
+| ASSETS-§4.1-20 | 4.1 | MUST | sdk | behavioural_positive | The arbitration_agent MUST possess the capability its resolution message requires (escrow.release or escrow.cancel) | arsia-message | ITV-591 |
 | ASSETS-§4.2.1-01 | 4.2.1 | MUST | sdk | behavioural_positive | Escrow release message MUST be signed by the release_agent's Ed25519 key | arsia-message | ATV-05, ITV-381, ITV-397 |
 | ASSETS-§4.2.1-02 | 4.2.1 | MUST | sdk | structural | Release message MUST include escrowed transfer's payment_reference in payload | arsia-message | ATV-05, ITV-382 |
 | ASSETS-§4.2.1-03 | 4.2.1 | MUST | sdk | behavioural_positive | Escrow holder MUST verify from, payload.type, signature, state, and timeout before release | — | ATV-05, ITV-383, ITV-384, ITV-385, ITV-386, ITV-387 |
-| ASSETS-§4.2.1-04 | 4.2.1 | MUST | sdk | behavioural_negative | Failed release validation MUST be rejected and escrow MUST remain ESCROWED | — | ITV-386, ITV-388 |
+| ASSETS-§4.2.1-04 | 4.2.1 | MUST | sdk | behavioural_negative | Failed release validation MUST be rejected and the escrow MUST remain in its current state (ESCROWED or DISPUTED) | — | ITV-386, ITV-388 |
+| ASSETS-§4.2.1-05 | 4.2.1 | MUST | sdk | behavioural_positive | Before instructing the provider to release the escrowed value, the holder MUST reserve that release as the escrow's financial operation | — | — |
+| ASSETS-§4.2.1-06 | 4.2.1 | MUST | sdk | behavioural_positive | While the outcome of the reserved release is uncertain, the holder MUST reconcile the same operation | — | — |
+| ASSETS-§4.2.1-07 | 4.2.1 | MUST_NOT | sdk | behavioural_negative | A retry, cancellation or timeout MUST NOT cause a second financial effect | — | — |
+| ASSETS-§4.2.1-08 | 4.2.1 | MUST | sdk | behavioural_positive | The holder MUST issue the completed receipt only after the provider confirms the release | — | — |
+| ASSETS-§4.2-01 | 4.2 | MUST_NOT | sdk | behavioural_negative | Order of events: the holder MUST NOT start the return of §4.2.2 while a candidate message of that escrow received strictly before timeout_at awaits verification | — | — |
 | ASSETS-§4.2.2-01 | 4.2.2 | MUST | deployment | behavioural_positive | Escrow holder MUST implement timeout monitoring to detect when timeout_at is reached | — | — |
 | ASSETS-§4.2.2-02 | 4.2.2 | MUST | deployment | behavioural_positive | Escrow timeout check MUST execute within 60 seconds of timeout_at | — | — |
 | ASSETS-§4.2.2-03 | 4.2.2 | SHOULD_NOT | deployment | behavioural_negative | Escrow timeout SHOULD NOT be delayed by more than 60 seconds | — | — |
+| ASSETS-§4.2.2-04 | 4.2.2 | MUST | sdk | behavioural_positive | Start of the return: the holder MUST evaluate the conditions (ESCROWED, timeout_at reached, every candidate message received before it decided, no financial operation reserved) again at the instant it starts the return | — | — |
+| ASSETS-§4.2.2-05 | 4.2.2 | MUST | sdk | behavioural_positive | The return of a timeout MUST take effect at most once | — | — |
+| ASSETS-§4.2.2-06 | 4.2.2 | MUST | sdk | behavioural_negative | A release, a cancellation or a dispute notification handled after the return started MUST be rejected | — | — |
+| ASSETS-§4.2.2-07 | 4.2.2 | MUST | sdk | behavioural_positive | A repeated timer, or a retry after the provider's answer was lost, MUST resume or confirm the same return and MUST NOT instruct a second one | — | — |
+| ASSETS-§4.2.2-08 | 4.2.2 | MUST_NOT | sdk | behavioural_negative | The failed receipt of a timeout MUST NOT be issued before the provider has confirmed the return | — | — |
 | ASSETS-§4.2.3-01 | 4.2.3 | MUST | sdk | structural | arbitration_agent MUST be present in EscrowConditions for DISPUTED state to be reachable | — | ITV-389 |
 | ASSETS-§4.2.3-02 | 4.2.3 | MUST | sdk | structural | Dispute payload.args MUST include payment_reference, dispute_reason, and disputed_by | arsia-message | ITV-390, ITV-391, ITV-392 |
-| ASSETS-§4.2.3-03 | 4.2.3 | MUST | sdk | behavioural_positive | arbitration_agent MUST verify dispute sender is a party (from_agent or to_agent) to the escrow | — | — |
+| ASSETS-§4.2.3-03 | 4.2.3 | MUST | sdk | behavioural_positive | arbitration_agent MUST verify the signature of the dispute message, that its sender is a party (from_agent or to_agent) to the escrow, and that disputed_by equals the sender | — | — |
 | ASSETS-§4.2.3-04 | 4.2.3 | MUST | sdk | behavioural_negative | Dispute messages from agents not party to the escrow MUST be rejected with "forbidden" | — | — |
-| ASSETS-§4.2.4-01 | 4.2.4 | MUST | sdk | behavioural_positive | Escrow holder MUST verify cancellation sender matches from_agent of original AssetTransferRequest | — | — |
-| ASSETS-§4.2.4-02 | 4.2.4 | MUST | sdk | behavioural_negative | Cancellation requests from agents other than from_agent MUST be rejected with "forbidden" | — | — |
-| ASSETS-§4.2.4-03 | 4.2.4 | MUST | sdk | structural | Cancellation is only permitted while escrow is in ESCROWED state (not terminal) | — | — |
+| ASSETS-§4.2.3-05 | 4.2.3 | MUST | sdk | behavioural_positive | After it has accepted a dispute, the arbitration_agent MUST notify the escrow holder with a signed request of payload.type arsiaprotocol.assets/escrow-dispute carrying the payment_reference, dispute_reason and disputed_by of that dispute | arsia-message | ITV-746 |
+| ASSETS-§4.2.3-06 | 4.2.3 | MUST | sdk | behavioural_negative | After the Core §5.2 pipeline (signature, complete message, token) and before the escrow changes state, the holder MUST verify, in order: payment_reference identifies an escrow it holds (else not_found); the authenticated sender is that escrow's arbitration_agent (else forbidden); disputed_by is its payer or payee, the escrow is ESCROWED and the notification was received before timeout_at (else invalid_request) | — | ITV-746 |
+| ASSETS-§4.2.4-01 | 4.2.4 | MUST | sdk | behavioural_positive | Escrow holder MUST verify cancellation sender matches from_agent of original AssetTransferRequest (or the arbitration_agent while DISPUTED) | — | — |
+| ASSETS-§4.2.4-02 | 4.2.4 | MUST | sdk | behavioural_negative | Cancellation requests from agents other than from_agent (or the arbitration_agent while DISPUTED) MUST be rejected with "forbidden" | — | — |
+| ASSETS-§4.2.4-03 | 4.2.4 | MUST | sdk | structural | Cancellation is only permitted while the escrow is ESCROWED (or DISPUTED, for the arbitration_agent) and not terminal | — | — |
 | ASSETS-§4.3-01 | 4.3 | MUST | sdk | behavioural_positive | Every escrow state transition MUST generate an audit record | arsia-audit-record | ATV-03, ATV-05, ATV-06, ITV-88, ITV-89, ITV-90, ITV-91, ITV-92 |
+| ASSETS-§4.3-02 | 4.3 | MUST | sdk | behavioural_positive | Each escrow record's base fields (message_id, from_agent, to_agent, intent, payload_type, payload_hash) MUST be those of the message named for its transition; a timeout record documents the AssetTransferRequest that created the escrow; payer and payee are recorded in payer_agent and payee_agent | arsia-audit-record | ITV-88, ITV-89, ITV-90, ITV-91, ITV-586, INV-239, INV-240, INV-241, INV-242, INV-243, INV-244 |
+| ASSETS-§4.3.3-01 | 4.3.3 | MUST | sdk | structural | An escrow_returned record MUST carry exactly one of actual_timeout and cancellation_reason | arsia-audit-record | ITV-90, ITV-586, INV-47, INV-245 |
 | ASSETS-§5.1.1-01 | 5.1.1 | MUST | sdk | behavioural_positive | arsiaprotocol.assets.transfer.initiate: every use MUST generate an audit record | — | ITV-96 |
 | ASSETS-§5.1.1-02 | 5.1.1 | MAY | operational_policy | informational | arsiaprotocol.assets.transfer.initiate: human oversight MAY be required | — | — |
 | ASSETS-§5.1.1-03 | 5.1.1 | SHOULD | operational_policy | procedural | Operators SHOULD define threshold-based oversight policies for transfer initiation | — | — |
@@ -190,14 +205,14 @@
 | ASSETS-§5.1.2-07 | 5.1.2 | MAY | sdk | informational | An agent MAY hold both transfer.approve and oversight.approve capabilities | — | — |
 | ASSETS-§5.1.3-01 | 5.1.3 | MUST | sdk | behavioural_positive | arsiaprotocol.assets.transfer.reverse: every use MUST generate an audit record | — | — |
 | ASSETS-§5.1.3-02 | 5.1.3 | MAY | operational_policy | informational | arsiaprotocol.assets.transfer.reverse: human oversight MAY be required | — | — |
-| ASSETS-§5.1.3-03 | 5.1.3 | MUST | sdk | behavioural_positive | Reversal audit records MUST include original transfer's audit_id and payment_reference | — | — |
+| ASSETS-§5.1.3-03 | 5.1.3 | MUST | sdk | behavioural_positive | Reversal requests MUST be logged as the reversal audit record of §3.3.2, carrying the original transfer's payment_reference and, in original_audit_id, the record the original receipt's audit_id references | arsia-audit-record | ITV-725, INV-214, INV-215 |
 | ASSETS-§5.1.4-01 | 5.1.4 | MUST | sdk | behavioural_positive | arsiaprotocol.assets.escrow.create: every use MUST generate an audit record | — | — |
 | ASSETS-§5.1.4-02 | 5.1.4 | MAY | operational_policy | informational | arsiaprotocol.assets.escrow.create: human oversight MAY be required | — | — |
 | ASSETS-§5.1.4-03 | 5.1.4 | MUST | sdk | behavioural_positive | Escrow creator MUST specify a valid release_agent and timeout_at in EscrowConditions | arsia-escrow-conditions | ITV-394, ITV-395 |
 | ASSETS-§5.1.5-01 | 5.1.5 | MUST | sdk | behavioural_positive | arsiaprotocol.assets.escrow.release: every use MUST generate an audit record | — | — |
 | ASSETS-§5.1.5-02 | 5.1.5 | SHOULD | operational_policy | procedural | Human oversight SHOULD be required for currency escrow releases | — | — |
 | ASSETS-§5.1.5-03 | 5.1.5 | RECOMMENDED | operational_policy | informational | Human oversight is RECOMMENDED for non-currency escrows above implementation-defined threshold | — | — |
-| ASSETS-§5.1.5-04 | 5.1.5 | MUST | sdk | behavioural_positive | Escrow release requires both escrow.release capability and matching release_agent identity | — | ITV-290, ITV-396 |
+| ASSETS-§5.1.5-04 | 5.1.5 | MUST | sdk | behavioural_positive | Escrow release requires both escrow.release capability and matching release_agent identity (or arbitration_agent while DISPUTED) | — | ITV-290, ITV-396, ITV-591 |
 | ASSETS-§5.1.5-05 | 5.1.5 | MUST | sdk | behavioural_positive | Escrow release message MUST be signed by the releasing agent's Ed25519 key | arsia-message | ITV-291, ITV-292, ITV-381, ITV-397 |
 | ASSETS-§5.1.6-01 | 5.1.6 | MUST | sdk | behavioural_positive | arsiaprotocol.assets.escrow.cancel: every use MUST generate an audit record | — | — |
 | ASSETS-§5.1.6-02 | 5.1.6 | MAY | operational_policy | informational | arsiaprotocol.assets.escrow.cancel: human oversight MAY be required | — | — |
@@ -208,11 +223,11 @@
 | ASSETS-§5.1.7-04 | 5.1.7 | RECOMMENDED | deployment | informational | Recommended maximum lifetime for audit.read access tokens is 300 seconds | — | — |
 | ASSETS-§5.1.7-05 | 5.1.7 | MUST | deployment | behavioural_positive | Receiving agent MUST enforce record-level access controls for audit.read | — | — |
 | ASSETS-§5.1.7-06 | 5.1.7 | MAY | sdk_enabled | informational | audit.read access MAY be restricted by date range, payment_reference, or compliance profile | — | — |
-| ASSETS-§5.2-01 | 5.2 | MUST | sdk | behavioural_positive | Financial operations with risk_level ≥ 7 MUST require human oversight before execution | — | ITV-400 |
 | ASSETS-§5.2-02 | 5.2 | SHOULD | sdk_enabled | procedural | Risk assessment SHOULD consider amount, asset_type, compliance profile, and operator policies | — | — |
-| ASSETS-§5.2-03 | 5.2 | MUST | sdk | behavioural_positive | pending_approval message MUST include a human-readable transfer summary | arsia-message | ITV-400, ITV-401 |
+| ASSETS-§5.2-03 | 5.2 | MUST | sdk | behavioural_positive | pending_approval payload.args uses the canonical Actions §3.2 field set; context MUST carry a human-readable description of the transfer | arsia-message | ITV-400, ITV-401 |
 | ASSETS-§5.2-04 | 5.2 | MUST | sdk | behavioural_positive | approval_decision message MUST be signed by the approver's Ed25519 key | arsia-message | ITV-402 |
 | ASSETS-§5.2-05 | 5.2 | MAY | sdk_enabled | informational | Implementations MAY add biometric verification as a third authentication factor | — | — |
+| ASSETS-§5.2-06 | 5.2 | MUST_NOT | sdk | behavioural_negative | Processor MUST NOT execute a denied transfer; it answers the Actions §3.4 Path 2 error on denial and the Path 3 error on expiry, with no AssetTransferReceipt | — | ITV-672, ITV-673 |
 | ASSETS-§6.1-01 | 6.1 | MUST | sdk | behavioural_positive | Qualifying AssetTransferRequests MUST generate a MiFID II audit record | — | ITV-39, ITV-122 |
 | ASSETS-§6.1-02 | 6.1 | REQUIRED | sdk | structural | All MiFID II audit record fields are required unless explicitly marked OPTIONAL | arsia-mifid-audit-record | ITV-39, ITV-122, ITV-144, ITV-145 |
 | ASSETS-§6.1-03 | 6.1 | OPTIONAL | sdk | structural | Only fields marked OPTIONAL may be omitted from MiFID II audit records | arsia-mifid-audit-record | ITV-122 |
@@ -229,19 +244,19 @@
 | ASSETS-§6.1.2-02 | 6.1.2 | MUST_NOT | deployment | behavioural_negative | MiFID II audit records MUST NOT be modified or deleted after creation | — | — |
 | ASSETS-§6.1.2-03 | 6.1.2 | MUST | deployment | procedural | Audit corrections MUST be appended as new records referencing the original | — | — |
 | ASSETS-§6.1.2-04 | 6.1.2 | MUST | deployment | behavioural_positive | Implementations MUST support extending retention beyond 1827 days when required by authority | — | — |
-| ASSETS-§6.1.2-05 | 6.1.2 | MAY | sdk_enabled | informational | compliance.retention_days MAY specify a retention period longer than 1827 days | — | — |
+| ASSETS-§6.1.2-05 | 6.1.2 | MAY | sdk_enabled | informational | compliance.retention MAY specify a retention period longer than 1827 days | — | — |
 | ASSETS-§6.1.3-01 | 6.1.3 | SHOULD | sdk_enabled | behavioural_positive | EU-regulated agents SHOULD set compliance.data_residency to EU | — | — |
 | ASSETS-§6.1.3-02 | 6.1.3 | MUST | deployment | behavioural_positive | Messages with data_residency set MUST be routed through a Compliance Broker in that zone | — | — |
 | ASSETS-§6.1.4-01 | 6.1.4 | MUST | deployment | behavioural_positive | MiFID II audit records MUST be queryable by payment_reference, agents, dates, profile, status, and amount | — | — |
 | ASSETS-§6.1.4-02 | 6.1.4 | MUST | deployment | behavioural_positive | Implementations MUST support at minimum the seven specified MiFID II query fields | — | — |
-| ASSETS-§6.2-01 | 6.2 | MUST | sdk_enabled | behavioural_positive | Infrastructure failures during financial operations MUST generate a DORA incident event | — | — |
+| ASSETS-§6.2-01 | 6.2 | MUST | sdk_enabled | behavioural_positive | Infrastructure failures meeting the incident-candidate criteria MUST generate an ICT incident candidate event (ict_incident) | — | — |
 | ASSETS-§6.2.1-01 | 6.2.1 | MUST | sdk | behavioural_positive | Receiving agent MUST classify each failure as infrastructure or business logic | — | — |
 | ASSETS-§6.2.1-02 | 6.2.1 | MUST | sdk | behavioural_negative | DORA incident events MUST only be generated for infrastructure failures, not business logic | — | — |
 | ASSETS-§6.2.2-01 | 6.2.2 | MUST | sdk_enabled | behavioural_positive | Agent MUST generate a DORA incident event message on infrastructure failure | arsia-dora-incident | ITV-41 |
 | ASSETS-§6.2.2-02 | 6.2.2 | REQUIRED | sdk | structural | incident_type field is required in DORA incident event | arsia-dora-incident | ITV-41, ITV-139, ITV-140, ITV-164, ITV-165, ITV-166 |
 | ASSETS-§6.2.2-03 | 6.2.2 | REQUIRED | sdk | structural | affected_service field is required in DORA incident event | arsia-dora-incident | ITV-41 |
 | ASSETS-§6.2.2-04 | 6.2.2 | REQUIRED | sdk | structural | started_at field is required in DORA incident event | arsia-dora-incident | ITV-41 |
-| ASSETS-§6.2.2-05 | 6.2.2 | OPTIONAL | sdk | structural | resolved_at field is optional in DORA incident event; absent when incident is ongoing | arsia-dora-incident | ITV-41, ITV-139 |
+| ASSETS-§6.2.2-05 | 6.2.2 | OPTIONAL | sdk | structural | resolved_at field is optional in DORA incident event; absent or null when the incident is ongoing (type string or null) | arsia-dora-incident | ITV-41, ITV-139 |
 | ASSETS-§6.2.2-06 | 6.2.2 | REQUIRED | sdk | structural | estimated_impact field is required in DORA incident event | arsia-dora-incident | ITV-41 |
 | ASSETS-§6.2.2-07 | 6.2.2 | REQUIRED | sdk | structural | severity field is required in DORA incident event | arsia-dora-incident | ITV-41, ITV-42 |
 | ASSETS-§6.2.2-08 | 6.2.2 | REQUIRED | sdk | structural | original_payment_reference field is required in DORA incident event | arsia-dora-incident | ITV-41 |
@@ -249,7 +264,9 @@
 | ASSETS-§6.2.2-10 | 6.2.2 | SHOULD | sdk_enabled | behavioural_positive | estimated_impact SHOULD include affected transfers, financial impact, services, and scope | — | — |
 | ASSETS-§6.2.2-11 | 6.2.2 | RECOMMENDED | operational_policy | informational | Severity-to-characteristic mapping is implementation-defined with recommended guidelines | — | — |
 | ASSETS-§6.2.3-01 | 6.2.3 | MUST | deployment | behavioural_positive | DORA incident events MUST be routed to the operator's DORA reporting system | — | — |
-| ASSETS-§6.2.3-02 | 6.2.3 | MUST | sdk | behavioural_positive | Agent MUST also log DORA incident events in its local audit trail | — | ITV-102 |
+| ASSETS-§6.2.3-02 | 6.2.3 | MUST | sdk | behavioural_positive | Agent MUST also log DORA incident events in its local audit trail with event_type ict_incident | arsia-audit-record | ITV-102, ITV-726, ITV-727 |
+| ASSETS-§6.2.3-03 | 6.2.3 | MUST | sdk | behavioural_positive | The ict_incident record MUST carry the incident fields of the event's payload.data with the same values | arsia-audit-record | ITV-102, ITV-726, ITV-727 |
+| ASSETS-§6.2.3-04 | 6.2.3 | MUST | sdk | behavioural_positive | resolved_at MUST be present in the ict_incident record exactly when it is present in the event (absent, null or a timestamp) | arsia-audit-record | ITV-102, ITV-726, ITV-727 |
 | ASSETS-§6.3-01 | 6.3 | MUST | deployment | behavioural_positive | PSD2 SCA elements MUST be independent so breach of one does not compromise others | — | — |
 | ASSETS-§6.3-02 | 6.3 | MUST | deployment | behavioural_positive | PSD2 SCA elements MUST protect confidentiality of authentication data | — | — |
 | ASSETS-§6.3-03 | 6.3 | MUST | deployment | behavioural_positive | Implementations MUST use SCA Option A or B for financial capabilities with risk_level ≥ 7 | — | — |
@@ -258,7 +275,7 @@
 | ASSETS-§6.3.1-03 | 6.3.1 | RECOMMENDED | operational_policy | informational | SCA Option A is RECOMMENDED for human-in-the-loop approval flows | — | — |
 | ASSETS-§6.3.1-04 | 6.3.1 | MAY | sdk_enabled | informational | Implementations MAY add biometric verification as an inherence factor for Option A | — | — |
 | ASSETS-§6.3.2-01 | 6.3.2 | RECOMMENDED | operational_policy | informational | SCA Option B is RECOMMENDED for automated flows without human-in-the-loop approval | — | — |
-| ASSETS-§6.3.2-02 | 6.3.2 | SHOULD | sdk_enabled | procedural | Option B implementations SHOULD implement PSD2 Art. 98 transaction risk analysis | — | — |
+| ASSETS-§6.3.2-02 | 6.3.2 | SHOULD | sdk_enabled | procedural | Option B implementations SHOULD implement transaction risk analysis per RTS 2018/389 Art. 18 (mandated by PSD2 Art. 98) | — | — |
 | ASSETS-§6.3.2-03 | 6.3.2 | MUST | deployment | behavioural_positive | Implementations without hardware-bound keys MUST use SCA Option A | — | — |
 | ASSETS-§6.3.3-01 | 6.3.3 | MAY | sdk_enabled | behavioural_positive | Transfers qualifying for SCA exemption MAY proceed without two-party authorisation | — | — |
 | ASSETS-§6.3.3-02 | 6.3.3 | MUST | sdk | behavioural_positive | SCA exemptions MUST be recorded in audit trail with human_oversight_status not_required | — | — |
@@ -269,106 +286,43 @@
 
 ## Coverage Gaps
 
-### Requirements with no enforcement (no schema, no vector)
-| ID | § | Modal | Kind |
-|----|---|-------|------|
-| ASSETS-§Abstract-01 | Abstract | MUST | procedural |
-| ASSETS-§1.2.5-01 | 1.2.5 | MAY | informational |
-| ASSETS-§1.2.6-01 | 1.2.6 | MUST | procedural |
-| ASSETS-§1.3-01 | 1.3 | MUST_NOT | behavioural_negative |
-| ASSETS-§1.3-03 | 1.3 | MUST | behavioural_positive |
-| ASSETS-§2-03 | 2 | MAY | informational |
-| ASSETS-§2.1-07 | 2.1 | MUST | behavioural_positive |
-| ASSETS-§2.2-03 | 2.2 | SHOULD | behavioural_positive |
-| ASSETS-§2.3-04 | 2.3 | SHOULD | procedural |
-| ASSETS-§2.5-01 | 2.5 | MUST | behavioural_positive |
-| ASSETS-§3.1.1-17 | 3.1.1 | MUST | behavioural_positive |
-| ASSETS-§3.1.1-21 | 3.1.1 | MUST | behavioural_positive |
-| ASSETS-§3.1.1-27 | 3.1.1 | SHOULD | behavioural_positive |
-| ASSETS-§3.1.1-29 | 3.1.1 | MUST | behavioural_positive |
-| ASSETS-§3.1.1-30 | 3.1.1 | MUST | behavioural_positive |
-| ASSETS-§3.1.1-35 | 3.1.1 | OPTIONAL | informational |
-| ASSETS-§3.1.1-40 | 3.1.1 | MUST | behavioural_positive |
-| ASSETS-§3.2.1-05 | 3.2.1 | SHOULD | procedural |
-| ASSETS-§3.2.1-13 | 3.2.1 | SHOULD | behavioural_positive |
-| ASSETS-§3.2.1-23 | 3.2.1 | SHOULD | behavioural_positive |
-| ASSETS-§3.3.2-01 | 3.3.2 | RECOMMENDED | behavioural_positive |
-| ASSETS-§3.3.2-02 | 3.3.2 | MAY | behavioural_positive |
-| ASSETS-§3.3.2-03 | 3.3.2 | RECOMMENDED | behavioural_positive |
-| ASSETS-§3.3.2-08 | 3.3.2 | MUST | behavioural_positive |
-| ASSETS-§3.3.2-09 | 3.3.2 | RECOMMENDED | structural |
-| ASSETS-§4.1-05 | 4.1 | SHOULD | behavioural_positive |
-| ASSETS-§4.1-14 | 4.1 | RECOMMENDED | informational |
-| ASSETS-§4.1-15 | 4.1 | RECOMMENDED | informational |
-| ASSETS-§4.1-16 | 4.1 | MAY | behavioural_positive |
-| ASSETS-§4.2.2-01 | 4.2.2 | MUST | behavioural_positive |
-| ASSETS-§4.2.2-02 | 4.2.2 | MUST | behavioural_positive |
-| ASSETS-§4.2.2-03 | 4.2.2 | SHOULD_NOT | behavioural_negative |
-| ASSETS-§4.2.3-03 | 4.2.3 | MUST | behavioural_positive |
-| ASSETS-§4.2.3-04 | 4.2.3 | MUST | behavioural_negative |
-| ASSETS-§4.2.4-01 | 4.2.4 | MUST | behavioural_positive |
-| ASSETS-§4.2.4-02 | 4.2.4 | MUST | behavioural_negative |
-| ASSETS-§4.2.4-03 | 4.2.4 | MUST | structural |
-| ASSETS-§5.1.1-02 | 5.1.1 | MAY | informational |
-| ASSETS-§5.1.1-03 | 5.1.1 | SHOULD | procedural |
-| ASSETS-§5.1.2-01 | 5.1.2 | MUST | behavioural_positive |
-| ASSETS-§5.1.2-02 | 5.1.2 | SHOULD | procedural |
-| ASSETS-§5.1.2-03 | 5.1.2 | SHOULD | procedural |
-| ASSETS-§5.1.2-05 | 5.1.2 | MUST | behavioural_positive |
-| ASSETS-§5.1.2-06 | 5.1.2 | MUST_NOT | behavioural_negative |
-| ASSETS-§5.1.2-07 | 5.1.2 | MAY | informational |
-| ASSETS-§5.1.3-01 | 5.1.3 | MUST | behavioural_positive |
-| ASSETS-§5.1.3-02 | 5.1.3 | MAY | informational |
-| ASSETS-§5.1.3-03 | 5.1.3 | MUST | behavioural_positive |
-| ASSETS-§5.1.4-01 | 5.1.4 | MUST | behavioural_positive |
-| ASSETS-§5.1.4-02 | 5.1.4 | MAY | informational |
-| ASSETS-§5.1.5-01 | 5.1.5 | MUST | behavioural_positive |
-| ASSETS-§5.1.5-02 | 5.1.5 | SHOULD | procedural |
-| ASSETS-§5.1.5-03 | 5.1.5 | RECOMMENDED | informational |
-| ASSETS-§5.1.6-01 | 5.1.6 | MUST | behavioural_positive |
-| ASSETS-§5.1.6-02 | 5.1.6 | MAY | informational |
-| ASSETS-§5.1.7-01 | 5.1.7 | SHOULD | procedural |
-| ASSETS-§5.1.7-02 | 5.1.7 | MAY | informational |
-| ASSETS-§5.1.7-03 | 5.1.7 | SHOULD | behavioural_positive |
-| ASSETS-§5.1.7-04 | 5.1.7 | RECOMMENDED | informational |
-| ASSETS-§5.1.7-05 | 5.1.7 | MUST | behavioural_positive |
-| ASSETS-§5.1.7-06 | 5.1.7 | MAY | informational |
-| ASSETS-§5.2-02 | 5.2 | SHOULD | procedural |
-| ASSETS-§5.2-05 | 5.2 | MAY | informational |
-| ASSETS-§6.1.2-01 | 6.1.2 | MUST | behavioural_positive |
-| ASSETS-§6.1.2-02 | 6.1.2 | MUST_NOT | behavioural_negative |
-| ASSETS-§6.1.2-03 | 6.1.2 | MUST | procedural |
-| ASSETS-§6.1.2-04 | 6.1.2 | MUST | behavioural_positive |
-| ASSETS-§6.1.2-05 | 6.1.2 | MAY | informational |
-| ASSETS-§6.1.3-01 | 6.1.3 | SHOULD | behavioural_positive |
-| ASSETS-§6.1.3-02 | 6.1.3 | MUST | behavioural_positive |
-| ASSETS-§6.1.4-01 | 6.1.4 | MUST | behavioural_positive |
-| ASSETS-§6.1.4-02 | 6.1.4 | MUST | behavioural_positive |
-| ASSETS-§6.2-01 | 6.2 | MUST | behavioural_positive |
-| ASSETS-§6.2.1-01 | 6.2.1 | MUST | behavioural_positive |
-| ASSETS-§6.2.1-02 | 6.2.1 | MUST | behavioural_negative |
-| ASSETS-§6.2.2-09 | 6.2.2 | SHOULD | behavioural_positive |
-| ASSETS-§6.2.2-10 | 6.2.2 | SHOULD | behavioural_positive |
-| ASSETS-§6.2.2-11 | 6.2.2 | RECOMMENDED | informational |
-| ASSETS-§6.2.3-01 | 6.2.3 | MUST | behavioural_positive |
-| ASSETS-§6.3-01 | 6.3 | MUST | behavioural_positive |
-| ASSETS-§6.3-02 | 6.3 | MUST | behavioural_positive |
-| ASSETS-§6.3-03 | 6.3 | MUST | behavioural_positive |
-| ASSETS-§6.3.1-01 | 6.3.1 | MUST | behavioural_positive |
-| ASSETS-§6.3.1-02 | 6.3.1 | MUST_NOT | behavioural_negative |
-| ASSETS-§6.3.1-03 | 6.3.1 | RECOMMENDED | informational |
-| ASSETS-§6.3.1-04 | 6.3.1 | MAY | informational |
-| ASSETS-§6.3.2-01 | 6.3.2 | RECOMMENDED | informational |
-| ASSETS-§6.3.2-02 | 6.3.2 | SHOULD | procedural |
-| ASSETS-§6.3.2-03 | 6.3.2 | MUST | behavioural_positive |
-| ASSETS-§6.3.3-01 | 6.3.3 | MAY | behavioural_positive |
-| ASSETS-§6.3.3-02 | 6.3.3 | MUST | behavioural_positive |
-| ASSETS-§7-01 | 7 | MUST | behavioural_positive |
-| ASSETS-§7-02 | 7 | MAY | informational |
+Generated: 2026-07-29
 
 ### Summary
-- Total requirements: 262
-- Schema coverage: 129 / 262 (49%)
-- Vector coverage: 141 / 262 (54%)
-- Both: 101 / 262
-- Neither: 93 / 262 ← these are the gaps
+
+| Metric | Count |
+|--------|------:|
+| Total requirements | 280 |
+| Schema ≠ — | 138 |
+| Vector ≠ — | 151 |
+| Both ≠ — | 110 |
+| Both = — (gaps) | 101 |
+
+### Per-section breakdown
+
+| § | Total | Schema ≠ — | Vector ≠ — | Both ≠ — | Both = — |
+|---|-------|-----------|-----------|---------|---------|
+| 1 | 9 | 5 | 3 | 3 | 4 |
+| 2 | 25 | 18 | 19 | 17 | 5 |
+| 3 | 105 | 71 | 67 | 47 | 14 |
+| 4 | 49 | 16 | 27 | 16 | 22 |
+| 5 | 36 | 6 | 11 | 6 | 25 |
+| 6 | 51 | 22 | 22 | 21 | 28 |
+| 7 | 4 | 0 | 2 | 0 | 2 |
+| Abstract | 1 | 0 | 0 | 0 | 1 |
+
+## Draft-02 Delta (normative changes traced)
+
+| Change | Anchor | Schema | Vectors |
+|---|---|---|---|
+| amounts = canonical decimal strings; fixed ISO 4217 scale; no negatives | §2, §3.1.1 | 4 asset schemas + audit-record | ITV-573..576, INV-33..36, 68 converted |
+| 1827 standardized | §6.1.2 etc. | — | consistency check |
+| §5.2 rewritten on canonical oversight contract | §5.2 | arsia-message | ASSETS-06 rewrite |
+| human_oversight_status enum → denied/expired | §6.1.1 | mifid-audit-record | ITV-123/145 |
+| MiFID record immutable: updated_at removed; append corrections | §6.1.1 | mifid-audit-record | 6 vectors |
+| Subsequent-receipt delivery mechanism (new request + original_request_id + idempotency) | §3.2.1 | — | integration |
+| regulated_entity trigger for MiFID audit | §6.1 | identity-record | — |
+| audit_id universal: every receipt has a record | §3.2.1 | — | — |
+| escrow taxonomy: 2 terminal states; record base field names | §4.2, §4.3 | audit-record | — |
+| ICT incident candidate (renamed, trigger reworded) | §6.2.2 | arsia-dora-incident (payload arsiaprotocol.ict/incident) | renamed vectors |
+| PSD2/SCA claims qualified | §5.2, §6.3 | — | — |

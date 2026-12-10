@@ -1,11 +1,10 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 
 # Getting Started with the ARSIA Protocol
 
 This guide takes you from zero to a validated, signed ARSIA message in under 15 minutes. You will generate a keypair, create a message envelope, sign and verify it, apply a compliance profile, and validate the result against the protocol's JSON Schemas. Every step uses the Python SDK with references to the normative spec sections.
 
-**Prerequisites:** Python 3.12+, pip.
+**Prerequisites:** Python 3.12+, pip. The examples assume an SDK release implementing wire version 2.0 (Draft-02); earlier SDK releases implement the superseded Draft-01 wire format.
 
 ---
 
@@ -49,8 +48,9 @@ envelope = create_request(
 )
 
 # Sign the envelope (Core §5.1).
-# The SDK canonicalizes the envelope with JCS (RFC 8785), signs the
-# canonical bytes with Ed25519, and sets the security field.
+# The signing input is the envelope with the security object present and
+# only security.sig removed, canonicalized with JCS (RFC 8785) and signed
+# with Ed25519; the SDK then sets security.sig.
 signed = sign_message(envelope, private_key, kid)
 
 # Verify the signature (Core §5.2).
@@ -99,11 +99,11 @@ envelope = create_request(
     },
 )
 
-# Apply profile defaults (retention_days, human_oversight, etc.).
+# Apply profile defaults (retention_minimum, human_oversight, etc.).
 envelope = apply_profile(envelope)
 
 # The compliance field now has all regulatory defaults filled in:
-#   retention_days: 180
+#   retention_minimum: "P6M"  (six calendar months — EU AI Act Art. 26(6))
 #   human_oversight: "required_before_execution"
 #   audit_required: true
 #   explainability_required: true
@@ -139,7 +139,7 @@ print(errors[0].message)
 
 ## 4. Validate Against JSON Schemas
 
-The protocol ships 31 JSON Schemas (Draft 2020-12) in [`schemas/`](../schemas/) that validate every structure in the spec.
+The protocol ships 34 JSON Schemas (Draft 2020-12) in [`schemas/`](../schemas/) that validate every structure in the spec.
 
 **Option A — SDK convenience function:**
 
@@ -183,7 +183,7 @@ validator.validate(signed)  # raises on error
 
 ## 5. Run the Validation Script
 
-The spec repo includes a validation script that validates the 611 test vectors against the JSON Schemas — 536 validated and 75 runtime-only vectors skipped — with optional cryptographic signature verification:
+The spec repo includes a validation script for the 1060 test vectors. It checks the 519 schema-valid and 303 expected-invalid vectors against the JSON Schemas, checks the structure of the 215 runtime-only vectors, runs the 23 raw vectors through the parsing steps of Core §5.2 and, on request, verifies the signatures. It does not evaluate the runtime expectation of a runtime-only vector: that is for your implementation to exercise.
 
 ```bash
 cd scripts/
@@ -192,7 +192,7 @@ python validate_vectors.py               # schema validation only
 python validate_vectors.py --check-crypto # + signature verification
 ```
 
-The test vectors in [`test-vectors/`](../test-vectors/) include 413 valid, 123 invalid and 75 runtime-only cases; signed valid cases use real Ed25519, ES256, and RS256 signatures. Use them to verify your own implementation produces and accepts correct envelopes.
+The test vectors in [`test-vectors/`](../test-vectors/) include 519 schema-valid, 303 expected-invalid, 215 runtime-only and 23 raw parse cases; their signatures are real Ed25519, ES256 and RS256 signatures, and each verifies unless its vector declares a signature negative. Use them to verify your own implementation produces and accepts correct envelopes.
 
 ---
 
@@ -227,7 +227,7 @@ ARSIA defines three conformance levels so you can adopt progressively (Core §12
 
 - [Compliance profiles](../profiles/) — 7 profiles mapping EU regulation to protocol fields
 - [Security model](../SECURITY.md) — threat model, cryptographic foundation, data protection
-- [RTMs](rtm/) — 6 Requirements Traceability Matrices (1,903 rows)
+- [RTMs](rtm/) — 6 Requirements Traceability Matrices (2,111 rows)
 
 ---
 

@@ -1,18 +1,18 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 
 # ARSIA Protocol Individual Contributor License Agreement
 
-**Version:** 1.0
-**Date:** 2026-04-01
+**Version:** 2.0
 **Project:** ARSIA Protocol (`arsialabs/arsia-protocol`)
-**Project Licenses:** CC BY-SA 4.0 / Apache License 2.0 / Business Source License 1.1, with future conversion of covered software components to MPL-2.0
+**Project Licenses:** CC BY-NC-ND 4.0 / PolyForm Noncommercial License 1.0.0 and PolyForm Free Trial License 1.0.0 / Business Source License 1.1, with future conversion of covered software components to MPL-2.0
 
 ## Purpose
 
 This Individual Contributor License Agreement (the "Agreement") defines the terms under which contributions are accepted into the ARSIA Protocol project.
 
-This Agreement grants Arsia Labs (Arsia Tecnologia Unipessoal Lda) and recipients of the Project licenses to use, reproduce, modify, distribute, sublicense, commercially license, and otherwise exploit Your Contributions as part of the Project.
+This Agreement grants Arsia Labs (Arsia Tecnologia Unipessoal Lda) the rights
+to use, reproduce, modify, distribute, sublicense, commercially license, and
+otherwise exploit Your Contributions as part of the Project. When Arsia Labs offers Your Contributions, the rights it grants to recipients are those set out in the terms for the applicable path in [LICENSE.md](LICENSE.md) or in a separate agreement with Arsia Labs, whoever delivered the copy. This Agreement preserves Your ability to license Your own Contributions separately.
 
 **This Agreement is a license grant, not a copyright assignment.** You retain ownership of Your Contributions.
 
@@ -26,22 +26,24 @@ If You are submitting a Contribution on behalf of an employer, client, contracto
 
 "Submitted" means any form of electronic, verbal, or written communication sent to the Project or its Maintainers, including pull requests, commits, patches, issue comments, discussions, mailing lists, source control systems, or other project communication channels, except any communication conspicuously marked or otherwise designated in writing by You as **"Not a Contribution."**
 
-**"Project"** means the ARSIA Protocol repository located at:
-
-`https://github.com/arsialabs/arsia-protocol`
-
-and any successor location, together with related ARSIA Protocol materials maintained by Arsia Labs under the ARSIA Protocol name.
+**"Project"** means the ARSIA Protocol repository located at
+`https://github.com/arsialabs/arsia-protocol` and any successor location of
+that repository.
 
 **"Arsia Labs"** means Arsia Tecnologia Unipessoal Lda, a Portuguese company, and its successors and assigns.
 
 **"Maintainer"** means any individual authorized by Arsia Labs to review, accept, reject, modify, or merge Contributions to the Project.
 
-**"Project Licenses"** means the licenses applicable to different parts of the Project, as described in `LICENSE.md`, including:
+**"Project Licenses"** means the applicable public licenses and permissions under which Arsia Labs offers its own material in the Project, as set out in [LICENSE.md](LICENSE.md), including:
 
-- Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0) for human-readable specification and documentation materials;
-- Apache License 2.0 for machine-readable technical interoperability artifacts;
-- Business Source License 1.1 (BUSL-1.1) for software components, including SDKs, scripts, tools, CI/CD workflows, automation code, executable components, and buildable components;
-- Mozilla Public License Version 2.0 (MPL-2.0), without the Exhibit B "Incompatible With Secondary Licenses" notice, after the applicable Change Date for software components covered by BUSL-1.1.
+- CC BY-NC-ND 4.0, with the additional permissions stated in
+  `licenses/LICENSE-SPEC.md`, for specification and documentation;
+- PolyForm Noncommercial License 1.0.0 and PolyForm Free Trial License 1.0.0,
+  offered in parallel, for schemas, profiles and test vectors;
+- Business Source License 1.1 (BUSL-1.1) for scripts and CI workflows;
+- Mozilla Public License Version 2.0 (MPL-2.0), without the Exhibit B "Incompatible With Secondary Licenses" notice, for each version of the scripts and CI workflows from its conversion, as Section 2.3 describes.
+
+Third-party material in the Project keeps its own terms, as identified in [LICENSE.md](LICENSE.md). In the Code of Conduct, the Contributor Covenant text retains its upstream CC BY 4.0 license. Arsia Labs offers its own copyrightable additions under the documentation terms.
 
 ## 2. Project Licensing Structure
 
@@ -51,60 +53,53 @@ Unless otherwise stated by Arsia Labs:
 
 ### 2.1 Specification and Documentation Contributions
 
-Contributions to human-readable specification and documentation materials are licensed under CC BY-SA 4.0.
+Contributions to specification and documentation are offered by Arsia Labs under CC BY-NC-ND 4.0, with the additional permissions stated in `licenses/LICENSE-SPEC.md`.
 
-This includes, without limitation:
+This includes:
 
 - `spec/`
-- `docs/`
-- `README.md`
-- `AUTHORS.md`
-- `CHANGELOG.md`
-- `CONTRIBUTING.md`
-- `CODE_OF_CONDUCT.md`
-- `SECURITY.md`
-- `VERSIONING.md`
-- `CLA.md`
-- other human-readable protocol documentation
+- `docs/`, including `docs/rtm/`
+- `README.md`, `AUTHORS.md`, `CHANGELOG.md`, `CLA.md`, `CONTRIBUTING.md`, `SECURITY.md`, `VERSIONING.md`
+- `schemas/README.md`, `profiles/README.md`, `test-vectors/README.md`, `scripts/README.md`
 
-### 2.2 Technical Interoperability Artifact Contributions
+### 2.2 Schema, Profile and Test Vector Contributions
 
-Contributions to machine-readable technical interoperability artifacts are licensed under Apache License 2.0.
+Contributions to the JSON schemas, profiles and test vectors are offered by Arsia Labs under the PolyForm Noncommercial License 1.0.0 and the PolyForm Free Trial License 1.0.0, in parallel.
 
-This includes, without limitation:
+This includes:
 
-- `schemas/`
-- `profiles/`
-- `test-vectors/`
-- example payloads
-- validation fixtures
-- conformance fixtures
-- other machine-readable protocol artifacts
+- `schemas/*.json`
+- `profiles/*.json`
+- `test-vectors/arsia-test-vectors.json`
+- `test-vectors/keypairs.json`
 
-### 2.3 Software Component Contributions
+### 2.3 Script and CI Workflow Contributions
 
-Contributions to software components are licensed under Business Source License 1.1.
+Contributions to scripts and CI workflows are offered by Arsia Labs under the Business Source License 1.1.
 
-This includes, without limitation:
+This includes:
 
-- SDKs
-- reference implementations
-- `scripts/`
-- `tools/`
+- `scripts/`, except `scripts/README.md`
 - `.github/`
-- `.github/workflows/`
-- `.github/workflows/validate-vectors.yml`
-- CI/CD workflows
-- automation code
-- software source code
-- executable components
-- buildable components
 
-You understand that software components licensed under Business Source License 1.1 may later convert to Mozilla Public License Version 2.0 (MPL-2.0), without the Exhibit B "Incompatible With Secondary Licenses" notice, after the applicable Change Date.
+Each version converts to the Mozilla Public License Version 2.0, without the
+Exhibit B "Incompatible With Secondary Licenses" notice, on the Change Date
+or on the fourth anniversary of the first publicly available distribution of
+that version under the Business Source License, whichever comes first. A
+later change to the licensing documents does not restart the term of a
+version already distributed.
+
+The terms of `CLA.md` as a document are stated in `LICENSE.md`. They are
+distinct from accepting this Agreement.
 
 ## 3. Grant of Copyright License
 
-Subject to the terms of this Agreement, You hereby grant to Arsia Labs and to recipients of the Project a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense, distribute, make available, and otherwise use Your Contributions and derivative works thereof.
+Subject to the terms of this Agreement, You hereby grant to Arsia Labs a
+perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+copyright license, with the right to sublicense through multiple tiers,
+including commercially, to reproduce, prepare derivative works of, publicly
+display, publicly perform, distribute, make available, and otherwise use Your
+Contributions and derivative works thereof.
 
 This license includes the right for Arsia Labs to license, sublicense, distribute, and make Your Contributions available under:
 
@@ -112,15 +107,27 @@ This license includes the right for Arsia Labs to license, sublicense, distribut
 2. any successor, replacement, or later version of that Project License adopted by Arsia Labs for the Project;
 3. commercial, proprietary, dual-license, or other licensing terms offered by Arsia Labs.
 
+This Agreement grants no copyright license directly to recipients of the
+Project. That does not limit the rights a recipient holds under the public
+license applicable to the material.
+
 This grant does not transfer ownership of Your Contribution. You remain the copyright owner. You may use, license, or distribute Your Contribution outside the Project on any terms You choose.
 
 ## 4. Grant of Patent License
 
-Subject to the terms of this Agreement, You hereby grant to Arsia Labs and to recipients of the Project a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer Your Contributions.
+Subject to the terms of this Agreement, You hereby grant to Arsia Labs a
+perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+patent license, with the right to sublicense through multiple tiers, to make,
+have made, use, offer to sell, sell, import, and otherwise transfer Your
+Contributions.
 
 This patent license applies only to patent claims that are licensable by You and that are necessarily infringed by Your Contribution alone or by combination of Your Contribution with the Project to which the Contribution was submitted.
 
 If any entity institutes patent litigation, including a cross-claim or counterclaim in a lawsuit, against You, Arsia Labs, any recipient of the Project, or any other entity alleging that Your Contribution or the Project constitutes direct or contributory patent infringement, then any patent licenses granted to that entity under this Agreement for that Contribution or Project shall terminate as of the date such litigation is filed.
+
+This Agreement grants no patent license directly to recipients of the
+Project. That does not limit the rights a recipient holds under the public
+license applicable to the material.
 
 ## 5. Relicensing and Commercial Licensing
 
@@ -164,11 +171,35 @@ Nothing in this Agreement creates an employment, contractor, partnership, fiduci
 
 ## 8. How to Accept This Agreement
 
-You accept this Agreement by adding a `Signed-off-by` line to the commit message of each commit You submit to the Project.
+You accept this Agreement by an affirmative statement of Your own that
+identifies the exact official text You accept and the Contributions it
+covers. For a pull request, You make the statement in the pull request, in
+these or equivalent words:
 
-The `Signed-off-by` trailer certifies that You agree to this Agreement and to the Developer Certificate of Origin:
+> I accept the ARSIA Protocol Individual Contributor License Agreement,
+> version 2.0, at [permanent link to the official text], for my
+> contributions in this pull request.
 
-<https://developercertificate.org>
+The permanent link identifies the `CLA.md` file at a specific revision of the
+official repository. The official text may also be identified by the Git blob
+identifier of that file.
+
+Each submitted commit must carry the required `Signed-off-by` trailer. The
+contributor's separate affirmative statement records acceptance of the
+identified text for the contributions it covers.
+
+Contributions first made as part of the transition revision or later require acceptance of the version applicable to them. Contributions already made under version 1.0 remain governed by that version. A rebase does not establish acceptance of version 2.0.
+
+If a pull request contains Contributions by more than one person, each person
+makes the statement for their own Contributions. If a Contribution reaches
+the Project outside a pull request, Arsia Labs obtains an equivalent record
+attributable to its author before incorporating it.
+
+Arsia Labs may incorporate directly into the Project material in which it
+already holds the rights necessary to use and relicense it. Such material is
+not a Contribution under this Agreement, and no acceptance is required for
+it: a person who publishes it on behalf of Arsia Labs makes no statement
+under this Section.
 
 The `git` command-line tool adds this trailer automatically when You use the `-s` or `--signoff` flag:
 
@@ -184,7 +215,8 @@ Signed-off-by: Your Name <your.email@example.com>
 
 The name and email You use must correspond to Your real identity. Pseudonymous contributions cannot be accepted under this Agreement.
 
-A pull request containing commits without a valid `Signed-off-by` trailer will not be merged.
+A pull request that contains Contributions without the statement, or commits
+without a valid `Signed-off-by` trailer, will not be merged.
 
 ## 9. Corporate Contributions
 
@@ -199,6 +231,22 @@ This Agreement is governed by the laws of Portugal, without regard to conflict-o
 If any provision of this Agreement is held unenforceable, the remaining provisions shall remain in full force and effect.
 
 This Agreement constitutes the entire agreement between You and Arsia Labs regarding Your Contributions to the Project and supersedes any prior understandings on the subject.
+
+The entire-agreement clause above concerns Contributions accepted under this
+version. It does not revoke or replace licenses granted under an earlier
+version of this Agreement.
+
+## 11. Versions
+
+This is Version 2.0 of this Agreement. A Contribution is governed by the
+version of this Agreement that its author accepted for it under Section 8. A
+later version that changes this Agreement materially applies to a
+Contribution only when its author accepts that version.
+
+Version 1.0 was published in the Project up to revision
+`9d75cebb528f773d75148429e55df2d8d52d2689`. The licenses granted under Version
+1.0, including the copyright and patent licenses it granted directly to
+recipients of the Project, remain governed by the terms of Version 1.0.
 
 ---
 

@@ -1,4 +1,3 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 
 # Contributor Covenant Code of Conduct
@@ -127,13 +126,10 @@ the community.
 
 ## Attribution
 
-This Code of Conduct is adapted from the Contributor Covenant, version 2.1,
-available at:
+This Code of Conduct incorporates the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/). The incorporated Covenant text is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Arsia Labs adapted the community and scope wording, reporting contacts and attribution for this project, added "pull requests, discussions" to the enforcement responsibilities, made minor formatting changes, and added the local footer. Arsia Labs offers its own copyrightable additions under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). The original Covenant remains available under its own terms.
 
-https://www.contributor-covenant.org/version/2/1/code_of_conduct/
-
-Community Impact Guidelines were inspired by Mozilla's code of conduct
-enforcement ladder.
+Community Impact Guidelines were inspired by [Mozilla's code of conduct
+enforcement ladder](https://github.com/mozilla/diversity).
 
 For answers to common questions about this code of conduct, see:
 

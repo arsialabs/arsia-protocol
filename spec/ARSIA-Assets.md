@@ -1,15 +1,14 @@
-<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA-Assets — Assets Primitive Specification
 
 **Protocol:** ARSIA Protocol
-**Version:** 1.0
+**Version:** 2.0
 **Status:** Draft
 **Authors:**
 - Kirk Patrick (Arsia Labs) — kirk@arsialabs.ai
 - Greici Savoldi (Arsia Labs) — greici@arsialabs.ai
 
-**Draft-01.1 | September 2026 | References: ARSIA-Core.md §4 (message envelope), §10 (idempotency),
+**Draft-02 | July 2026 | References: ARSIA-Core.md §4 (message envelope), §10 (idempotency),
 §11 (error handling), ARSIA-Actions.md §2 (risk levels), §3 (human oversight —
 pending_approval/approval_decision), ARSIA-Identity.md §3.3 (DPoP for proof of possession),
 ARSIA-State.md §6 (compliance profiles), §7 (audit trail format)**
@@ -35,13 +34,13 @@ how do agents transact, under what constraints, and with what accountability.
 
 ## Status of This Memo
 
-This document specifies Draft-01.1 of the ARSIA Assets Primitive. This specification is
+This document specifies Draft-02 of the ARSIA Assets Primitive. This specification is
 a working draft published by Arsia Labs for review and comment. Implementors should
 expect breaking changes between draft revisions.
 
 The canonical location for this specification is:
 
-    https://arsiaprotocol.org/spec/assets/draft-01
+    https://arsiaprotocol.org/spec/assets/draft-02
 
 Comments and issues should be directed to:
 
@@ -53,8 +52,10 @@ Comments and issues should be directed to:
 
 Copyright (c) 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda).
 This specification is licensed under the Creative Commons
-Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0).
-See LICENSE-SPEC.md for full terms.
+Attribution-NonCommercial-NoDerivatives 4.0 International License
+(CC BY-NC-ND 4.0), with the additional permissions stated in
+[LICENSE-SPEC.md](../licenses/LICENSE-SPEC.md).
+Source: https://github.com/arsialabs/arsia-protocol
 
 ---
 
@@ -111,7 +112,7 @@ account management) require licences under PSD2 Article 11 and national transpos
 ARSIA occupies the first side of that boundary and explicitly excludes the second.
 
 This scope boundary is permanent for the Assets primitive. It is not a limitation of
-Draft-01 that will be relaxed in future versions. It is a design decision that reflects
+Draft-02 that will be relaxed in future versions. It is a design decision that reflects
 the protocol's architectural position: ARSIA sits above transport protocols and below
 the application layer. Payment execution is an application-layer concern that is
 delegated to licensed providers.
@@ -150,8 +151,10 @@ Requests reversal of a previously completed transfer.
 
 **Rationale.** Reversals are a MiFID II audit requirement — the chain of events must be
 traceable from the original transfer through the reversal request to the reversal
-outcome. Commission Delegated Regulation (EU) 2017/565, Article 76, requires firms to
-maintain records of all transactions including cancellations and modifications. A
+outcome. Commission Delegated Regulation (EU) 2017/565, Article 75, requires firms to
+record the details of transactions and order processing set out in Section 2 of
+Annex IV, including each placed order's sequence of events such as modifications,
+cancellations and execution (Annex IV, Section 2, point 37). A
 standardised reversal message ensures that the reversal event is captured in the same
 audit trail as the original transfer, regardless of which payment provider executed
 the reversal.
@@ -184,12 +187,13 @@ audit and human oversight requirements.
 Defines what MUST be logged for every financial operation.
 
 **Rationale.** This is the primary value proposition of ARSIA in financial services.
-MiFID II Article 16(7), as implemented through Commission Delegated Regulation (EU)
-2017/565, Articles 72-76 (commonly referred to as RTS 22), requires investment firms to
-retain records of all services, activities, and transactions sufficient to enable
-competent authorities to fulfil their supervisory tasks. The audit trail format
+MiFID II Article 16(6), with Commission Delegated Regulation (EU) 2017/565,
+Articles 72-76, requires investment firms to keep records of all services,
+activities, and transactions sufficient to enable competent authorities to fulfil
+their supervisory tasks; MiFIR Article 25(1) requires the relevant data relating to
+orders and transactions in financial instruments to be kept for five years. The audit trail format
 defined in this specification maps ARSIA protocol fields to the specific data points
-required by RTS 22, ensuring that firms can satisfy their record-keeping obligations
+required by those Articles, ensuring that firms can satisfy their record-keeping obligations
 through protocol-level audit records without additional instrumentation.
 
 #### 1.1.7 DORA Incident Reporting Hooks
@@ -214,10 +218,11 @@ customer authentication when a payer initiates an electronic payment transaction
 customer authentication requires at least two of three factors: knowledge (something the
 user knows), possession (something the user has), and inherence (something the user is).
 ARSIA's existing `pending_approval` and `approval_decision` mechanism (ARSIA-Actions.md
-§3) already provides two of these factors through EdDSA signature verification. This
-section maps the existing mechanism to PSD2 requirements, demonstrating that ARSIA's
-human oversight flow satisfies SCA at the protocol level without requiring additional
-authentication infrastructure.
+§3) provides technical controls that can serve as authentication elements in an
+operator's SCA design. This section maps the existing mechanism to PSD2 requirements.
+Whether a given deployment satisfies SCA is a legal determination for the payment
+service provider, not a property this protocol can confer (§5.1.2, §6.3 — statement
+subject to legal review).
 
 ### 1.2 Explicitly Out of Scope
 
@@ -279,7 +284,7 @@ reconciliation. ARSIA does not prescribe which clearing network the provider use
 Transfer of cryptocurrency, digital assets on distributed ledgers, or interaction with
 decentralised finance (DeFi) protocols.
 
-**Excluded because:** ARSIA v1.0 focuses on regulated fiat currency transfers and
+**Excluded because:** ARSIA v2.0 focuses on regulated fiat currency transfers and
 application-defined value units (tokens, entitlements, service units). Cryptocurrency
 and DeFi protocols introduce regulatory ambiguity (the MiCA Regulation, Regulation
 2023/1114/EU, is still in phased implementation), technical complexity (blockchain
@@ -293,9 +298,8 @@ mappings once MiCA implementation is mature.
 Foreign exchange (FX) operations — converting one currency to another as part of a
 transfer.
 
-**Excluded because:** FX operations require specific licences (money exchange office
-registration under national transpositions of PSD2), access to real-time market data
-feeds, and execution against FX counterparties. These are provider-level concerns. An
+**Excluded because:** FX operations require access to real-time market data feeds and
+execution against FX counterparties. These are provider-level concerns. An
 ARSIA agent that needs to transfer value across currencies MUST delegate the conversion
 to a licensed FX provider and record two separate AssetTransferReceipt messages: one for
 the debit in the source currency and one for the credit in the target currency. This
@@ -320,7 +324,7 @@ payment provider to route through; the actual provider interaction occurs outsid
 ARSIA protocol.
 
 Implementations SHOULD validate that `payload.args` does not contain patterns matching
-financial account identifiers (e.g., IBAN format `^[A-Z]{2}\d{2}[A-Z0-9]{4,}$`, card
+financial account identifiers (e.g., IBAN format `^[A-Z]{2}[0-9]{2}[A-Z0-9]{4,}$`, card
 number patterns) and SHOULD reject such messages with error code `invalid_request`.
 
 ---
@@ -346,14 +350,14 @@ the declared `asset_type`.
 ASCII letters). Examples: `"EUR"` (Euro), `"USD"` (United States Dollar), `"GBP"`
 (Pound Sterling), `"CHF"` (Swiss Franc), `"SEK"` (Swedish Krona).
 
-**Precision.** The `amount` field MUST have at most 2 decimal places for currency
-transfers. This constraint is REQUIRED and non-negotiable: implementations MUST reject
-AssetTransferRequest messages with `asset_type: "currency"` where the `amount` has more
-than 2 decimal places. The 2-decimal-place constraint reflects the minor unit of the
-vast majority of ISO 4217 currencies. For the small number of currencies with 0 or 3
-minor units (e.g., JPY with 0, KWD with 3), implementations SHOULD use the ISO 4217
-minor unit count but MUST NOT exceed 2 decimal places in the ARSIA message. Rounding
-is the responsibility of the payment provider.
+**Precision.** The `amount` string carries exactly the currency's ISO 4217
+minor-unit digits — a fixed scale with one canonical representation per value
+(§3.1.1). This constraint is REQUIRED and non-negotiable: implementations MUST
+reject `asset_type: "currency"` amounts whose fraction length differs from the
+currency's minor-unit exponent — EUR requires exactly 2 fraction digits
+(`"1500.00"`), JPY exactly 0 (`"1500"`), KWD exactly 3 (`"1500.000"`). No rounding
+is ever performed by any party: an amount at the wrong scale is rejected, never
+adjusted.
 
 **Regulatory applicability.** Currency transfers are subject to:
 
@@ -370,7 +374,7 @@ is the responsibility of the payment provider.
 asset_type = "currency"
 currency_or_unit MUST match ^[A-Z]{3}$
 amount MUST be > 0
-amount MUST have ≤ 2 decimal places
+amount string MUST carry exactly the ISO 4217 minor-unit digits of the currency
 ```
 
 ### 2.2 Token
@@ -383,11 +387,11 @@ general-purpose value units whose semantics are defined by the issuing applicati
 Examples: API credits, compute units, SaaS subscription tokens, loyalty points,
 in-application virtual currency.
 
-**Precision.** The `amount` field MAY have up to 8 decimal places. Implementations MUST
-reject amounts with more than 8 decimal places.
+**Precision.** The `amount` string MAY have up to 8 fraction digits. Implementations MUST
+reject amounts with more than 8 fraction digits.
 
 **Regulatory applicability.** Token transfers are subject to general ARSIA audit
-requirements (audit_required, retention_days) as determined by the applicable compliance
+requirements (audit_required, retention) as determined by the applicable compliance
 profile. Tokens are NOT subject to financial regulation under MiFID II, PSD2, or DORA
 unless the token qualifies as an electronic money instrument under the Electronic Money
 Directive (EMD2, Directive 2009/110/EC) or as a payment instrument under PSD2. The
@@ -406,7 +410,7 @@ of the operator.
 asset_type = "token"
 currency_or_unit MUST be a non-empty string, maxLength 32
 amount MUST be > 0
-amount MUST have ≤ 8 decimal places
+amount string MUST have ≤ 8 fraction digits
 ```
 
 ### 2.3 Entitlement
@@ -419,7 +423,7 @@ are discrete grants — they are typically counted in integer units (seats, mont
 licences) rather than fractional amounts. Examples: SaaS seat licences, data feed
 subscriptions, premium tier access grants, conference passes, support plan activations.
 
-**Precision.** The `amount` field SHOULD be an integer (no decimal places). Fractional
+**Precision.** The `amount` string SHOULD be an integer (no fraction part). Fractional
 entitlements are permitted (e.g., 0.5 of a licence representing a half-year
 subscription) but are NOT RECOMMENDED. When fractional amounts are used, precision
 MUST NOT exceed 2 decimal places.
@@ -437,7 +441,7 @@ asset_type = "entitlement"
 currency_or_unit MUST be a non-empty string, maxLength 32
 amount MUST be > 0
 amount SHOULD be an integer
-amount MUST have ≤ 2 decimal places if fractional
+amount string MUST have ≤ 2 fraction digits if fractional
 ```
 
 ### 2.4 Service Unit
@@ -449,7 +453,7 @@ being allocated. Service units represent measurable work or resource usage. Exam
 API calls completed, compute hours consumed, storage GB-months provisioned, bandwidth
 TB transferred, inference tokens processed, GPU-hours allocated.
 
-**Precision.** The `amount` field MAY have up to 4 decimal places. This accommodates
+**Precision.** The `amount` string MAY have up to 4 fraction digits. This accommodates
 fine-grained metering (e.g., 0.0001 GPU-hours) while preventing excessive precision
 that would complicate reconciliation.
 
@@ -466,16 +470,16 @@ end-to-end audit trail reconstruction.
 asset_type = "service_unit"
 currency_or_unit MUST be a non-empty string, maxLength 32
 amount MUST be > 0
-amount MUST have ≤ 4 decimal places
+amount string MUST have ≤ 4 fraction digits
 ```
 
 ### 2.5 Asset Type Registry
 
 The following table summarises the normative properties of each asset type:
 
-| Asset Type     | Identifier       | Unit Format         | Max Decimals | MiFID II | PSD2 | DORA | Audit |
-|----------------|------------------|---------------------|--------------|----------|------|------|-------|
-| Currency       | `"currency"`     | ISO 4217 code       | 2            | YES      | YES  | YES  | MUST  |
+| Asset Type     | Identifier       | Unit Format         | Decimals (scale) | MiFID II | PSD2 | DORA | Audit |
+|----------------|------------------|---------------------|------------------|----------|------|------|-------|
+| Currency       | `"currency"`     | ISO 4217 code       | exactly the ISO 4217 minor-unit exponent (0–3; §2.1, §3.1.1) | YES      | YES  | YES  | MUST  |
 | Token          | `"token"`        | Application-defined | 8            | NO*      | NO*  | NO*  | SHOULD |
 | Entitlement    | `"entitlement"`  | Application-defined | 2            | NO       | NO   | NO   | SHOULD |
 | Service Unit   | `"service_unit"` | Application-defined | 4            | NO       | NO   | NO   | SHOULD |
@@ -523,19 +527,58 @@ every field is REQUIRED.
 
 ##### `amount`
 
-- **Type:** number
+- **Type:** string (canonical decimal)
 - **REQUIRED.**
-- **Constraints:** A positive number representing the value to transfer. The value MUST
-  be strictly greater than zero. Precision constraints depend on the `asset_type`:
-  - `"currency"`: maximum 2 decimal places.
-  - `"token"`: maximum 8 decimal places.
-  - `"entitlement"`: SHOULD be integer; maximum 2 decimal places if fractional.
-  - `"service_unit"`: maximum 4 decimal places.
-- **Validation:** Implementations MUST reject requests where `amount` ≤ 0 with error
-  code `invalid_request` and description `"amount must be greater than zero"`.
-  Implementations MUST reject requests where the decimal precision exceeds the maximum
-  for the declared `asset_type` with error code `invalid_request` and description
-  `"amount precision exceeds maximum for asset type {asset_type}"`.
+- **Grammar (ABNF):**
+
+  ```
+  amount          = integer [fraction]
+  integer         = "0" / non-zero-digit *DIGIT
+  fraction        = "." 1*DIGIT
+  non-zero-digit  = %x31-39
+  ```
+
+  Exponent notation, a leading `+`, a sign, whitespace, thousands separators,
+  decimal commas, leading zeros (other than the single `"0"` of a zero integer
+  part), `NaN`, and `Infinity` MUST NOT be used. The integer part MUST NOT exceed
+  16 digits; the fraction part is bounded by the scale rules below. These digit
+  limits bound the total length of a valid amount; the 36-character `maxLength`
+  carried by the schemas is a structural ceiling for schema-only validators, not an
+  independent requirement.
+
+- **Constraints:** A positive decimal string representing the value to transfer —
+  the value MUST be strictly greater than zero. Amounts are strings, not JSON
+  numbers, because JSON numbers are IEEE-754 doubles and their canonical form (RFC
+  8785) does not preserve decimal scale (`1500.00` → `1500`) — unacceptable for
+  financial amounts inside signed messages and audit records ([RFC 8785] §3.1
+  recommends strings for values requiring such precision). Implementations MUST
+  process amounts with arbitrary-precision decimal or integer minor-unit
+  arithmetic and MUST NOT convert them through binary floating point.
+
+  Scale (number of fraction digits) depends on the `asset_type`:
+  - `"currency"`: the fraction MUST contain **exactly** the ISO 4217 minor-unit
+    digits of the declared currency — fixed scale, one canonical representation
+    per value: EUR `"1500.00"`, JPY `"1500"` (scale 0: no fraction part), KWD
+    `"1500.000"`. If the applicable ISO 4217 entry defines no numeric minor-unit
+    exponent, the amount MUST be rejected. The ISO 4217 catalog edition in force is declared
+    in the agent's discovery metadata (`iso4217_edition`, ARSIA-Core.md §7.1);
+    when sender and receiver declare different editions, the receiver's edition
+    governs validation and the mismatch SHOULD be logged.
+  - `"token"`: maximum 8 fraction digits.
+  - `"entitlement"`: SHOULD be an integer; maximum 2 fraction digits if
+    fractional.
+  - `"service_unit"`: maximum 4 fraction digits.
+
+- **Validation:** Implementations MUST reject requests whose `amount` violates the
+  grammar or the applicable scale with error code `invalid_request` and description
+  `"amount precision exceeds maximum for asset type {asset_type}"` (or
+  `"amount must be greater than zero"` for zero/absent value). Negative amounts do
+  not exist in this protocol: reversals are expressed by the reversal operation
+  type with a positive `reversal_amount` (§3.3), never by a negative transfer.
+
+  *Draft-01 compatibility:* Draft-01 encoded `amount` as a JSON number; Draft-02
+  (wire 2.0) rejects numeric amounts with a schema type error so legacy senders
+  fail loudly at validation. `1500.00` (number) migrates to `"1500.00"` (string).
 
 ##### `currency_or_unit`
 
@@ -548,7 +591,8 @@ every field is REQUIRED.
   this field contains an application-defined identifier (e.g., `"api-credits"`,
   `"compute-hours"`, `"premium-seats"`). Application-defined identifiers MUST be
   lowercase ASCII letters, digits, and hyphens only, and MUST NOT match any ISO 4217
-  code to avoid ambiguity.
+  alphabetic code under case-insensitive comparison (e.g. `"eur"` is not permitted,
+  because it matches `EUR`) to avoid ambiguity.
 - **Pattern (currency):** `^[A-Z]{3}$`
 - **Pattern (other):** `^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$`
 
@@ -675,14 +719,16 @@ every field is REQUIRED.
 The following example shows a complete AssetTransferRequest for a MiFID II regulated
 currency transfer:
 
+<!-- example: arsia-message.schema.json -->
 ```json
 {
-  "v": "1.0",
+  "v": "2.0",
   "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
   "ts": "2026-03-24T14:30:00.000Z",
   "from": "agent:acme.billing",
   "to": "agent:acme.transfer-processor",
   "intent": "request",
+  "authorization": { "token_hash": "sha-256:abababababababababababababababababababababababababababababababab", "proof_type": "bearer" },
   "expires_at": "2026-03-24T14:35:00.000Z",
   "capabilities": ["arsiaprotocol.assets.transfer.initiate"],
   "idempotency": {
@@ -702,14 +748,14 @@ currency transfer:
     "profile": "MIFID-II",
     "data_residency": "EU",
     "audit_required": true,
-    "retention_days": 1825,
+    "retention": "P1827D",
     "human_oversight": "required_before_execution"
   },
   "payload": {
     "type": "arsiaprotocol.assets/transfer-request",
     "version": "1.0",
     "args": {
-      "amount": 1500.00,
+      "amount": "1500.00",
       "currency_or_unit": "EUR",
       "asset_type": "currency",
       "from_agent": "agent:acme.billing",
@@ -731,9 +777,10 @@ currency transfer:
 
 The following example shows an AssetTransferRequest for a token transfer (API credits):
 
+<!-- example: arsia-message.schema.json -->
 ```json
 {
-  "v": "1.0",
+  "v": "2.0",
   "id": "a1b2c3d4-5678-4abc-9012-def345678901",
   "ts": "2026-03-24T15:00:00.000Z",
   "from": "agent:acme.billing",
@@ -754,7 +801,7 @@ The following example shows an AssetTransferRequest for a token transfer (API cr
     "type": "arsiaprotocol.assets/transfer-request",
     "version": "1.0",
     "args": {
-      "amount": 50000,
+      "amount": "50000",
       "currency_or_unit": "api-credits",
       "asset_type": "token",
       "from_agent": "agent:acme.billing",
@@ -801,9 +848,38 @@ every field is REQUIRED.
 
   - **`"pending"`**: The transfer request has been accepted and forwarded to the payment
     provider for execution. The transfer has not yet settled. A subsequent
-    AssetTransferReceipt with status `"completed"` or `"failed"` SHOULD follow when
-    the provider reports the outcome. The `"pending"` status is transient: it indicates
+    AssetTransferReceipt with status `"completed"` or `"failed"` MUST follow when
+    the provider reports the outcome, delivered per the subsequent-receipt
+    mechanism below. The `"pending"` status is transient: it indicates
     that the protocol has accepted the request but cannot yet confirm the outcome.
+
+    **Subsequent-receipt delivery (normative).** Because an interaction has exactly
+    one direct response per request (ARSIA-Core.md §4.1.6/§8.1), every receipt
+    after the first is delivered as a **new `request` message** from the transfer
+    processor to the original requester:
+
+    | Field             | Value                                                        |
+    |-------------------|--------------------------------------------------------------|
+    | `intent`          | `"request"`                                                  |
+    | `from` / `to`     | processor → original requester                               |
+    | `root_request_id` | absent on this new request; instead `payload.args.original_request_id` MUST equal the ORIGINAL transfer request's `id`, tying the receipt to the interaction for audit queries |
+    | `payload.type`    | `"arsiaprotocol.assets/transfer-receipt"`                    |
+    | `payload.args`    | the AssetTransferReceipt object (same shape as the first receipt's `payload.result`), plus `original_request_id` |
+    | `idempotency.key` | `"receipt:{payment_reference}:{status}"` — re-delivery of the same terminal receipt deduplicates (ARSIA-Core.md §10) |
+    | `capabilities`    | `["arsiaprotocol.assets.transfer.initiate"]` (the processor reports on the flow this capability opened) |
+
+    The requester MUST acknowledge with a `response` (empty `result` object is
+    sufficient). **Delivery failure:** the processor retries per
+    ARSIA-Core.md §11.3; after retries are exhausted it MUST record a
+    `delivery_failed` audit event and MUST keep the receipt retrievable via the
+    status URL of the original response (ARSIA-Actions.md §4.3) until the
+    receipt's retention period expires — polling is the fallback channel, not the
+    primary one. **Terminal statuses:** exactly one of `"completed"` or
+    `"failed"` terminates a `"pending"` transfer; for escrow, `"escrowed"` is
+    followed by exactly one release/return/cancellation receipt (§4.2), delivered
+    by this same mechanism. A subsequent receipt whose `original_request_id`
+    matches no known transfer MUST be rejected with `invalid_request`; duplicates
+    are absorbed by idempotency.
 
   - **`"completed"`**: The transfer has been executed and settled at the payment
     provider. The funds (or tokens, entitlements, service units) have been credited to
@@ -843,7 +919,7 @@ every field is REQUIRED.
 
 ##### `amount`
 
-- **Type:** number
+- **Type:** string (canonical decimal, same grammar and scale rules as the request `amount`, §3.1.1)
 - **REQUIRED.**
 - **Constraints:** The actual amount processed by the provider. In the common case,
   this equals the requested amount. It MAY differ from the requested amount in cases
@@ -904,25 +980,36 @@ every field is REQUIRED.
 - **Format:** UUID version 4 per [RFC 9562].
 - **REQUIRED.**
 - **Constraints:** References the audit record for this transfer in the agent's audit
-  trail. For asset transfers that meet the conditions in §6.1, an audit record MUST be
-  generated regardless of the `audit_required` flag in the compliance object. The `audit_id` provides a direct link from the receipt message to
-  the audit storage, enabling auditors to retrieve the full audit record without
-  searching by payment_reference or date range.
+  trail. **Every AssetTransferReceipt MUST have a corresponding audit record** — an
+  `ArsiaAuditRecord` with the applicable asset event type (ARSIA-State.md §7.1) —
+  regardless of asset type, compliance profile, or the `audit_required` flag:
+  because `audit_id` is REQUIRED on every receipt, the record it references must
+  exist for every transfer, not only for those meeting the §6.1 MiFID conditions
+  (which additionally require the richer MiFID record). The record carries
+  `payment_reference` as defined in ARSIA-State.md §7.1. For a reversal, it carries the
+  original transfer's reference, while the reversal receipt carries the new reference
+  (§3.3.2). For transfers outside any compliance profile, the record's retention
+  follows the platform default (`retention_source: "platform-default"`). The `audit_id` provides a direct link
+  from the receipt message to the audit storage, enabling auditors to retrieve the
+  full audit record without searching by payment_reference or date range.
 
 #### 3.2.2 Complete AssetTransferReceipt Example
 
 The following example shows a complete AssetTransferReceipt for a completed currency
 transfer:
 
+<!-- example: arsia-message.schema.json -->
 ```json
 {
-  "v": "1.0",
+  "v": "2.0",
   "id": "b2c3d4e5-6789-4bcd-a012-ef4567890123",
   "ts": "2026-03-24T14:30:12.345Z",
   "from": "agent:acme.transfer-processor",
   "to": "agent:acme.billing",
   "intent": "response",
+  "authorization": { "token_hash": "sha-256:abababababababababababababababababababababababababababababababab", "proof_type": "bearer" },
   "correlation_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "root_request_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
   "security": {
     "alg": "EdDSA",
     "kid": "agent:acme.transfer-processor#key1",
@@ -932,7 +1019,7 @@ transfer:
     "profile": "MIFID-II",
     "data_residency": "EU",
     "audit_required": true,
-    "retention_days": 1825
+    "retention": "P1827D"
   },
   "payload": {
     "type": "arsiaprotocol.assets/transfer-receipt",
@@ -941,7 +1028,7 @@ transfer:
       "status": "completed",
       "payment_reference": "acme-2026-00042",
       "provider_reference": "SEPA-UETR-2026-03-24-abcdef12",
-      "amount": 1500.00,
+      "amount": "1500.00",
       "currency_or_unit": "EUR",
       "initiated_at": "2026-03-24T14:30:05.123Z",
       "settled_at": "2026-03-24T14:30:11.456Z",
@@ -953,15 +1040,17 @@ transfer:
 
 #### 3.2.3 Failed Transfer Receipt Example
 
+<!-- example: arsia-message.schema.json -->
 ```json
 {
-  "v": "1.0",
-  "id": "d4e5f6a7-8901-4def-c234-567890123456",
+  "v": "2.0",
+  "id": "d4e5f6a7-8901-4def-8234-567890123456",
   "ts": "2026-03-24T14:30:35.678Z",
   "from": "agent:acme.transfer-processor",
   "to": "agent:acme.billing",
   "intent": "response",
   "correlation_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "root_request_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
   "security": {
     "alg": "EdDSA",
     "kid": "agent:acme.transfer-processor#key1",
@@ -973,11 +1062,11 @@ transfer:
     "result": {
       "status": "failed",
       "payment_reference": "acme-2026-00042",
-      "amount": 1500.00,
+      "amount": "1500.00",
       "currency_or_unit": "EUR",
       "initiated_at": "2026-03-24T14:30:05.123Z",
       "failure_reason": "Provider timeout — SEPA Credit Transfer endpoint unreachable after 30s. Provider: agent:europa.payments.sepa. HTTP status: 504.",
-      "audit_id": "e5f6a7b8-9012-4ef0-d345-678901234567"
+      "audit_id": "e5f6a7b8-9012-4ef0-a345-678901234567"
     }
   }
 }
@@ -1042,7 +1131,7 @@ that the chain of events from original transfer through reversal is fully tracea
 
 ##### `reversal_amount`
 
-- **Type:** number
+- **Type:** string (canonical decimal, same grammar and scale rules as `amount`, §3.1.1; always positive — the reversal direction is expressed by the operation, never by a sign)
 - **OPTIONAL.**
 - **Constraints:** The amount to reverse. When present and less than the original
   transfer's `amount`, this is a partial reversal. When present and equal to the
@@ -1071,6 +1160,7 @@ disputes and service delivery adjustments that are common in B2B transactions.
 window has expired, the receiving agent MUST respond with error code `conflict`
 (ARSIA-Core.md §11.2) with the following error details:
 
+<!-- example: arsia-message.schema.json; partial=/v,/id,/ts,/from,/to,/intent,/idempotency,/security -->
 ```json
 {
   "payload": {
@@ -1108,15 +1198,23 @@ AssetTransferReceipt (§3.2) with the following characteristics:
 - `amount`: The amount actually reversed.
 - `audit_id`: A NEW audit_id referencing the reversal audit record.
 
-The reversal audit record MUST reference the original transfer's `audit_id` and
-`payment_reference` to maintain the chain of custody.
+The reversal audit record is the `asset_transfer` record of the AssetTransferReversal
+request; its `payload_type` is `"arsiaprotocol.assets/transfer-reversal"`
+(ARSIA-State.md §7.1). It MUST reference the original transfer: its
+`payment_reference` is the original transfer's `payment_reference`, and its
+`original_audit_id` is the `record_id` of the original transfer's audit record, the
+record that the original receipt's `audit_id` references. The reversal record has its
+own `record_id`, which the reversal receipt's `audit_id` references. The reversal
+receipt's `payment_reference` is the reversal's new reference, so it differs from the
+`payment_reference` of the record its `audit_id` references.
 
 #### 3.3.3 Complete AssetTransferReversal Example
 
+<!-- example: arsia-message.schema.json -->
 ```json
 {
-  "v": "1.0",
-  "id": "f6a7b8c9-0123-4f01-e456-789012345678",
+  "v": "2.0",
+  "id": "f6a7b8c9-0123-4f01-a456-789012345678",
   "ts": "2026-03-25T09:15:00.000Z",
   "from": "agent:acme.compliance-officer",
   "to": "agent:acme.transfer-processor",
@@ -1135,7 +1233,7 @@ The reversal audit record MUST reference the original transfer's `audit_id` and
   "compliance": {
     "profile": "MIFID-II",
     "audit_required": true,
-    "retention_days": 1825
+    "retention": "P1827D"
   },
   "payload": {
     "type": "arsiaprotocol.assets/transfer-reversal",
@@ -1222,6 +1320,17 @@ every field is REQUIRED.
   RECOMMENDATION, not a REQUIREMENT — in some workflows the payee or a delegate of
   the payee may be the release agent.
 
+  **Exception — dispute resolution.** While the escrow is in the `DISPUTED` state
+  (§4.2.3), the `arbitration_agent` named in the EscrowConditions is additionally
+  authorised to resolve it: a release trigger message (§4.2.1) or an escrow-cancel
+  message (§4.2.4) from the `arbitration_agent` MUST be accepted in place of one from
+  the `release_agent` or the `from_agent` respectively, subject to the remaining
+  checks of those sections. The `arbitration_agent` MUST possess the capability the
+  message requires (`arsiaprotocol.assets.escrow.release` or
+  `arsiaprotocol.assets.escrow.cancel`). The `timeout_at` check of §4.2.1 is not
+  applied while the timeout is suspended. Outside the `DISPUTED` state this
+  exception does not apply.
+
 ##### `timeout_at`
 
 - **Type:** string
@@ -1244,12 +1353,14 @@ every field is REQUIRED.
   disputed by either party. The arbitration process itself is OUT OF SCOPE for ARSIA —
   it is an implementation concern that varies by jurisdiction, industry, and contractual
   arrangement. ARSIA defines only the signaling: either party can send a message to the
-  `arbitration_agent` to initiate a dispute, and the escrow transitions to the
-  `DISPUTED` state (§4.2). If `arbitration_agent` is absent and a dispute arises, the
+  `arbitration_agent` to initiate a dispute; the `arbitration_agent` notifies the
+  escrow holder, and the escrow transitions to the `DISPUTED` state when the holder has
+  verified that notification (§4.2.3). If `arbitration_agent` is absent and a dispute arises, the
   escrow MUST timeout normally at `timeout_at` — there is no dispute mechanism.
 
 #### 4.1.1 Complete EscrowConditions Example
 
+<!-- example: arsia-escrow-conditions.schema.json -->
 ```json
 {
   "release_condition": "Delivery of dataset DS-2026-0053 confirmed by independent quality assurance agent",
@@ -1262,7 +1373,11 @@ every field is REQUIRED.
 
 ### 4.2 Escrow Lifecycle
 
-An escrow has exactly one initial state and three possible terminal states. The
+An escrow has exactly one initial state (`ESCROWED`), one intermediate state
+(`DISPUTED` — the timeout clock is suspended while a dispute is open, §4.2.3), and
+exactly two terminal states: `RELEASED` and `RETURNED`. Cancellation (§4.2.4) is a
+transition path that terminates in `RETURNED`, not a distinct terminal state; a
+dispute resolves to `RELEASED` or `RETURNED`. The
 lifecycle is deterministic: given the escrow conditions and the sequence of messages
 received, the terminal state is uniquely determined.
 
@@ -1272,15 +1387,31 @@ received, the terminal state is uniquely determined.
                              +-----+-----+
                     +-------------+-+-------------+
                     |              |              |
-              release_agent    timeout_at   either party
-              sends trigger    reached      invokes
-              message                       arbitration
+              release_agent    timeout_at   arbitration
+              sends trigger    reached      agent notifies
+              message                       the holder
                     |              |              |
                     v              v              v
               +----------+   +----------+   +----------+
               | RELEASED |   | RETURNED |   | DISPUTED |
               +----------+   +----------+   +----------+
 ```
+
+**Order of events.** While an escrow is `ESCROWED`, the escrow holder orders the events
+of that escrow by its own clock: each message that is a candidate for a transition of
+that escrow — a release, a cancellation or a dispute notification naming it — by the
+instant at which the holder received it, and the timeout by `timeout_at`. Two such
+messages received at the same instant keep the order in which the holder received
+them. A candidate message received strictly before `timeout_at` precedes the timeout,
+however long its verification takes: the holder MUST NOT start the return of §4.2.2
+while such a message awaits verification. If the message is verified and takes effect,
+the timeout does not apply. A rejected message has no effect of its own: the timeout
+proceeds only under the conditions of §4.2.2, once every candidate message received
+before `timeout_at` has been decided. A candidate message received at or after
+`timeout_at` is late and does not prevent the timeout. A message that concerns another
+escrow never delays the timeout of this one. While the escrow is `DISPUTED` the timeout
+is suspended (§4.2.3) and this rule does not apply: the `arbitration_agent` resolves
+the dispute by a release or a cancellation also after the original `timeout_at` (§4.1).
 
 #### 4.2.1 ESCROWED → RELEASED
 
@@ -1292,14 +1423,23 @@ specific escrow.
 
 **Validation.** The escrow holder MUST verify:
 
-1. The message's `from` field matches the `release_agent` in the EscrowConditions.
+1. The message's `from` field matches the `release_agent` in the EscrowConditions
+   (or, while the escrow is `DISPUTED`, the `arbitration_agent` — §4.1 dispute
+   resolution exception).
 2. The message's `payload.type` matches the `release_trigger` in the EscrowConditions.
 3. The message's EdDSA signature is valid.
 4. The escrow has not already transitioned to a terminal state.
-5. The current time is before `timeout_at`.
+5. The release message was received before `timeout_at` (order of events, §4.2; not
+   applied while the escrow is `DISPUTED`: the timeout is suspended, §4.2.3).
 
-If any validation fails, the release MUST be rejected and the escrow remains in the
-`ESCROWED` state.
+If any validation fails, the release MUST be rejected and the escrow remains in its
+current state (`ESCROWED` or `DISPUTED`).
+
+**Reservation of the release.** Before instructing the provider to release the escrowed
+value, the holder MUST reserve that release as the escrow's financial operation. While
+its outcome is uncertain, the holder MUST reconcile the same operation. A retry,
+cancellation or timeout MUST NOT cause a second financial effect. The holder MUST issue
+the completed receipt only after the provider confirms the release.
 
 **Result.** Upon successful validation:
 
@@ -1319,29 +1459,48 @@ the EscrowConditions, and the escrow has not been released or disputed.
 detects when `timeout_at` has been reached. The specific implementation (polling, timer,
 scheduled task) is outside the scope of this specification. The timeout check MUST
 execute within 60 seconds of `timeout_at` — implementations SHOULD NOT allow timeouts
-to be delayed by more than 60 seconds.
+to be delayed by more than 60 seconds. The check does not by itself start the return:
+the return starts when the conditions below hold, and the receipt follows the
+provider's confirmation.
 
-**Result.** Upon timeout:
+**Start of the return.** The holder starts the return by one decision in which all of
+the following hold together: the escrow is `ESCROWED` at that instant; `timeout_at`
+has been reached; every candidate message received before `timeout_at` has been
+decided (§4.2); and no financial operation has been reserved for this escrow. In that
+same decision the holder reserves the return, once. The state found when the timer ran is not
+sufficient: the holder MUST evaluate these conditions again at the instant it starts
+the return.
 
-1. The escrowed value is returned to `from_agent`. The escrow holder instructs the
-   payment provider to reverse the debit from `from_agent`'s account.
-2. A new AssetTransferReceipt is generated with:
-   - `status`: `"failed"`
-   - `failure_reason`: `"Escrow timeout — funds returned to sender"`
-3. An automatic AssetTransferReversal is initiated internally (not requiring external
-   reversal capability) to reverse the original debit.
-4. An escrow timeout audit event is generated (§4.3).
+**Result.** Once the return is reserved:
+
+1. The escrow holder returns the escrowed value to `from_agent` through the payment
+   provider. The return is an operation of the holder with its provider, not an
+   AssetTransferReversal (§3.3): no reversal message is sent, no reversal capability
+   is required and the conditions of §3.3 do not apply.
+2. The return MUST take effect at most once. From the instant the holder starts it,
+   the escrow admits no other transition: a release, a cancellation or a dispute
+   notification handled afterwards MUST be rejected, and a repeated timer, or a retry
+   after the provider's answer was lost, MUST resume or confirm that same return and
+   MUST NOT instruct a second one.
+3. When the provider has confirmed the return, the escrow transitions to `RETURNED`
+   and a new AssetTransferReceipt is generated with `status: "failed"` and
+   `failure_reason: "Escrow timeout — funds returned to sender"`. The receipt MUST NOT
+   be issued before the return is confirmed.
+4. An escrow timeout audit event is generated (§4.3.3). It documents the
+   AssetTransferRequest that created the escrow.
 
 #### 4.2.3 ESCROWED → DISPUTED
 
 **Trigger.** Either the `from_agent` (payer) or the `to_agent` (payee) sends a dispute
-message to the `arbitration_agent` specified in the EscrowConditions.
+message to the `arbitration_agent` specified in the EscrowConditions, and the
+`arbitration_agent` notifies the escrow holder. Two messages are involved; each has its
+own verifications.
 
 **Precondition.** The `arbitration_agent` field MUST be present in the EscrowConditions.
 If `arbitration_agent` is absent, the `DISPUTED` state is unreachable — the escrow can
 only transition to `RELEASED` or `RETURNED`.
 
-**Dispute message format:**
+**Dispute message (party to arbitration agent):**
 
 | Field          | Value                                        |
 |----------------|----------------------------------------------|
@@ -1351,7 +1510,8 @@ only transition to `RELEASED` or `RETURNED`.
 
 The dispute message does not require a specific capability. Either party to the escrow
 (`from_agent` or `to_agent` from the original AssetTransferRequest) MAY send a dispute.
-The `arbitration_agent` MUST verify that the sender is a party to the escrow before
+The `arbitration_agent` MUST verify the signature of the message, that the sender is a
+party to the escrow, and that `disputed_by` equals the message's `from`, before
 processing the dispute. Dispute messages from agents that are not a party to the escrow
 MUST be rejected with error code `"forbidden"`.
 
@@ -1361,7 +1521,36 @@ The dispute message's `payload.args` MUST include:
 - `dispute_reason`: A human-readable description of the dispute (maxLength 512).
 - `disputed_by`: The agent-id of the disputing party.
 
-**Result.** Upon receiving a valid dispute:
+**Dispute notification (arbitration agent to escrow holder).** After it has accepted a
+dispute, the `arbitration_agent` MUST notify the escrow holder with a signed `request`
+of `payload.type` `"arsiaprotocol.assets/escrow-dispute"` addressed to the holder. Like
+the dispute message, the notification does not require a specific capability. Its
+`payload.args` carry, unchanged, the `payment_reference`, the `dispute_reason` and the
+`disputed_by` of the dispute it accepted; the holder cannot check that copy, which is
+the arbitration agent's responsibility. The holder processes the notification through
+the pipeline of ARSIA-Core.md §5.2, in its order: the signature (step 10), the
+validation of the complete message (step 11) and the access token presented with it
+(step 12; ARSIA-Core.md §9.1). A failure of the signature or of the token is
+`unauthorized`; a notification that is not valid — for example one whose
+`payment_reference` is absent or malformed — is `invalid_request`. The holder looks up
+no escrow before those steps have completed. Then, before the escrow changes state, it
+MUST verify, in this order:
+
+1. that `payment_reference` identifies an escrow this holder holds — otherwise
+   `not_found`;
+2. that the authenticated sender is the `arbitration_agent` of the EscrowConditions of
+   that escrow — otherwise `forbidden`;
+3. that `disputed_by` is the payer or the payee of that escrow, that the escrow is
+   `ESCROWED`, and that the holder received the notification before `timeout_at`
+   (§4.2) — otherwise `invalid_request`.
+
+A notification is rejected with the code of the first step or check it fails, and the
+escrow keeps its state.
+
+**Result.** The escrow becomes `DISPUTED` when the holder has verified the
+notification, with effect from the instant the holder received it; a dispute the
+arbitration agent accepted has no effect on the escrow until then. Upon a verified
+notification:
 
 1. The escrow is frozen — the `timeout_at` deadline is suspended. The value remains
    held at the provider.
@@ -1380,14 +1569,15 @@ The dispute message's `payload.args` MUST include:
 protocol provides the signaling infrastructure; the dispute resolution logic is an
 application-layer concern.
 
-#### 4.2.4 ESCROWED → CANCELLED
+#### 4.2.4 ESCROWED → RETURNED (cancellation)
 
 **Trigger.** The agent that created the escrow (`from_agent`) sends a cancellation
 message to the escrow holder.
 
-**Precondition.** The escrow is in the `ESCROWED` state. Cancellation is only permitted
-before the escrow transitions to a terminal state (`RELEASED`, `RETURNED`, or a resolved
-`DISPUTED` state).
+**Precondition.** The escrow is in the `ESCROWED` state — or, for a cancellation by the
+`arbitration_agent`, the `DISPUTED` state (§4.1 dispute resolution exception).
+Cancellation is only permitted before the escrow transitions to a terminal state
+(`RELEASED`, `RETURNED`, or a resolved `DISPUTED` state).
 
 **Cancellation message format:**
 
@@ -1412,16 +1602,30 @@ The cancellation message's `payload.args` MUST include:
    `cancellation_reason` field.
 4. The escrow transitions to the `RETURNED` terminal state.
 
-**Access control.** Only the `from_agent` (the original payer who created the escrow)
-MAY cancel an escrow. The escrow holder MUST verify that the sender of the cancellation
-message matches the `from_agent` of the original AssetTransferRequest. Cancellation
-requests from other agents MUST be rejected with error code `"forbidden"`.
+**Access control.** An agent other than the `from_agent` (the original payer who
+created the escrow) MUST NOT cancel an escrow, except the `arbitration_agent` while
+the escrow is `DISPUTED` (§4.1 dispute resolution exception). The escrow holder MUST
+verify that the sender of the cancellation message matches the `from_agent` of the
+original AssetTransferRequest (or, in the `DISPUTED` state, the `arbitration_agent`).
+Cancellation requests from other agents MUST be rejected with error code
+`"forbidden"`.
 
 ### 4.3 Escrow Audit Trail
 
 Every escrow state transition MUST generate an audit record. These audit records form a
-complete, immutable history of the escrow lifecycle that can be reconstructed by
+append-only history of the escrow lifecycle (tamper evidence bounded per
+ARSIA-State.md §7.2) that can be reconstructed by
 auditors and compliance officers.
+
+Each record documents one message: its base fields `message_id`, `from_agent`,
+`to_agent`, `intent`, `payload_type` and `payload_hash` (ARSIA-State.md §7.1) MUST be
+those of the message named for the transition in the tables below. An escrow timeout
+has no incoming message; its record documents the AssetTransferRequest that created the
+escrow, so the creation record and the timeout record of one escrow share `message_id`
+and remain distinct records (`record_id`, `sub_type`), the timeout record's
+`processed_at` being the processing of the timeout. `from_agent` and `to_agent` are the
+envelope agents of that message; the payer and payee of the transfer, which MAY differ
+from them (§3.1.1), are recorded in `payer_agent` and `payee_agent` (§4.3.1).
 
 #### 4.3.1 Escrow Creation
 
@@ -1434,42 +1638,57 @@ Generated when the initial AssetTransferReceipt with `status: "escrowed"` is pro
 | `payment_reference`| The transfer's `payment_reference`                          |
 | `amount`           | The escrowed amount                                         |
 | `currency_or_unit` | The transfer's `currency_or_unit`                           |
-| `from_agent`       | The payer's agent-id                                        |
-| `to_agent`         | The payee's agent-id                                        |
+| `message_id`       | The `id` of the AssetTransferRequest that created the escrow |
+| `payload_type`     | `"arsiaprotocol.assets/transfer-request"`                   |
+| `from_agent`       | The request's `from`                                        |
+| `to_agent`         | The request's `to`                                          |
+| `payer_agent`      | The payer: the request's `payload.args.from_agent` (§3.1.1) |
+| `payee_agent`      | The payee: the request's `payload.args.to_agent` (§3.1.1)   |
 | `release_agent`    | The authorised release agent's agent-id                     |
 | `timeout_at`       | The escrow deadline                                         |
-| `audit_id`         | UUID v4 — the audit record identifier                       |
-| `timestamp`        | RFC 3339 — when the escrow was created                      |
+| `record_id`        | UUID v4 — the audit record identifier (ArsiaAuditRecord base field; Draft-01's `audit_id` label) |
+| `processed_at`     | RFC 3339 — when the escrow was created (ArsiaAuditRecord base field) |
 
 #### 4.3.2 Escrow Release
 
-Generated when the escrow transitions from `ESCROWED` to `RELEASED`.
+Generated when the escrow transitions from `ESCROWED` (or `DISPUTED`, §4.2.3) to
+`RELEASED`.
 
 | Audit Field        | Value                                                       |
 |--------------------|-------------------------------------------------------------|
 | `event_type`       | `"asset_transfer"`                                          |
 | `sub_type`         | `"escrow_released"`                                         |
+| `message_id`       | The `id` of the release message (§4.2.1)                    |
+| `payload_type`     | The release message's `payload.type`, equal to `release_trigger` |
 | `payment_reference`| The transfer's `payment_reference`                          |
 | `released_by`      | The agent-id that sent the release trigger                  |
 | `release_trigger`  | The payload.type of the release message                     |
-| `original_audit_id`| The `audit_id` from the escrow creation record              |
-| `audit_id`         | UUID v4 — new audit record identifier for the release event |
-| `timestamp`        | RFC 3339 — when the release occurred                        |
+| `original_audit_id`| The `record_id` of the escrow creation record (§4.3.1)      |
+| `record_id`        | UUID v4 — new audit record identifier for the release event (ArsiaAuditRecord base field) |
+| `processed_at`     | RFC 3339 — when the release occurred (ArsiaAuditRecord base field) |
 
 #### 4.3.3 Escrow Timeout/Return
 
-Generated when the escrow transitions from `ESCROWED` to `RETURNED`.
+Generated when the escrow transitions from `ESCROWED` (or `DISPUTED`, §4.2.3) to
+`RETURNED`.
 
 | Audit Field        | Value                                                       |
 |--------------------|-------------------------------------------------------------|
 | `event_type`       | `"asset_transfer"`                                          |
 | `sub_type`         | `"escrow_returned"`                                         |
+| `message_id`       | Timeout: the `id` of the AssetTransferRequest that created the escrow (§4.3). Cancellation: the `id` of the escrow-cancel message (§4.2.4) |
+| `payload_type`     | Timeout: `"arsiaprotocol.assets/transfer-request"`. Cancellation: `"arsiaprotocol.assets/escrow-cancel"` |
 | `payment_reference`| The transfer's `payment_reference`                          |
 | `timeout_at`       | The original deadline that was reached                      |
 | `actual_timeout`   | RFC 3339 — the actual time the timeout was processed        |
-| `original_audit_id`| The `audit_id` from the escrow creation record              |
-| `audit_id`         | UUID v4 — new audit record identifier for the timeout event |
-| `timestamp`        | RFC 3339 — when the return was processed                    |
+| `original_audit_id`| The `record_id` of the escrow creation record (§4.3.1)      |
+| `record_id`        | UUID v4 — new audit record identifier for the timeout event (ArsiaAuditRecord base field) |
+| `processed_at`     | RFC 3339 — when the return was processed (ArsiaAuditRecord base field) |
+
+When the return results from a sender cancellation (§4.2.4) rather than a timeout, the
+record carries `cancellation_reason` in place of `actual_timeout`; `timeout_at` still
+records the original escrow deadline. A record MUST carry exactly one of
+`actual_timeout` and `cancellation_reason`.
 
 #### 4.3.4 Escrow Dispute
 
@@ -1479,13 +1698,17 @@ Generated when the escrow transitions from `ESCROWED` to `DISPUTED`.
 |--------------------|-------------------------------------------------------------|
 | `event_type`       | `"asset_transfer"`                                          |
 | `sub_type`         | `"escrow_disputed"`                                         |
+| `message_id`       | The `id` of the dispute notification (§4.2.3)               |
+| `payload_type`     | `"arsiaprotocol.assets/escrow-dispute"`                     |
+| `from_agent`       | The `arbitration_agent`, sender of the notification         |
+| `to_agent`         | The escrow holder                                           |
 | `payment_reference`| The transfer's `payment_reference`                          |
-| `disputed_by`      | The agent-id of the disputing party                         |
+| `disputed_by`      | The party that raised the dispute, as the notification carries it |
 | `dispute_reason`   | The human-readable dispute reason                           |
 | `arbitration_agent`| The agent-id of the arbitration agent                       |
-| `original_audit_id`| The `audit_id` from the escrow creation record              |
-| `audit_id`         | UUID v4 — new audit record identifier for the dispute event |
-| `timestamp`        | RFC 3339 — when the dispute was raised                      |
+| `original_audit_id`| The `record_id` of the escrow creation record (§4.3.1)      |
+| `record_id`        | UUID v4 — new audit record identifier for the dispute event (ArsiaAuditRecord base field) |
+| `processed_at`     | RFC 3339 — when the dispute was raised (ArsiaAuditRecord base field) |
 
 ---
 
@@ -1571,8 +1794,9 @@ agents, regulatory correction agents.
 **Constraints:**
 
 - Reversals are subject to the time-based constraints defined in §3.3.2.
-- Reversal requests MUST be logged in the audit trail with the original transfer's
-  `payment_reference` and `audit_id` for traceability.
+- Reversal requests MUST be logged in the audit trail as the reversal audit record of
+  §3.3.2, which carries the original transfer's `payment_reference` and, in
+  `original_audit_id`, the record that the original receipt's `audit_id` references.
 - The `arsiaprotocol.assets.transfer.reverse` capability does NOT grant the ability to initiate
   new transfers — it is scoped exclusively to reversals.
 
@@ -1615,9 +1839,11 @@ agents, arbitration resolution agents.
 
 **Constraints:**
 
-- Only the `release_agent` specified in the EscrowConditions may release the escrow.
-  Possessing this capability alone is necessary but not sufficient — the agent's
-  identity MUST also match the `release_agent` field.
+- Only the `release_agent` specified in the EscrowConditions may release the escrow
+  (or, while the escrow is `DISPUTED`, the `arbitration_agent` — §4.1 dispute
+  resolution exception). Possessing this capability alone is necessary but not
+  sufficient — the agent's identity MUST also match the `release_agent` field (or
+  that `arbitration_agent`).
 - The release message MUST be signed by the releasing agent's Ed25519 key.
 
 #### 5.1.6 `arsiaprotocol.assets.escrow.cancel`
@@ -1669,11 +1895,15 @@ authority agents.
 
 ### 5.2 Two-Party Authorisation for Financial Operations
 
-When the risk level of a financial operation is ≥ 7 (per ARSIA-Actions.md §2.2, which
-classifies risk levels 7-8 as "High Risk" and 9-10 as "Critical Risk"), the transfer
-MUST require human oversight before execution. This requirement implements the principle
-of dual control for financial operations: no single agent can both initiate and execute
-a high-risk financial transaction.
+When the risk level the transfer processor assesses for a financial operation is ≥ 7
+(per ARSIA-Actions.md §2.2, which classifies risk levels 7-8 as "High Risk" and 9-10 as
+"Critical Risk"), its risk assessment demands prior approval. It is an
+`executor-policy` requirement source of the effective obligation resolution
+(ARSIA-Core.md §4.3.10.2), whatever the ActionDescriptor's `human_oversight_required`
+says, and the transfer follows the flow of ARSIA-Actions.md §3.2–§3.6 before
+execution. This requirement implements the principle of dual control for financial
+operations: no single agent can both initiate and execute a high-risk financial
+transaction.
 
 The two-party authorisation flow builds on the human oversight mechanism defined in
 ARSIA-Actions.md §3. The following steps describe the complete flow:
@@ -1694,33 +1924,45 @@ operation. The risk assessment SHOULD consider:
 - The risk level declared in the ActionDescriptor for `arsiaprotocol.assets/transfer-request`.
 - Any operator-defined risk policies (amount thresholds, counterparty risk, etc.).
 
-If the assessed risk level is ≥ 7, the receiving agent determines that human oversight
-is required.
+If the assessed risk level is ≥ 7, the assessment contributes a requirement for
+`"required_before_execution"`. The processor records the assessment as the object
+`{ "action_id", "assessed_risk_level", "threshold": 7 }`, identified as
+`risk-assessment:<action_id>` with the SHA-256 of its RFC 8785 form, and retains it
+per ARSIA-Core.md §4.3.10.2. The requirement is communicated to the initiator by the
+`pending_approval` (`payload.obligation_resolution`), before any effect of the
+transfer.
 
 #### Step 3: Pending Approval
 
 The receiving agent responds with a `pending_approval` message (ARSIA-Actions.md §3.2):
 
+<!-- example: arsia-message.schema.json; template=/correlation_id,/root_request_id,/expires_at,/payload/args/original_request_id,/payload/args/approval_deadline,/payload/args/request_payload_hash,/payload/obligation_resolution; partial=/v,/id,/ts,/from,/to,/security -->
 ```json
 {
   "intent": "pending_approval",
   "correlation_id": "<AssetTransferRequest.id>",
+  "root_request_id": "<AssetTransferRequest.id>",
   "expires_at": "<approval deadline>",
   "payload": {
     "type": "arsiaprotocol.oversight/pending",
-    "result": {
+    "args": {
       "action_id": "arsiaprotocol.assets/transfer-request",
+      "original_request_id": "<AssetTransferRequest.id>",
+      "approval_deadline": "<RFC 3339 timestamp — decisions received from this instant are late>",
+      "approver_capability": "arsiaprotocol.oversight.approve",
+      "context": "Transfer EUR 1500.00 from agent:acme.billing to agent:contoso.treasury via agent:europa.payments.sepa. Purpose: MiFID II suitability assessment fee. Amount exceeds threshold for automatic execution.",
       "risk_level": 8,
-      "reason": "Transfer amount EUR 1,500.00 exceeds threshold for automatic execution",
-      "human_oversight_required": true,
-      "summary": "Transfer EUR 1,500.00 from agent:acme.billing to agent:contoso.treasury via agent:europa.payments.sepa. Purpose: MiFID II suitability assessment fee."
-    }
+      "request_payload_hash": "<SHA-256 of the AssetTransferRequest payload>"
+    },
+    "obligation_resolution": "<effective obligation resolution, with the risk-assessment source>"
   }
 }
 ```
 
-The `pending_approval` message MUST include a human-readable `summary` of the transfer
-to enable the approver to make an informed decision without consulting the original
+The payload uses `payload.args` with exactly the canonical field set of
+ARSIA-Actions.md §3.2 — there is no Assets-specific `pending_approval` shape. The
+`context` field MUST carry a human-readable description of the transfer sufficient
+for the approver to make an informed decision without consulting the original
 request.
 
 #### Step 4: Approval Decision
@@ -1728,23 +1970,35 @@ request.
 An agent with BOTH `arsiaprotocol.assets.transfer.approve` AND `arsiaprotocol.oversight.approve`
 capabilities sends an `approval_decision` message (ARSIA-Actions.md §3.3):
 
+<!-- example: arsia-message.schema.json; template=/correlation_id,/root_request_id,/payload/result/request_payload_hash; partial=/v,/id,/ts,/from,/to,/security -->
 ```json
 {
   "intent": "approval_decision",
   "correlation_id": "<pending_approval.id>",
+  "root_request_id": "<AssetTransferRequest.id>",
+  "capabilities": ["arsiaprotocol.oversight.approve"],
   "payload": {
     "type": "arsiaprotocol.oversight/decision",
     "result": {
       "decision": "approved",
-      "approver": "agent:acme.senior-compliance",
-      "justification": "Transfer approved — within MiFID II client suitability parameters"
+      "approver_id": "agent:acme.senior-compliance",
+      "reason": "Transfer approved — within MiFID II client suitability parameters",
+      "request_payload_hash": "<request_payload_hash of the pending_approval>"
     }
   }
 }
 ```
 
+The payload uses the canonical `approval_decision` result of ARSIA-Actions.md §3.3
+(`decision` ∈ `"approved" | "denied"`, `approver_id`, `reason`, `conditions`); the
+envelope carries `arsiaprotocol.oversight.approve` in `capabilities` and correlates
+to the `pending_approval` message, per Actions §3.3.
+
 The `approval_decision` message MUST be signed by the approver's Ed25519 key. The
-signature provides the possession factor for PSD2 Strong Customer Authentication (§6.3).
+signature is a technical control that CAN serve as a possession element in an
+operator's PSD2 Strong Customer Authentication design (§6.3); whether a given
+deployment satisfies SCA is a legal determination for the payment service provider,
+not a property this protocol can confer (statement subject to legal review).
 
 #### Step 5: Execution
 
@@ -1752,34 +2006,53 @@ Only after receiving an `approval_decision` with `decision: "approved"` does the
 transfer processor forward the transfer to the payment provider for execution. The
 transfer proceeds through the normal receipt flow (§3.2).
 
-If the `approval_decision` has `decision: "rejected"`, the transfer processor responds
-with an AssetTransferReceipt with `status: "failed"` and `failure_reason: "Transfer
-rejected by human oversight — {justification}"`.
+If the `approval_decision` has `decision: "denied"`, the transfer processor MUST NOT
+execute the transfer and responds to the initiator with the `error` of
+ARSIA-Actions.md §3.4 Path 2 (`forbidden`, `oversight_decision: "denied"`). An `approval_decision` whose `decision`
+value is not `"approved"` or `"denied"`, whose `correlation_id` does not match the
+outstanding `pending_approval`, or whose token lacks the required capabilities MUST
+be rejected per the verification of ARSIA-Actions.md §3.4 and MUST NOT execute the
+transfer.
 
 If no `approval_decision` is received before the `pending_approval`'s `expires_at`
-deadline, the transfer processor responds with an AssetTransferReceipt with
-`status: "failed"` and `failure_reason: "Approval timeout — no approval_decision
-received within deadline"`.
+deadline, the processor responds with the `error` of ARSIA-Actions.md §3.4 Path 3
+(`forbidden`, `oversight_decision: "expired"`). No AssetTransferReceipt is issued for a
+transfer that never executed; the MiFID audit record (§6.1.1) records
+`human_oversight_status` `"denied"` or `"expired"`.
 
-#### Two-Party Authorisation and PSD2
+#### Two-Party Authorisation and PSD2 (qualified)
 
-This flow satisfies PSD2 Article 97 (Strong Customer Authentication) at the protocol
-level. The two authentication factors provided are:
+This flow provides technical controls that an operator MAY use as building blocks
+in a PSD2 Article 97 Strong Customer Authentication design. The protocol does NOT,
+by itself, satisfy SCA, and this specification makes no legal claim that it does
+(statement subject to legal review). In particular, the RTS on SCA (Commission
+Delegated Regulation (EU) 2018/389) requires elements that the protocol layer
+cannot demonstrate on its own:
 
-1. **Knowledge factor:** The approver's agent identity is verified through the
-   `approval_decision` message's `from` field and the corresponding access token's
-   `sub` claim. The Authorization Server has authenticated the approver's identity
-   before issuing the token (ARSIA-Core.md §6.2).
+- **Payer authentication:** SCA authenticates the payment service USER. The
+  Authorization Server authenticating an approver AGENT (ARSIA-Core.md §6.2) is
+  evidence only insofar as the operator's identity proofing binds that agent to
+  the natural person and meets the RTS knowledge/possession/inherence element
+  definitions — an operator-side property.
+- **Element independence:** the RTS requires that breach of one element does not
+  compromise the others. An agent holding both its token and its signing key does
+  not automatically provide two independent elements.
+- **Dynamic linking (Art. 97(2)/RTS Art. 5):** the authentication code must be
+  specific to the amount and the payee and visibly presented to the payer. The
+  signed `approval_decision`'s chain to the transfer (`root_request_id`,
+  `payload.args.context` carrying amount and payee) provides material an operator
+  can use for dynamic linking, but presentation to the payer happens in the
+  operator's UI, outside the protocol.
+- **Exemptions (RTS Arts. 10-18):** low-value, trusted-beneficiary, and recurring
+  exemptions have conditions (cumulative limits, counters) that the protocol does
+  not track; `exemption_reason` (§6.1.1) records the operator's determination, it
+  does not make it.
 
-2. **Possession factor:** The approver's Ed25519 private key is used to sign the
-   `approval_decision` message. The signature proves that the approver possesses the
-   private key corresponding to the public key published in their JWKS endpoint
-   (ARSIA-Core.md §7.3). The private key is the possession factor.
-
-The protocol does NOT mandate a third factor (inherence — biometric verification).
-Implementations MAY add biometric verification in the approval user interface (e.g.,
-fingerprint or face recognition before the approval agent sends the `approval_decision`).
-This is an implementation concern, not a protocol concern.
+What the protocol DOES provide: an authenticated, signed, capability-gated,
+audit-recorded human approval step with cryptographic binding to the specific
+transfer — evidence an operator's compliance programme can build on. Inherence
+(biometrics) is an implementation concern in the approval interface, outside the
+protocol.
 
 ---
 
@@ -1797,7 +2070,11 @@ For ALL AssetTransferRequest messages where one or more of the following conditi
 
 - The message's `compliance.profile` field is `"MIFID-II"`, OR
 - The `asset_type` is `"currency"` AND either the `from_agent` or `to_agent` is an
-  EU-regulated entity (as declared in their IdentityRecord per ARSIA-Identity.md §1.2),
+  EU-regulated financial entity, as declared by the `regulated_entity` field of its
+  IdentityRecord (ARSIA-Identity.md §1.2). When `regulated_entity` is absent on both
+  parties, this condition is met only if the message's resolved compliance profile is
+  `MIFID-II` (a party transacting under MiFID II treats itself as regulated for this
+  purpose),
   OR
 - The `compliance.audit_required` field is `true` AND the transfer relates to
   investment services or activities as defined in MiFID II Annex I Section A
@@ -1814,8 +2091,8 @@ All fields are REQUIRED unless marked OPTIONAL.
 | `receipt_message_id`     | UUID v4    | The `id` of the AssetTransferReceipt message. OPTIONAL — absent if the receipt has not yet been generated. | Receipt envelope `id`     |
 | `from_agent`             | string     | The payer's agent-id.                                                                           | `payload.args.from_agent`             |
 | `to_agent`               | string     | The payee's agent-id.                                                                           | `payload.args.to_agent`               |
-| `amount`                 | number     | The requested transfer amount.                                                                  | `payload.args.amount`                 |
-| `actual_amount`          | number     | The actual amount processed. OPTIONAL — absent if the transfer has not yet completed.            | Receipt `payload.result.amount`       |
+| `amount`                 | string     | The requested transfer amount (canonical decimal string, §3.1.1).                               | `payload.args.amount`                 |
+| `actual_amount`          | string     | The actual amount processed (canonical decimal string). OPTIONAL — absent if the transfer has not yet completed. | Receipt `payload.result.amount`       |
 | `currency_or_unit`       | string     | The currency code or unit identifier.                                                           | `payload.args.currency_or_unit`       |
 | `asset_type`             | string     | The asset type enum value.                                                                      | `payload.args.asset_type`             |
 | `payment_reference`      | string     | The unique payment reference.                                                                   | `payload.args.payment_reference`      |
@@ -1827,20 +2104,25 @@ All fields are REQUIRED unless marked OPTIONAL.
 | `compliance_profile`     | string     | The compliance profile applied to this transfer.                                                | Envelope `compliance.profile`         |
 | `data_residency`         | string     | The data residency zone. OPTIONAL.                                                              | Envelope `compliance.data_residency`  |
 | `payload_hash`           | string     | SHA-256 hash of the RFC 8785 canonicalized payload. NOT the raw payload — the canonical form ensures deterministic hashing. | Computed                              |
-| `human_oversight_status` | string     | `"not_required"`, `"pending"`, `"approved"`, `"rejected"`, or `"timeout"`. Indicates whether human oversight was triggered and its outcome. | Derived from oversight flow           |
+| `human_oversight_status` | string     | `"not_required"`, `"pending"`, `"approved"`, `"denied"`, or `"expired"`. Indicates whether human oversight was triggered and its outcome. Values align with the canonical oversight enums of ARSIA-Actions.md §3.3 and ARSIA-State.md §7.1. | Derived from oversight flow           |
 | `approver_id`            | string     | The agent-id of the agent that approved the transfer. OPTIONAL — present only when oversight was required and approval was granted. | `approval_decision` envelope `from`   |
 | `approval_timestamp`     | RFC 3339   | When the approval was granted. OPTIONAL — present only when `approver_id` is present.           | `approval_decision` envelope `ts`     |
 | `exemption_reason`       | string     | SCA exemption justification. OPTIONAL — present when the transfer was exempt from Strong Customer Authentication per §6.3. Records the reason the exemption was applied (e.g., `"low_value_transaction"`, `"trusted_beneficiary"`, `"recurring_transaction"`). | Compliance officer |
-| `created_at`             | RFC 3339   | When this audit record was created.                                                             | Generated                             |
-| `updated_at`             | RFC 3339   | When this audit record was last updated. Updated when the receipt is received.                   | Generated                             |
+| `created_at`             | RFC 3339   | When this audit record was created. MiFID audit records are immutable (§6.1.2): lifecycle progress (e.g. receipt arrival) is recorded by APPENDING a correction/completion record referencing the original via `original_audit_id`, never by updating in place. | Generated                             |
 
 #### 6.1.2 Retention
 
-MiFID II Article 16(7), as implemented through Commission Delegated Regulation (EU)
-2017/565, Article 72, requires investment firms to retain records of all services,
-activities, and transactions for a period of at least five years.
+MiFID II Article 16(6) requires investment firms to keep records of all services,
+activities and transactions; Commission Delegated Regulation (EU) 2017/565,
+Article 72, governs the medium and form in which they are retained and sets no
+period. Five-year periods apply to the relevant data relating to orders and
+transactions in financial instruments (MiFIR Article 25(1)) and to the records of
+telephone conversations and electronic communications covered by MiFID II
+Article 16(7).
 
-**Retention period:** 1825 days (5 years) MINIMUM.
+**Retention period:** 1827 days MINIMUM — the MIFID-II profile floor (ARSIA-State.md
+§6.3), applied to every record listed below whether or not one of those provisions
+covers it.
 
 This retention period applies to:
 
@@ -1855,14 +2137,14 @@ Implementations MUST ensure that retained audit records are immutable — once w
 they MUST NOT be modified or deleted. Corrections MUST be implemented by appending a
 new audit record that references the original (similar to accounting journal entries).
 
-Implementations MUST support extending the retention period beyond 1825 days when
+Implementations MUST support extending the retention period beyond 1827 days when
 required by national transposition of MiFID II or by the competent authority's specific
-requirements. The `retention_days` field in the compliance object (ARSIA-Core.md
+requirements. The `retention` field in the compliance object (ARSIA-Core.md
 §4.3.6) MAY specify a longer period.
 
 #### 6.1.3 Data Residency
 
-When agents are EU-regulated entities, the `compliance.data_residency` field SHOULD be
+When agents declare `regulated_entity` status, the `compliance.data_residency` field SHOULD be
 set to `"EU"`. This ensures that the audit records are stored within the European Union,
 satisfying both MiFID II record-keeping requirements (which require records to be
 accessible to competent authorities) and GDPR data transfer restrictions (which limit
@@ -1886,9 +2168,10 @@ MiFID II audit records MUST be queryable by the following fields:
 | `amount`             | range   | Range query on the transfer amount.                       |
 
 These query capabilities ensure that competent authorities can retrieve records for
-supervisory purposes as required by MiFID II Article 16(7) and Commission Delegated
-Regulation (EU) 2017/565, Article 73 (obligation to provide records to competent
-authorities on request).
+supervisory purposes as required by MiFID II Article 16(6) and Commission Delegated
+Regulation (EU) 2017/565, Article 72(1)(a) (records retained so that the competent
+authority is able to access them readily and to reconstitute each key stage of the
+processing of each transaction).
 
 The query interface format is defined in ARSIA-State.md §7.
 Implementations MUST support at minimum the query fields listed above for MiFID II
@@ -1935,10 +2218,18 @@ failures (which indicate normal operational outcomes).
 The receiving agent MUST classify each failure as infrastructure or business logic and
 MUST only generate DORA incident events for infrastructure failures.
 
-#### 6.2.2 DORA Incident Event Format
+#### 6.2.2 ICT Incident Candidate Event Format
 
-When an infrastructure failure occurs during a financial operation, the agent MUST
-generate a DORA incident event message with the following structure:
+When an infrastructure (ICT) failure occurs during a financial operation and meets
+the agent's incident-candidate criteria — the failure persists after the configured
+retries (ARSIA-Core.md §11.3), or affects multiple operations, or the operator's
+incident policy so directs — the agent MUST generate an **ICT incident candidate**
+event with the structure below. The event name is deliberately NOT "DORA incident":
+the event records a candidate for the operator's DORA incident-management process;
+whether it constitutes a reportable DORA incident (major/significant classification,
+notification duties) is the operator's compliance function's determination (§6.2.4),
+never the protocol's. A single transient provider timeout that succeeds on retry is
+NOT, by itself, an incident candidate unless the operator's policy says so.
 
 **Envelope configuration:**
 
@@ -1947,7 +2238,7 @@ generate a DORA incident event message with the following structure:
 | `intent` | `"event"`                                                                |
 | `to`     | The operator's DORA reporting agent (implementation-defined)             |
 
-**Payload type:** `"arsiaprotocol.dora/incident"`
+**Payload type:** `"arsiaprotocol.ict/incident"`
 
 **Payload version:** `"1.0"`
 
@@ -1959,11 +2250,12 @@ generate a DORA incident event message with the following structure:
 - **REQUIRED.**
 - **Allowed values:** `"provider_unavailable"`, `"network_failure"`,
   `"database_failure"`, `"broker_failure"`, `"tls_failure"`, `"unknown"`
-- **Constraints:** Classifies the nature of the ICT-related incident per DORA
-  Article 17(1), which requires financial entities to "classify ICT-related incidents
-  and determine their impact on the basis of criteria including the number of clients
-  affected, the duration of the incident, the geographical spread, the data losses,
-  the criticality of the services affected, and the economic impact."
+- **Constraints:** Classifies the nature of the ICT-related incident in support of
+  DORA Article 18(1), which provides: "Financial entities shall classify ICT-related
+  incidents and shall determine their impact based on the following criteria". The
+  criteria are the number and/or relevance of clients or financial counterparts
+  affected, the duration, the geographical spread, the data losses, the criticality of
+  the services affected, and the economic impact.
 
 ##### `affected_service`
 
@@ -1985,12 +2277,12 @@ generate a DORA incident event message with the following structure:
 
 ##### `resolved_at`
 
-- **Type:** string
+- **Type:** string or null
 - **Format:** RFC 3339 date-time with mandatory millisecond precision and UTC timezone
   designator.
 - **OPTIONAL.**
-- **Constraints:** When the incident was resolved. Absent if the incident is ongoing
-  at the time the event is generated. A subsequent DORA incident event with the same
+- **Constraints:** When the incident was resolved. Absent or `null` if the incident is
+  ongoing at the time the event is generated. A subsequent DORA incident event with the same
   `original_payment_reference` and a non-null `resolved_at` SHOULD be sent when the
   incident is resolved.
 
@@ -2053,11 +2345,14 @@ mechanism for this routing is implementation-defined. Common approaches include:
    system.
 
 3. **Audit trail query.** DORA incident events are stored in the audit trail with
-   `event_type: "dora_incident"` and can be queried by compliance officers and
+   `event_type: "ict_incident"` and can be queried by compliance officers and
    regulators through the audit trail query interface.
 
 Regardless of the routing mechanism, the agent generating the DORA incident event MUST
-also log the event in its local audit trail with `event_type: "dora_incident"`.
+also log the event in its local audit trail with `event_type: "ict_incident"`. That
+record MUST carry the incident fields of the event's `payload.data` with the same
+values, and `resolved_at` MUST be present in the record exactly when it is present in
+the event (ARSIA-State.md §7.1).
 
 #### 6.2.4 DORA Reporting Obligations
 
@@ -2075,10 +2370,11 @@ scope (number of affected clients, duration, economic impact, etc.).
 
 #### 6.2.5 Complete DORA Incident Event Example
 
+<!-- example: arsia-message.schema.json -->
 ```json
 {
-  "v": "1.0",
-  "id": "a7b8c9d0-1234-4a12-f567-890123456789",
+  "v": "2.0",
+  "id": "a7b8c9d0-1234-4a12-9567-890123456789",
   "ts": "2026-03-24T14:30:35.789Z",
   "from": "agent:acme.transfer-processor",
   "to": "agent:acme.dora-reporter",
@@ -2089,7 +2385,7 @@ scope (number of affected clients, duration, economic impact, etc.).
     "sig": "..."
   },
   "payload": {
-    "type": "arsiaprotocol.dora/incident",
+    "type": "arsiaprotocol.ict/incident",
     "version": "1.0",
     "data": {
       "incident_type": "provider_unavailable",
@@ -2118,9 +2414,11 @@ is based on the use of two or more elements categorised as:
 These elements MUST be independent — the breach of one does not compromise the others
 — and MUST be designed to protect the confidentiality of the authentication data.
 
-ARSIA provides two compliant approaches for satisfying PSD2 SCA at the protocol level.
-Implementations MUST use one of these approaches for any financial capability with
-risk_level ≥ 7 (§5.1).
+ARSIA provides two approaches whose technical controls can serve as SCA elements in an
+operator's PSD2 design. The protocol does not, by itself, satisfy SCA (§5.1.2 —
+statement subject to legal review): whether either approach satisfies SCA in a given
+deployment is the payment service provider's legal determination. Implementations MUST
+use one of these approaches for any financial capability with risk_level ≥ 7 (§5.1).
 
 #### 6.3.1 Option A: Human Oversight Flow
 
@@ -2143,15 +2441,21 @@ implementation-defined, but the key MUST NOT be extractable in plaintext.
 
 **Applicability.** Option A is RECOMMENDED for human-in-the-loop flows where a natural
 person reviews and approves each financial operation. This is the typical pattern for
-MiFID II-regulated operations where human oversight is already required by EU AI Act
-Article 14.
+MiFID II-regulated operations where the effective oversight set includes
+`required_before_execution` (for example the `MIFID-II` default). Per-operation
+approval is the profile's default, not a literal requirement of EU AI Act Article 14,
+which requires oversight measures commensurate with the risks, level of autonomy and
+context of use of a high-risk AI system (Article 14(3)) and enabling the assigned natural persons to decide not to use,
+or to disregard, override or reverse, its output (Article 14(4)(d)).
 
 **Limitations.** Option A does not provide an inherence factor. PSD2 Article 97(1)
 requires "two or more" elements from the three categories — it does not require all
-three. Two factors (knowledge + possession) satisfy the legal requirement.
-Implementations MAY add biometric verification (fingerprint, face recognition) in the
-approval user interface to provide a third factor, but this is not mandated by the
-ARSIA protocol.
+three. Two elements (knowledge + possession) can meet that structural requirement,
+subject to the RTS conditions of §5.1.2 (payer authentication, element independence,
+dynamic linking) — whether they do in a given deployment is a legal determination
+(statement subject to legal review). Implementations MAY add biometric verification
+(fingerprint, face recognition) in the approval user interface to provide a third
+element, but this is not mandated by the ARSIA protocol.
 
 #### 6.3.2 Option B: Multi-Factor Token with `cnf` Claim
 
@@ -2170,10 +2474,12 @@ using a knowledge factor (password, PIN) before issuing the token.
 **Factor 2 — Possession.** The DPoP (Demonstrating Proof-of-Possession) mechanism
 defined in ARSIA-Identity.md §3.3 proves that the presenter of the token possesses the
 hardware-bound key referenced in the `cnf` claim. The DPoP proof is a signed JWT that
-includes the HTTP method, URL, and a nonce, preventing token replay.
+includes the HTTP method, the URL, a single-use `jti` and, when the receiver requires
+one, a server-provided nonce (ARSIA-Identity.md §3.3), preventing proof replay.
 
 **Token structure (informative):**
 
+<!-- example: arsia-jwt-claims.schema.json -->
 ```json
 {
   "iss": "https://as.acme.example.com",
@@ -2184,7 +2490,8 @@ includes the HTTP method, URL, and a nonce, preventing token replay.
     "jkt": "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
   },
   "iat": 1711288200,
-  "exp": 1711288500
+  "exp": 1711288500,
+  "jti": "8d6f2a4c-3b1e-4c7a-9f05-2e7b1d9c4a63"
 }
 ```
 
@@ -2193,8 +2500,10 @@ DPoP proof accompanying the token proves possession of the corresponding private
 
 **Applicability.** Option B is RECOMMENDED for automated flows that require SCA but
 cannot include human-in-the-loop approval for each transaction. Implementations using
-Option B SHOULD implement transaction risk analysis (TRA) per PSD2 Article 98 to
-determine when full SCA is required versus when TRA exemptions apply.
+Option B SHOULD implement transaction risk analysis (TRA) per Article 18 of Commission
+Delegated Regulation (EU) 2018/389 (the regulatory technical standards mandated by
+PSD2 Article 98) to determine when full SCA is required versus when TRA exemptions
+apply.
 
 **Limitations.** Option B requires hardware security infrastructure (FIDO2 authenticators,
 HSMs, or TPMs). Implementations without hardware-bound keys MUST use Option A.
@@ -2210,7 +2519,7 @@ exemptions are relevant to agent-assisted financial operations:
 | Low-value transactions     | Amount ≤ EUR 30 (cumulative ≤ EUR 100)             | risk_level < 7 → SCA not required                   |
 | Trusted beneficiaries      | Payee is on the payer's trusted beneficiary list   | Implementation-defined trust list at the AS          |
 | Recurring transactions     | Same amount, same payee, same frequency            | Idempotency key pattern + AS policy                  |
-| Transaction risk analysis  | Low-risk based on TRA per Art. 98                  | Risk assessment at Step 2 of §5.2 returns < 7       |
+| Transaction risk analysis  | Low-risk based on TRA per RTS Art. 18              | Risk assessment at Step 2 of §5.2 returns < 7       |
 
 When an SCA exemption applies, the transfer MAY proceed without the two-party
 authorisation flow (§5.2). The exemption MUST be recorded in the audit trail with the
@@ -2222,8 +2531,7 @@ the audit record's metadata.
 ## 7. Assets Conformance Tests
 
 This section defines eight conformance tests for the Assets primitive. Implementations
-claiming conformance with this specification MUST pass all eight tests. Test execution
-is performed by the ARSIA Conformance Test Runner (`@arsia-protocol/conformance-test`).
+claiming conformance with this specification MUST pass all eight tests.
 
 Each test specifies a unique identifier, a human-readable description, preconditions,
 the action to perform, and the expected result.
@@ -2247,7 +2555,7 @@ produces a successful AssetTransferReceipt with all required fields.
 
 Agent A sends an AssetTransferRequest to Agent B with:
 
-- `amount`: `100.00`
+- `amount`: `"100.00"`
 - `currency_or_unit`: `"EUR"`
 - `asset_type`: `"currency"`
 - `from_agent`: Agent A's agent-id
@@ -2263,7 +2571,7 @@ Agent A sends an AssetTransferRequest to Agent B with:
 3. `payload.type` is `"arsiaprotocol.assets/transfer-receipt"`.
 4. `payload.result.status` is `"completed"`.
 5. `payload.result.payment_reference` is `"test-assets-01-001"`.
-6. `payload.result.amount` is `100.00`.
+6. `payload.result.amount` is `"100.00"`.
 7. `payload.result.currency_or_unit` is `"EUR"`.
 8. `payload.result.initiated_at` is a valid RFC 3339 timestamp.
 9. `payload.result.audit_id` is a valid UUID v4.
@@ -2349,6 +2657,7 @@ completion.
 
 Phase 1: Agent A sends an AssetTransferRequest with `escrow_conditions`:
 
+<!-- example: arsia-escrow-conditions.schema.json -->
 ```json
 {
   "release_condition": "Test delivery confirmed",
@@ -2401,7 +2710,9 @@ Phase 2: No release trigger message is sent. The test waits for the timeout to e
 **Expected Result:**
 
 1. Agent B initially responds with `payload.result.status` = `"escrowed"`.
-2. After the timeout elapses (within 60 seconds of `timeout_at`, per §4.2.2):
+2. The timeout check executes within 60 seconds of `timeout_at` (§4.2.2). No message
+   for the escrow is pending in this test, so Agent B starts the return; once the
+   provider has confirmed it:
    - Agent B generates a new AssetTransferReceipt with `status: "failed"`.
    - `payload.result.failure_reason` is `"Escrow timeout — funds returned to sender"`.
 3. An escrow timeout audit event is generated with `sub_type: "escrow_returned"`.
@@ -2427,7 +2738,7 @@ human oversight flow (pending_approval) rather than immediate execution.
 
 Agent A sends an AssetTransferRequest to Agent B with:
 
-- `amount`: `50000.00`
+- `amount`: `"50000.00"`
 - `currency_or_unit`: `"EUR"`
 - `asset_type`: `"currency"`
 - Valid `payment_reference` and `idempotency_key`.
@@ -2435,14 +2746,24 @@ Agent A sends an AssetTransferRequest to Agent B with:
 **Expected Result:**
 
 1. Agent B responds with intent `"pending_approval"` (NOT `"response"`).
-2. `correlation_id` equals Agent A's request `id`.
+2. `correlation_id` equals Agent A's request `id`, and `root_request_id` equals the
+   same request `id` (ARSIA-Core.md §4.2.4).
 3. `payload.type` is `"arsiaprotocol.oversight/pending"`.
-4. `payload.result.action_id` is `"arsiaprotocol.assets/transfer-request"`.
-5. `payload.result.risk_level` is `9`.
-6. `payload.result.human_oversight_required` is `true`.
-7. `payload.result.summary` contains a human-readable description of the transfer.
-8. No transfer is executed — the payment provider is NOT called.
-9. `expires_at` is present and is a valid RFC 3339 timestamp in the future.
+4. The payload uses `payload.args` with the canonical field set of
+   ARSIA-Actions.md §3.2: `payload.args.action_id` is
+   `"arsiaprotocol.assets/transfer-request"`, `payload.args.original_request_id`
+   equals the request `id`, `payload.args.approval_deadline` is present,
+   `payload.args.approver_capability` is `"arsiaprotocol.oversight.approve"`.
+5. `payload.args.risk_level` is `9`.
+6. `payload.args.context` contains a human-readable description of the transfer.
+7. No transfer is executed — the payment provider is NOT called.
+8. `expires_at` is present and is a valid RFC 3339 timestamp in the future.
+9. After `expires_at` passes with no `approval_decision`: the processor responds with
+   an `error` (`forbidden`, `details.oversight_decision: "expired"`,
+   ARSIA-Actions.md §3.4 Path 3), records `human_oversight_status: "expired"` in the
+   MiFID audit record and issues no AssetTransferReceipt (no execution).
+10. `payload.obligation_resolution` of the `pending_approval` records the
+    `action-descriptor` and `risk-assessment` sources.
 
 ### Test ASSETS-07: MiFID II Audit Record Retention
 
@@ -2477,7 +2798,7 @@ Query the audit trail for the `payment_reference` of the completed transfer.
    - `payload_hash` (SHA-256 of canonicalized payload)
    - `human_oversight_status`
    - `created_at`
-3. The `retention_days` is ≥ 1825 (5 years).
+3. The effective retention satisfies the `"P1827D"` profile floor (ARSIA-State.md §6.3) per ARSIA-Core.md §4.3.6.4.1.
 4. The record is queryable by `payment_reference`, `from_agent`, `to_agent`,
    `initiated_at` range, and `compliance_profile`.
 
@@ -2507,7 +2828,7 @@ payment provider call times out (simulated infrastructure failure).
    - `status`: `"failed"`
    - `failure_reason`: Contains a reference to the provider timeout.
 2. Agent B ALSO generates a DORA incident event (intent: `"event"`) with:
-   - `payload.type`: `"arsiaprotocol.dora/incident"`
+   - `payload.type`: `"arsiaprotocol.ict/incident"`
    - `payload.data.incident_type`: `"provider_unavailable"`
    - `payload.data.affected_service`: The payment provider's agent-id.
    - `payload.data.started_at`: A valid RFC 3339 timestamp.
@@ -2517,7 +2838,7 @@ payment provider call times out (simulated infrastructure failure).
      `payment_reference`.
 3. The DORA incident event is routed to the configured DORA reporting agent.
 4. The DORA incident event is logged in the audit trail with
-   `event_type: "dora_incident"`.
+   `event_type: "ict_incident"`.
 
 ---
 
@@ -2526,7 +2847,7 @@ payment provider call times out (simulated infrastructure failure).
 ### 8.1 Normative References
 
 **[ARSIA-Core]**
-ARSIA Protocol — Core Specification, Draft-01.1. Arsia Labs, September 2026.
+ARSIA Protocol — Core Specification, Draft-02. Arsia Labs, July 2026.
 - §4: Message Envelope
 - §10: Idempotency
 - §11: Error Handling
@@ -2538,19 +2859,19 @@ ARSIA Protocol — Core Specification, Draft-01.1. Arsia Labs, September 2026.
 - §4.3.6: Compliance Field Definition
 
 **[ARSIA-Actions]**
-ARSIA-Actions — Actions Primitive Specification, Draft-01.1. Arsia Labs, September 2026.
+ARSIA-Actions — Actions Primitive Specification, Draft-02. Arsia Labs, July 2026.
 - §1: Capability Model
 - §2: Action Registry (§2.2: Risk Level to EU AI Act Mapping)
 - §3: Human Oversight Signaling (pending_approval / approval_decision)
 - §4: Action Execution Semantics
 
 **[ARSIA-Identity]**
-ARSIA-Identity — Identity Primitive Specification, Draft-01.1. Arsia Labs, September 2026.
+ARSIA-Identity — Identity Primitive Specification, Draft-02. Arsia Labs, July 2026.
 - §1.2: IdentityRecord
 - §3.3: DPoP for Proof of Possession
 
 **[ARSIA-State]**
-ARSIA-State — State Extension Specification, Draft-01.1. Arsia Labs, September 2026.
+ARSIA-State — State Extension Specification, Draft-02. Arsia Labs, July 2026.
 - §6: Compliance Profiles
 - §7: Audit Trail Format
 
@@ -2592,18 +2913,27 @@ currencies", ISO 4217:2015.
 Directive 2014/65/EU of the European Parliament and of the Council of 15 May 2014 on
 markets in financial instruments and amending Directive 2002/92/EC and Directive
 2011/61/EU (recast). OJ L 173, 12.6.2014, p. 349–496.
-- Article 16(7): Record-keeping obligations for investment firms.
+- Article 16(6): Records of all services, activities and transactions.
+- Article 16(7): Recording of telephone conversations and electronic communications
+  (five years; up to seven on request).
 
-**[MiFID II RTS 22]**
+**[MiFIR]**
+Regulation (EU) No 600/2014 of the European Parliament and of the Council of 15 May
+2014 on markets in financial instruments and amending Regulation (EU) No 648/2012.
+OJ L 173, 12.6.2014, p. 84–148.
+- Article 25(1): Obligation to maintain records — orders and transactions, five years.
+
+**[MiFID II Delegated Regulation]**
 Commission Delegated Regulation (EU) 2017/565 of 25 April 2016 supplementing Directive
 2014/65/EU of the European Parliament and of the Council as regards organisational
 requirements and operating conditions for investment firms and defined terms for the
 purposes of that Directive. OJ L 87, 31.3.2017, p. 1–83.
-- Article 72: General record-keeping requirements.
-- Article 73: Obligation to provide records to competent authorities.
+- Article 72: Retention of records (medium and form; no period).
+- Article 73: Record keeping of rights and obligations of the investment firm and the
+  client.
 - Article 74: Record of client orders and decisions to deal.
 - Article 75: Record of transactions and order processing.
-- Article 76: Record of cancellations and modifications.
+- Article 76: Recording of telephone conversations or electronic communications.
 
 **[DORA]**
 Regulation (EU) 2022/2554 of the European Parliament and of the Council of 14 December
@@ -2628,6 +2958,7 @@ Commission Delegated Regulation (EU) 2018/389 of 27 November 2017 supplementing
 Directive (EU) 2015/2366 of the European Parliament and of the Council with regard to
 regulatory technical standards for strong customer authentication and common and secure
 open standards of communication. OJ L 69, 13.3.2018, p. 23–43.
+- Article 18: Transaction risk analysis.
 
 **[EMD2]**
 Directive 2009/110/EC of the European Parliament and of the Council of 16 September 2009
