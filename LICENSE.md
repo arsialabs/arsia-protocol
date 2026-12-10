@@ -118,7 +118,7 @@ Contact: licensing@arsialabs.ai
 
 ## 8. Licensing History
 
-**Transition revision.** These terms apply from the revision that introduces them on the `main` branch of this repository. Its single parent is revision `17dcf33fc4f31bd067024ca2f8f07bc3925e65aa`, the last revision of `main` before the transition.
+**Transition revision.** These terms apply from the transition revision of this repository, revision `34e69d852008aff35d7485e9ceef514497976bf5`, committed on `2026-12-10T20:29:24Z`. Its single parent, revision `17dcf33fc4f31bd067024ca2f8f07bc3925e65aa`, is the last revision of the `main` branch before the transition.
 
 **Earlier revisions.** For material published before the transition, the
 license offered for the particular file and revision continues on its own
