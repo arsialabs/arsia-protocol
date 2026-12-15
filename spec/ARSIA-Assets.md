@@ -872,9 +872,22 @@ every field is REQUIRED.
     sufficient). **Delivery failure:** the processor retries per
     ARSIA-Core.md §11.3; after retries are exhausted it MUST record a
     `delivery_failed` audit event and MUST keep the receipt retrievable via the
-    status URL of the original response (ARSIA-Actions.md §4.3) until the
-    receipt's retention period expires — polling is the fallback channel, not the
-    primary one. **Terminal statuses:** exactly one of `"completed"` or
+    status URL of the original response (ARSIA-Core.md §8.1, ARSIA-Actions.md §4.3)
+    until the receipt's retention period expires — polling is the fallback channel,
+    not the primary one. **Status URL:** a `"pending"` or `"escrowed"` receipt that
+    answers the request is an asynchronous response (ARSIA-Core.md §8.1): over HTTP it
+    is sent with 202 and `Location`; over a transport without HTTP status semantics it
+    carries `status_url` (below). **Retrieval:** the status endpoint returns the
+    subsequent receipt as the terminal envelope, in either form of ARSIA-Core.md §8.1:
+    the same signed message that the processor delivers. The requester MUST verify its
+    signature and its binding to the transfer — `from` and `to` the processor and the
+    requester, `payload.args.original_request_id` equal to the `id` of the original
+    request, and `payment_reference` equal to that of the request. A receipt whose
+    status is `"pending"` or `"escrowed"` does not end the transfer. The requester MUST NOT reject it only because its `ts` is outside the
+    clock-skew tolerance or its `expires_at` has passed: both limit the delivery of the
+    message, not its retrieval. A receipt both retrieved and delivered is one receipt,
+    identified by its `idempotency.key`: its transition is applied once.
+    **Terminal statuses:** exactly one of `"completed"` or
     `"failed"` terminates a `"pending"` transfer; for escrow, `"escrowed"` is
     followed by exactly one release/return/cancellation receipt (§4.2), delivered
     by this same mechanism. A subsequent receipt whose `original_request_id`
@@ -973,6 +986,18 @@ every field is REQUIRED.
   - `"Provider timeout — SEPA Credit Transfer endpoint unreachable after 30s"`
   - `"Compliance rejection — data residency constraint violated"`
   - `"Invalid payee agent — agent:contoso.treasury not found in provider registry"`
+
+##### `status_url`
+
+- **Type:** string
+- **Format:** endpoint URL (ARSIA-Core.md §6.6) at the origin of the agent that sends
+  the receipt.
+- **OPTIONAL.** MUST be present when `status` is `"pending"` or `"escrowed"` and the
+  receipt answers the request over a transport without HTTP status semantics
+  (ARSIA-Core.md §8.1). MUST be absent when `status` is `"completed"` or `"failed"`.
+- **Constraints:** The status URL of the transfer. When the receipt is sent with
+  `Location`, the two URLs MUST be identical. The requester uses it under the rules of
+  ARSIA-Core.md §8.4.
 
 ##### `audit_id`
 
@@ -2530,8 +2555,8 @@ the audit record's metadata.
 
 ## 7. Assets Conformance Tests
 
-This section defines eight conformance tests for the Assets primitive. Implementations
-claiming conformance with this specification MUST pass all eight tests.
+This section defines nine conformance tests for the Assets primitive. Implementations
+claiming conformance with this specification MUST pass all nine tests.
 
 Each test specifies a unique identifier, a human-readable description, preconditions,
 the action to perform, and the expected result.
@@ -2840,6 +2865,34 @@ payment provider call times out (simulated infrastructure failure).
 4. The DORA incident event is logged in the audit trail with
    `event_type: "ict_incident"`.
 
+### Test ASSETS-09: Subsequent Receipt Retrieved from the Status URL
+
+**Test ID:** `ASSETS-09`
+
+**Description.** Verifies that a subsequent receipt that could not be delivered is obtained
+from the status URL with the same guarantees in both forms of ARSIA-Core.md §8.1.
+
+**Preconditions:**
+
+1. Agent A has the `arsiaprotocol.assets.transfer.initiate` capability.
+2. Agent B is a transfer processing agent whose provider settles the transfer later.
+3. Agent A's inbox is unavailable while Agent B tries to deliver the subsequent receipt.
+
+**Action:**
+
+Agent A sends an AssetTransferRequest to Agent B. After Agent B has exhausted its delivery
+retries and the `expires_at` of the subsequent receipt has passed, Agent A polls the status
+URL of the original response.
+
+**Expected Result:**
+
+1. Agent B answers the request with HTTP 202, `Location` and a `"pending"` receipt.
+2. The status endpoint answers HTTP 202 until the transfer settles, and then returns the
+   subsequent receipt, in the envelope form or through `result_url`.
+3. Agent A verifies the signature, `payload.args.original_request_id` and
+   `payment_reference`, and accepts the receipt although its `expires_at` has passed.
+4. If Agent B later delivers the same receipt, Agent A does not apply its transition again.
+
 ---
 
 ## 8. References
@@ -2854,7 +2907,10 @@ ARSIA Protocol — Core Specification, Draft-02. Arsia Labs, July 2026.
 - §3: Agent Identifier Format
 - §5: Message Security
 - §6: Authorization
+- §6.6: Agent Identifier Resolution
 - §7: Discovery
+- §8.1: HTTP/2 (status URL and terminal envelope)
+- §8.4: Outbound Requests
 - §9: Routing and Brokers
 - §4.3.6: Compliance Field Definition
 

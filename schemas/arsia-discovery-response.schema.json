@@ -44,14 +44,24 @@
       "description": "The ARSIA protocol version supported (e.g. '1.0'). Per ARSIA-Core.md §7.1."
     },
     "inbox": {
-      "type": "string",
-      "format": "uri",
-      "description": "Absolute URL of the agent's inbox endpoint (ARSIA-Core.md §8.1). Per ARSIA-Core.md §7.1."
+      "allOf": [
+        {
+          "$ref": "arsia-common.schema.json#/$defs/endpoint-url"
+        },
+        {
+          "description": "Absolute URL of the agent's inbox endpoint (ARSIA-Core.md §8.1), at the agent's origin (ARSIA-Core.md §6.6). Per ARSIA-Core.md §7.1."
+        }
+      ]
     },
     "jwks": {
-      "type": "string",
-      "format": "uri",
-      "description": "Absolute URL of the agent's JWKS endpoint (ARSIA-Core.md §7.3). Per ARSIA-Core.md §7.1."
+      "allOf": [
+        {
+          "$ref": "arsia-common.schema.json#/$defs/endpoint-url"
+        },
+        {
+          "description": "Absolute URL of the agent's JWKS endpoint (ARSIA-Core.md §7.3), at the agent's origin (ARSIA-Core.md §6.6). Per ARSIA-Core.md §7.1."
+        }
+      ]
     },
     "capabilities_supported": {
       "type": "array",

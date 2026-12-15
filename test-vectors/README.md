@@ -1,7 +1,7 @@
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Test Vectors
 
-1060 test vectors (519 schema-valid, 303 expected-invalid, 215 runtime-only, 23 raw parse vectors — validator classification) for
+1151 test vectors (525 schema-valid, 319 expected-invalid, 284 runtime-only, 23 raw parse vectors — validator classification) for
 validating ARSIA Protocol implementations. Vectors with a `crypto` block use real Ed25519,
 ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures, and declare the expected
 verification outcome (`crypto.expect_signature`). Signatures outside a crypto block verify with the
@@ -12,7 +12,7 @@ catalog key of their `kid` unless the vector declares a signature negative (see
 
 | File | Description |
 |------|-------------|
-| [arsia-test-vectors.json](arsia-test-vectors.json) | 1060 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
+| [arsia-test-vectors.json](arsia-test-vectors.json) | 1151 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
 | [keypairs.json](keypairs.json) | 55 test signature keypairs: 50 Ed25519, 2 ES256 (P-256), 3 RSA, and one X25519 encryption keypair in `encryption_keypairs`, declared by `use`/`kty`/`crv` and never used for signing (NOT secrets — committed intentionally). Of the 55 signing keypairs, 17 are listed under `draft-02`, 35 were imported from Draft-01.1, and 3 are listed under `generated`. The `provenance` member gives the key IDs and SHA-256 digest for each group, including the separate `encryption` group. One of the generated keys, `agent:arsialabs.demo.arbitrator#key1`, signs the dispute notification ITV-746. `agent:acme.legacy-system#rsa1024` is an RSA key of 1024 bits, deliberately below the 2048-bit minimum of Core §5.1, for the key-size negative ITV-425 only. Derivations are stated in the file |
 
 ## Vector Formats
@@ -23,8 +23,8 @@ fields of every other format, both ways:
 
 | Format | Count | Description |
 |--------|-------|-------------|
-| `message-only` | 365 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
-| `schema-ref` | 668 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
+| `message-only` | 403 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
+| `schema-ref` | 721 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
 | `hybrid` | 4 | Full message validated against a named schema. Uses `schema_ref` + `message` + `expected` fields. |
 | `raw` | 23 | Exact received bytes, checked only by the Core §5.2 pipeline steps 2–4. Uses `raw_hex` + `expected_parse` fields. |
 
@@ -48,15 +48,15 @@ itself stops the tools.
 
 | Prefix | Category | Count |
 |--------|----------|-------|
-| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 744 |
-| `INV-` | Invalid (all specs) | 273 |
+| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 775 |
+| `INV-` | Invalid (all specs) | 338 |
 | `CTV-` | Core (envelope, intents, compliance, raw parsing) | 20 |
 | `STV-` | State (operations, audit records) | 7 |
 | `ATV-` | Assets (receipts, reversals, escrow) | 6 |
 | `ACTV-` | Actions (explainability, rollback) | 3 |
 | `RTV-` | Routing (broker relay) | 2 |
 
-Next available ID: **ITV-748** / **INV-276** / **CTV-21**
+Next available ID: **ITV-776** / **INV-339** / **CTV-21**
 
 ## Runtime-Only Vectors
 
@@ -74,13 +74,13 @@ holds, not that the vector's message is accepted (the vector may be invalid for 
 reason). `token_binding` and `attestation` scenarios state the
 presented token explicitly.
 
-215 vectors have `skip_schema: true` with a corresponding `skip_reason`.
+284 vectors have `skip_schema: true` with a corresponding `skip_reason`.
 These test runtime constraints (e.g. signature verification, temporal
 checks) that cannot be validated by JSON Schema alone. A skip exempts only the
 runtime expectation: every runtime-only vector is still validated structurally
 against its schema. The `skip_reason` of each one states the runtime rule and the
 section that defines it. `scripts/validate_vectors.py` does not evaluate the runtime
-expectation: an implementation exercises it. 130 of the 215 carry a scenario with an
+expectation: an implementation exercises it. 199 of the 284 carry a scenario with an
 `input` and an `expect` in `test_metadata` (below); 69 carry no `test_metadata`.
 
 ITV-337 illustrates the structure of an audit record. It carries the `message_id` of
@@ -103,11 +103,10 @@ selects:
 
 A runtime vector may state, in `test_metadata`, a `scenario` with its `input` and
 hand-written `expect`. An implementation runs the scenario with its own code and
-compares its result with `expect`. The kinds are `resolution` and `router`, `execution`,
-`timing` and `state`. A `timing` scenario gives the recipient's clock
-(`input.recipient_time`); the expected result follows from the clock-skew tolerance (the
-profile's `clock_skew_seconds`, else 300 s), the `ts` offset and expiry, with temporal
-causes reported apart from compliance causes. A `state`
+compares its result with `expect`. The kinds are described below. A `timing` scenario
+gives the recipient's clock (`input.recipient_time`); the expected result follows from
+the clock-skew tolerance (the profile's `clock_skew_seconds`, else 300 s), the `ts`
+offset and expiry, with temporal causes reported apart from compliance causes. A `state`
 scenario gives an operation sequence on one key (`input.ops`, with an optional
 `retention` on a SET and `override` on a PURGE); the data of the vector (ITV-677..681,
 ITV-683..687) is what a conformant store produces for that sequence. A `token_binding`
@@ -142,6 +141,46 @@ reversal record, the vectors of the original record and of the reversal receipt
 record must mirror, as a vector ID (`input.event`) or as an explicit payload
 (`input.event_payload`). A schema-valid vector may also carry a scenario.
 
+An `outbound_request` scenario states which requests may leave an implementation (Core §6.6,
+§8.4). `input` gives a simulated network and the implementation's configuration; nothing
+in it is contacted:
+
+| Member of `input` | Content |
+|---|---|
+| `self` | The agent that sends the requests |
+| `directory` | The origin of each agent in the agent directory (Core §6.6) |
+| `registry` | A broker registry: its `url`, and whether the operator configured it (Routing §7.2) |
+| `issuers` | For each issuer, the configured metadata URL or token endpoint (Core §6.5) |
+| `internal_addresses` | For each origin, the address ranges that the operator authorised (Core §8.4 rule 2) |
+| `translation_prefixes` | The network-specific IPv6 translation prefixes that the implementation knows (Core §8.4 rule 2) |
+| `addresses` | For each host, the address of each successive connection; the last one repeats. A host that is not listed has a globally reachable address |
+| `cached` | A document held in the cache, used when the answer is 304 |
+| `answers` | For each request, its answer, or the list of its successive answers |
+| `request` | The request envelope that the sender transmits, when the scenario states its transmissions |
+| `token` | The access token that the sender holds, a synthetic string, and its expiry; `null` when it no longer has one. Without this member, the scenario does not cover authorization |
+| `operation` | What the implementation does: `deliver`, `acknowledged`, `relay`, `agent_key`, `issuer_key`, `token`, `onboard` or `renew`. `request_type` is the payload type of the original request. `at` and `resend_at` are the instants of the delivery and of the first repetition; `retrieve_at` is the instant of the retrieval, or `poll_at` lists that of each poll |
+
+`"$message"` and `"$data"` in an answer stand for the vector's own `message` and `data`. Each
+request opens one connection. `expect.requests` is the complete list of requests that leave, in
+order: a request that is permitted appears in it, and one that is prohibited does not, also
+when an earlier request of the same operation was permitted. `expect.sent`, in a scenario with
+a `request`, lists each transmission of that envelope: its `id`, its `idempotency.key` and the
+instant, and `expect.stopped` says why the requester sends nothing more: `no_key`, `expired`
+(after `expires_at` plus the clock-skew tolerance), `token` (the access token to which the
+envelope is bound has expired or is not available), `answer` (an answer that does not
+authorise a repetition), or `null`. The network has no latency: an answer is received at the
+`ts` of the envelope it carries, or at the instant of the request when it carries none, and
+`Retry-After` counts from there. `expect.accepted_id` is the `id` of the terminal envelope
+from which the outcome is taken, or `null`; `expect.outcome` is then `completed`, `failed`,
+`not_executed` (a prior approval denied or expired) or `error` (an error that does not say
+whether the action had started). `expect.refused` is the first refusal, or `null`: the URL or address, and its
+`rule` — `url` (not an endpoint URL), `destination`, `address`, `redirect`, `divergent`
+(`Location` and `status_url` differ) or `envelope` (the envelope obtained is not the terminal
+envelope of the request). The documents of the onboarding scenarios are reduced to what the rules on
+connections need: their content is not under test. Hosts use the reserved `.example` names, and
+the globally reachable addresses belong to 192.31.196.0/24, a special-purpose block that the
+IANA registry marks as globally reachable.
+
 ### Signatures outside a crypto block
 
 A signed object (a `message`, or the `data` of an `arsia-message` or
@@ -169,7 +208,8 @@ The causes are these; a vector carries the declared one while every other condit
 
 A missing key does not prove a weak one, and a malformed signature does not prove a
 wrong binding. The declared negatives are INV-11 and ITV-445 (`kid`/`binding`), ITV-425
-(`key`/`size`), ITV-426 (`signature`/`length`, 32 bytes) and ITV-550 (`alg`/`not-allowed`).
+(`key`/`size`), ITV-426 (`signature`/`length`, 32 bytes), ITV-550 (`alg`/`not-allowed`) and
+INV-302 (`signature`/`mismatch`).
 
 ### Encrypted payloads (Core §5.3)
 

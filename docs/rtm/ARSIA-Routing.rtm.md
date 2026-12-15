@@ -59,7 +59,7 @@
 | ROUTE-§2.1.1-01 | 2.1.1 | MUST | sdk | structural | Request body MUST be a valid ARSIA message envelope serialised as UTF-8 JSON | arsia-message | — |
 | ROUTE-§2.1.2-01 | 2.1.2 | MUST | sdk | structural | HTTP 200 response body MUST be a valid ARSIA envelope with intent response, error, pending_approval, or approval_decision | arsia-message | — |
 | ROUTE-§2.1.2-02 | 2.1.2 | MUST | sdk_enabled | behavioural_positive | Response envelope correlation_id MUST equal the request message id | arsia-message | — |
-| ROUTE-§2.1.2-03 | 2.1.2 | MAY | sdk | informational | HTTP 202 response MAY contain an ARSIA envelope with intent pending_approval or receipt | arsia-message | — |
+| ROUTE-§2.1.2-03 | 2.1.2 | MAY | sdk | informational | HTTP 202 response MAY contain one ARSIA envelope: the accepted acknowledgment, a pending_approval, the first receipt of a transfer that has not ended, or a relay receipt | arsia-message | — |
 | ROUTE-§2.1.2-04 | 2.1.2 | MUST | sdk | structural | Error response body MUST be a valid ARSIA error envelope | arsia-message | — |
 | ROUTE-§2.1.3-01 | 2.1.3 | MUST | deployment | behavioural_positive | All ARSIA HTTP connections MUST use TLS for confidentiality and integrity | — | — |
 | ROUTE-§2.1.3-02 | 2.1.3 | REQUIRED | deployment | behavioural_positive | TLS 1.3 is REQUIRED for all conformant implementations | — | — |
@@ -141,6 +141,7 @@
 | ROUTE-§2.3.3-04 | 2.3.3 | MUST | external | behavioural_positive | Broker MUST copy the recipient's DPoP-Nonce value unmodified into dpop_nonce | arsia-message | ITV-690 |
 | ROUTE-§2.3.3-05 | 2.3.3 | MUST_NOT | external | behavioural_negative | Broker MUST NOT present a recipient's nonce in its own DPoP-Nonce response header | — | — |
 | ROUTE-§2.3.3-06 | 2.3.3 | MUST_NOT | sdk | behavioural_negative | A consumer MUST NOT assume that relay_id and attestation_id are equal: they are distinct identifiers with no required equality, inequality or mapping | — | — |
+| ROUTE-§2.3.3-07 | 2.3.3 | MUST | external | behavioural_positive | When the recipient's 202 response carries Location, the broker MUST copy its value unmodified to recipient_status_url | arsia-message | ITV-752, INV-282 |
 | ROUTE-§2.3.4-01 | 2.3.4 | MUST | external | behavioural_positive | Broker MUST forward the message to recipient within 10 seconds of receipt | arsia-audit-record | RTV-01 |
 | ROUTE-§2.3.4-02 | 2.3.4 | MUST | external | behavioural_positive | Broker MUST respect the message's expires_at field during relay | arsia-message | — |
 | ROUTE-§2.3.4-03 | 2.3.4 | MUST | external | behavioural_positive | Broker MUST abandon relay and return service_unavailable if expires_at minus 5 seconds is exceeded | arsia-message | — |
@@ -230,6 +231,7 @@
 | ROUTE-§7.2-14 | 7.2 | REQUIRED | external | structural | BrokerEntry.health (string) is REQUIRED — one of "healthy", "degraded", or "unhealthy" | arsia-broker-entry | ITV-05, ITV-167 |
 | ROUTE-§7.2-15 | 7.2 | REQUIRED | external | structural | BrokerEntry.last_health_check (string) is REQUIRED — RFC 3339 timestamp of most recent health check | arsia-broker-entry | ITV-05 |
 | ROUTE-§7.2-16 | 7.2 | REQUIRED | external | structural | Broker discovery query parameter residency (string) is REQUIRED — the zone to filter by | arsia-broker-discovery-request | ITV-505, ITV-506 |
+| ROUTE-§7.2-17 | 7.2 | MUST_NOT | sdk | behavioural_negative | The sender MUST NOT send a message to a broker of a list that its operator has not configured as a registry, unless the agent directory or a configured registry establishes the origin of that broker and the inbox is at that origin | — | ITV-760, INV-301 |
 | ROUTE-§7.3-01 | 7.3 | MUST | external | procedural | All Compliance Brokers MUST implement the normative relay rules | — | — |
 | ROUTE-§7.3-02 | 7.3 | MUST | external | behavioural_positive | Broker MUST verify the sender message signature before forwarding | — | ITV-507 |
 | ROUTE-§7.3-03 | 7.3 | MUST | external | behavioural_positive | Broker MUST reject messages with invalid signatures using error code unauthorized | arsia-message | ITV-507 |
@@ -304,10 +306,10 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 290 |
-| Schema ≠ — | 121 |
-| Vector ≠ — | 95 |
-| Both ≠ — | 63 |
+| Total requirements | 292 |
+| Schema ≠ — | 122 |
+| Vector ≠ — | 97 |
+| Both ≠ — | 64 |
 | Both = — (gaps) | 137 |
 
 ### Per-section breakdown
@@ -315,12 +317,12 @@ Generated: 2026-07-22
 | § | Total | Schema ≠ — | Vector ≠ — | Both ≠ — | Both = — |
 |---|-------|-----------|-----------|---------|---------|
 | 1 | 51 | 21 | 17 | 9 | 22 |
-| 2 | 90 | 22 | 8 | 7 | 67 |
+| 2 | 91 | 23 | 9 | 8 | 67 |
 | 3 | 6 | 2 | 0 | 0 | 4 |
 | 4 | 11 | 5 | 3 | 1 | 4 |
 | 5 | 24 | 11 | 4 | 2 | 11 |
 | 6 | 16 | 6 | 2 | 0 | 8 |
-| 7 | 89 | 54 | 60 | 44 | 19 |
+| 7 | 90 | 54 | 61 | 44 | 19 |
 | 8 | 3 | 0 | 1 | 0 | 2 |
 
 ## Draft-02 Delta (normative changes traced)
@@ -339,3 +341,4 @@ Generated: 2026-07-22
 | at-least-once = retries; idempotency = dedup | §1, §3 | — | — |
 | DSA-VLOP storage floor P1096D | §7.4 | catalog | consistency check |
 | broker_relay timing and outcome defined: relay_latency_ms = forwarded_at − received_at; forwarding fields present together only when forwarding was initiated; audit of messages not forwarded (Rule 7, Rule 9 MUST); recipient DPoP nonce challenge relayed to the sender; forwarded proof single-use | §1.2.2, §2.3.2, §2.3.3, §7.3, §7.4.2 | audit-record, message | ITV-43, ITV-44, ITV-146, ITV-147, ITV-490, ITV-492, ITV-508, ITV-511, ITV-515, INV-48 migrated; ITV-688..691, INV-101..103, INV-108..110 |
+| recipient_status_url is the recipient's Location and belongs to the recipient; a list that the operator has not configured establishes no origin; a broker whose sources differ is not eligible | §2.3.3, §7.2 | arsia-message, broker-entry | ITV-752, ITV-757, ITV-760, ITV-772..774, INV-282, INV-285, INV-291, INV-301, INV-313, INV-333 |

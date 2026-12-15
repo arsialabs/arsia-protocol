@@ -1996,9 +1996,10 @@ follows the approved execution (§3.4, Path 1 Step 5).
 The **terminal result** of an execution is the signed `response` or `error` envelope
 that reports its outcome, materialized by the executing agent when the action reaches
 COMPLETED or FAILED. In the synchronous pattern it is the message sent to the
-requester. In the asynchronous pattern (§4.3) it is the envelope returned by
-`result_url`, for completion and failure alike; the initial acknowledgment (`status:
-"accepted"`) is not a terminal result and never opens a review. The **execution
+requester. In the asynchronous pattern (§4.3) it is the envelope that the requester
+retrieves from the status URL or from `result_url`, for completion and failure alike; the
+initial acknowledgment (`status: "accepted"`) and the status object are not terminal
+results and never open a review. The **execution
 instant** is the `ts` of the terminal result, set when the action reaches its terminal
 state. Delivery delays, retransmission of the same envelope, polling and later
 retrieval change neither the terminal result nor the execution instant.
@@ -2474,7 +2475,7 @@ pattern:
    `status_url` is also present the two URLs MUST be identical; over transports
    without HTTP status semantics the envelope surface is the only one.
 
-   <!-- example: arsia-message.schema.json; template=/correlation_id,/payload/type; partial=/v,/id,/ts,/from,/to,/root_request_id,/security -->
+   <!-- example: arsia-message.schema.json; template=/correlation_id,/payload/type,/payload/result/status_url; partial=/v,/id,/ts,/from,/to,/root_request_id,/security -->
    ```json
    {
      "intent": "response",
@@ -2490,8 +2491,18 @@ pattern:
    }
    ```
 
-2. **Status polling.** The requesting agent polls the `status_url` via HTTP GET. The
-   response is a JSON object:
+   A `response` whose `payload.result` carries `status` `"accepted"` is this
+   acknowledgment, never a terminal result, and MUST carry `status_url`. An application
+   that needs `"accepted"` as a result of its own uses another member or another value.
+   Over HTTP the 202 answer can carry no envelope at all: `Location` is then the only
+   surface. `status_url` is an endpoint URL at the origin of the agent that sends the
+   response (ARSIA-Core.md §6.6 item 6). The requesting agent uses it under the rules of
+   ARSIA-Core.md §8.4.
+
+2. **Status polling.** The requesting agent polls the status URL via HTTP GET.
+   ARSIA-Core.md §8.1 defines the HTTP status codes and the two forms in which the
+   outcome is returned. While the action has not ended, the body is a status object, a
+   JSON object outside the ARSIA envelope and without signature:
 
    <!-- example: arsia-message.schema.json#/$defs/long-running-status -->
    ```json
@@ -2505,10 +2516,11 @@ pattern:
 
    The `status` field MUST be one of: `"running"`, `"completed"`, `"failed"`.
 
-3. **Result retrieval.** When `status` is `"completed"`, the response includes a
-   `result_url`:
+3. **Result retrieval.** When the action has completed, the status endpoint returns the
+   terminal result itself (envelope form) or a status object whose `result_url` returns
+   it (object form):
 
-   <!-- example: arsia-message.schema.json#/$defs/long-running-status -->
+   <!-- example: arsia-message.schema.json#/$defs/long-running-status; template=/result_url -->
    ```json
    {
      "status": "completed",
@@ -2518,23 +2530,20 @@ pattern:
    }
    ```
 
-   The `result_url` returns a standard ARSIA response envelope containing the action
-   result. That envelope is the terminal result (§3.9.2): the executing agent
-   materializes and signs it when the action reaches COMPLETED, with `ts` equal to
-   `completed_at`, and returns it unchanged on every retrieval. It carries
-   `payload.obligation_resolution` (ARSIA-Core.md §4.4.8) and no `expires_at`.
+   The terminal result (§3.9.2) is a standard ARSIA response envelope containing the
+   action result. The executing agent materializes and signs it when the action reaches
+   COMPLETED, with `ts` equal to `completed_at`, and returns it unchanged on every
+   retrieval. It carries `payload.obligation_resolution` (ARSIA-Core.md §4.4.8) and no
+   `expires_at`.
 
-   A retrieved terminal result is a persisted, authenticated result, not a newly
-   emitted message. The retriever MUST verify its signature (ARSIA-Core.md §5.2) and
-   its binding to the execution — `correlation_id` and `root_request_id` equal to the
-   original request's `id` — and the retrieval remains subject to the current
-   authorization of the retriever. The retriever MUST NOT reject the result only
-   because its `ts` lies outside the clock-skew tolerance of ARSIA-Core.md §8.3. The
-   `ts` keeps recording the execution instant and is never renewed.
+   A status object with `status` `"completed"` or `"failed"` MUST include `result_url`,
+   an endpoint URL at the origin of the status URL that returned it. The requesting agent
+   uses it under the same rules as the status URL.
 
-4. **Failure.** When `status` is `"failed"`, the response includes error details:
+4. **Failure.** When the action has failed, the status endpoint returns an `error`
+   envelope (envelope form) or a status object with the error details (object form):
 
-   <!-- example: arsia-message.schema.json#/$defs/long-running-status -->
+   <!-- example: arsia-message.schema.json#/$defs/long-running-status; template=/result_url -->
    ```json
    {
      "status": "failed",
@@ -2547,12 +2556,29 @@ pattern:
    }
    ```
 
-   When `status` is `"failed"` for an action that entered EXECUTING, the status object
-   also includes `result_url`, which returns the terminal result: a signed `error`
-   envelope that the executing agent materializes when the action reaches FAILED,
+   For an action that entered EXECUTING, the envelope is the terminal result: a signed
+   `error` envelope that the executing agent materializes when the action reaches FAILED,
    with `ts` equal to `failed_at`, carrying the same `error`,
-   `payload.obligation_resolution` and no `expires_at`. It is returned unchanged on
-   every retrieval and is processed as a retrieved terminal result (item 3).
+   `payload.obligation_resolution` and no `expires_at`. For an action that never entered
+   EXECUTING (§3.4, Paths 2 and 3), it is the signed `error` that answers the request,
+   also with `ts` equal to `failed_at`; it opens no review (§3.9.1). Either is returned
+   unchanged on every retrieval.
+
+5. **Verification of a retrieved envelope.** This item applies to the terminal envelope
+   in both forms. It is a persisted, authenticated result, not a newly emitted message.
+   The retriever MUST verify its signature, whatever its `intent` (ARSIA-Core.md §5.2),
+   and its binding to the execution — `from` equal to the `to` of the original request,
+   `to` equal to its `from`, and `correlation_id` and `root_request_id` equal to its `id` —
+   and the retrieval remains subject to the current authorization of the retriever. The
+   retriever MUST NOT take as the terminal result an envelope that is not one
+   (ARSIA-Core.md §8.1), nor a `response` to an action without
+   `payload.obligation_resolution` (ARSIA-Core.md §4.4.8). The retriever MUST NOT reject
+   the result only because its `ts` lies outside the clock-skew tolerance of
+   ARSIA-Core.md §8.3. The `ts` keeps recording the execution instant and is never
+   renewed. The outcome of the action is taken from this envelope, never from the status
+   object; when the envelope cannot be retrieved or fails verification, the outcome is
+   unknown (ARSIA-Core.md §8.4 rule 5). ARSIA-Assets.md §3.2.1 defines the binding of a
+   subsequent receipt.
 
 ### 4.4 Sandboxing Requirements
 
@@ -2992,8 +3018,18 @@ tests at the applicable conformance level.
 | **test_id**       | `ACTIONS-19`                                              |
 | **description**   | Verify that a review in the asynchronous pattern is anchored to the terminal result, not to the acknowledgment or to its retrieval |
 | **preconditions** | A `required_within_24h` action uses the asynchronous pattern of §4.3. (a) It completes; (b) it fails after entering EXECUTING. |
-| **action**        | The requester retrieves `result_url` three days after completion or failure. |
-| **expected**      | The acknowledgment opens no review. The review is opened from the terminal result materialized at `completed_at` (a) or `failed_at` (b), whose `ts` is that instant; the retrieval returns the same envelope, the retriever accepts it after verifying signature and binding although its `ts` is outside the clock-skew tolerance, and the `review_deadline` is unchanged. |
+| **action**        | The requester retrieves the terminal result three days after completion or failure, in the envelope form and in the object form (ARSIA-Core.md §8.1). |
+| **expected**      | The acknowledgment opens no review. The review is opened from the terminal result materialized at `completed_at` (a) or `failed_at` (b), whose `ts` is that instant; both forms return the same envelope, the retriever accepts it after verifying signature and binding although its `ts` is outside the clock-skew tolerance, and the `review_deadline` is unchanged. |
+
+### ACTIONS-20: Equivalent forms of the status endpoint
+
+| Field             | Value                                                     |
+|-------------------|-----------------------------------------------------------|
+| **test_id**       | `ACTIONS-20`                                              |
+| **description**   | Verify that the envelope form and the object form of the status endpoint give the same guarantees |
+| **preconditions** | Agent B executes an action asynchronously and, when it ends, the status endpoint returns: (a) the terminal result; (b) a status object whose `result_url` returns the same envelope; (c) as (b), but the signature of the envelope does not verify; (d) as (a), but the envelope is bound to another request; (e) as (a), but the envelope is the `accepted` acknowledgment. |
+| **action**        | The requester polls the status URL while the action runs and after it has ended. |
+| **expected**      | While the action runs, the endpoint answers HTTP 202. In (a) and (b) the requester verifies the signature and the binding of the same envelope and records the same outcome. In (c), (d) and (e) it records no outcome, neither from the envelope nor from the status object: the outcome is unknown (ARSIA-Core.md §8.4 rule 5). |
 
 ---
 
@@ -3005,9 +3041,11 @@ tests at the applicable conformance level.
   §4.1 (Required Fields — intent enum), §4.1.6 (intent field definition),
   §4.2 (Conditional Required Fields — correlation_id, expires_at, capabilities),
   §4.3.6 (compliance metadata), §4.4 (Payload Structure — type, version, args, result,
-  error), §6.1 (Access Token Structure), §6.4 (Capability Enforcement), §7.1 (Discovery
-  Endpoint), §8 (Transport Bindings), §8.3 (Request/Response Timing — clock skew
-  tolerance), §10 (Idempotency), §11.2 (Standard Error Codes).
+  error), §6.1 (Access Token Structure), §6.4 (Capability Enforcement), §6.6 (Agent
+  Identifier Resolution), §7.1 (Discovery Endpoint), §8 (Transport Bindings), §8.1
+  (HTTP/2 — status endpoint and terminal envelope), §8.3 (Request/Response Timing — clock
+  skew tolerance), §8.4 (Outbound Requests), §10 (Idempotency), §11.2 (Standard Error
+  Codes).
 
 - **ARSIA-Identity.md** — ARSIA Identity Primitive Specification, Draft-02.
   §1.2 (Agent Identity Record), §2.4 (Key Rotation), §3.1 (Message-Level Authentication),

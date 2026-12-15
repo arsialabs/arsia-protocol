@@ -7,7 +7,7 @@ JSON Schema Draft 2020-12 validation schemas for all ARSIA Protocol data structu
 
 | Schema | Spec | Validates |
 |--------|------|-----------|
-| [arsia-message.schema.json](arsia-message.schema.json) | Core §4, §4.4.8; Actions §3.2, §3.3, §3.9.3 | Full message envelope, including the closed `pending_approval` args, executor provenance (`obligation_resolution`) and the post-execution review payloads |
+| [arsia-message.schema.json](arsia-message.schema.json) | Core §4, §4.4.8, §8.1; Actions §3.2, §3.3, §3.9.3, §4.3; Routing §2.3.3 | Full message envelope, including the closed `pending_approval` args, executor provenance (`obligation_resolution`) and the post-execution review payloads |
 | [arsia-compliance-field.schema.json](arsia-compliance-field.schema.json) | Core §4.3.6 | Compliance sub-fields |
 | [arsia-common.schema.json](arsia-common.schema.json) | Core | Shared definitions for the protocol schema suite |
 | [arsia-discovery-response.schema.json](arsia-discovery-response.schema.json) | Core §7.1 | Agent metadata from discovery endpoint |
@@ -52,6 +52,7 @@ JSON Schema Draft 2020-12 validation schemas for all ARSIA Protocol data structu
 - Agent ID, UUID, timestamp, and country code patterns are shared across all schemas
 - Patterns are ECMA-262 regular expressions (ARSIA-Core.md §2.3): `$` matches only the end of the value and digits are written `[0-9]`. A validator built on a library with other defaults — Python's `re`, where `$` also matches before a final line feed — must apply these semantics; `scripts/validate_vectors.py` does so in `arsia_validator`, also for schemas reached through `$ref`
 - `rfc3339-ms-utc` (arsia-common) carries the ARSIA timestamp profile in its pattern and `format: date-time` for the calendar: a day that does not exist (`2026-02-30`) is rejected only by a validator that asserts formats
+- `endpoint-url` (arsia-common) is the form of every URL at which an agent, a broker, a broker registry or an Authorization Server is contacted (ARSIA-Core.md §6.6). Whether a URL is at the origin resolved for its agent is not expressible in a schema: an implementation checks it at runtime (ARSIA-Core.md §8.4)
 - `oauth-scope` (arsia-common) is the RFC 6749 §3.3 scope grammar, shared by the token claims, the token request and the token response
 
 ## Validation

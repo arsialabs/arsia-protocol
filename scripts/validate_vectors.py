@@ -365,7 +365,7 @@ def check_error_path(expected_error: str, errors: list) -> tuple[bool, str]:
     search_parts: list[str] = []
     def _collect(err: object) -> None:
         search_parts.append(err.message.lower())
-        search_parts.append(err.validator.lower())
+        search_parts.append((err.validator or "").lower())   # None when a `false` schema rejects the value
         search_parts.extend(str(p).lower() for p in err.absolute_path)
         for ctx in err.context or []:
             _collect(ctx)

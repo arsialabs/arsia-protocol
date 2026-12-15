@@ -188,6 +188,13 @@
 | IDENT-§7.1.2-01 | 7.1.2 | MUST_NOT | sdk | behavioural_negative | Gateway MUST NOT grant trust based on out-of-band information (email, verbal, manual config) | — | — |
 | IDENT-§7.1.2-02 | 7.1.2 | MUST | sdk | procedural | All onboarding trust decisions MUST be traceable through the audit trail | — | — |
 | IDENT-§7.1.3-01 | 7.1.3 | MAY | sdk_enabled | informational | Implementations MAY extend onboarding with additional checks if the six normative phases execute in order | — | — |
+| IDENT-§7.1.4-01 | 7.1.4 | MUST | sdk | structural | agent_base_url MUST be an endpoint URL with no path and no query | — | — |
+| IDENT-§7.1.4-02 | 7.1.4 | MUST_NOT | sdk | behavioural_negative | The gateway MUST NOT take agent_base_url from a document retrieved during the onboarding | — | — |
+| IDENT-§7.1.4-03 | 7.1.4 | MUST | sdk | behavioural_positive | Every request to the external agent, in every phase and in a later retrieval, MUST go to the origin of agent_base_url | — | ITV-763, ITV-764, INV-307, INV-309, INV-311 |
+| IDENT-§7.1.4-04 | 7.1.4 | MUST | sdk | behavioural_negative | The inbox and the jwks of the external agent's discovery document MUST be at the origin of agent_base_url; otherwise the onboarding is denied with discovery_failed | arsia-discovery-response | INV-307 |
+| IDENT-§7.1.4-05 | 7.1.4 | MUST | sdk | behavioural_negative | An address of the external agent that is not globally reachable MUST be refused, on each connection, unless the operator has authorised it for that origin | — | INV-306, INV-308, INV-310 |
+| IDENT-§7.1.4-06 | 7.1.4 | MUST_NOT | sdk | behavioural_negative | The gateway MUST NOT send the onboarding decision, which can carry an access token, to another destination: a decision that cannot be delivered is recorded | — | INV-306, INV-307, INV-308, INV-310 |
+| IDENT-§7.1.4-07 | 7.1.4 | MUST | sdk | behavioural_negative | When the agent directory or a configured registry already gives another origin for the agent-id, the onboarding MUST be denied in Phase 1, Step 1, with no request to agent_base_url, and it MUST NOT change the existing entry | — | INV-338 |
 | IDENT-§7.2-01 | 7.2 | MUST | sdk | procedural | Gateway MUST proceed to Phase 5 denial if any of Phases 1–4 fails | arsia-onboarding-decision | ITV-04 |
 | IDENT-§7.2-02 | 7.2 | MUST_NOT | sdk | procedural | Onboarding phases MUST NOT be reordered or skipped | — | — |
 | IDENT-§7.2-03 | 7.2 | MUST | sdk | procedural | Gateway MUST perform Phase 1 identity verification steps in order | — | — |
@@ -201,6 +208,7 @@
 | IDENT-§7.2-11 | 7.2 | MUST | sdk | behavioural_negative | Gateway MUST deny with unacceptable_risk_classification when agent is classified unacceptable-risk | arsia-identity-record | — |
 | IDENT-§7.2-12 | 7.2 | MUST_NOT | operational_policy | behavioural_negative | Agents classified as unacceptable-risk MUST NOT be deployed | — | — |
 | IDENT-§7.2-13 | 7.2 | MUST | sdk | behavioural_positive | Gateway MUST retain the raw signed body bytes of the IdentityRecord used to prepare the authenticated context (Step 7; Core §4.3.10.2) | arsia-onboarding-decision | ITV-130, ITV-589 |
+| IDENT-§7.2-14 | 7.2 | MUST | sdk | behavioural_positive | The inbox and jwks of the discovery response MUST be at the origin of agent_base_url (Phase 1, Step 1) | arsia-discovery-response | ITV-763, INV-307 |
 | IDENT-§7.3-01 | 7.3 | MUST | sdk | structural | Conformance check status field MUST be one of pass, fail, or skip | arsia-onboarding-decision | — |
 | IDENT-§7.3-02 | 7.3 | MAY | sdk | behavioural_positive | Conformance check MAY be skipped only when its preconditions are not met | arsia-onboarding-decision | — |
 | IDENT-§7.3-03 | 7.3 | MUST | sdk | structural | CHECK-01: response MUST have intent set to response | arsia-message | — |
@@ -315,11 +323,11 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 303 |
-| Schema ≠ — | 132 |
-| Vector ≠ — | 110 |
-| Both ≠ — | 58 |
-| Both = — (gaps) | 119 |
+| Total requirements | 311 |
+| Schema ≠ — | 134 |
+| Vector ≠ — | 116 |
+| Both ≠ — | 60 |
+| Both = — (gaps) | 121 |
 
 ### Per-section breakdown
 
@@ -331,7 +339,7 @@ Generated: 2026-07-22
 | 4 | 9 | 4 | 2 | 2 | 5 |
 | 5 | 2 | 0 | 1 | 0 | 1 |
 | 6 | 51 | 8 | 21 | 5 | 27 |
-| 7 | 90 | 53 | 42 | 24 | 19 |
+| 7 | 98 | 55 | 48 | 26 | 21 |
 | 8 | 17 | 13 | 4 | 3 | 3 |
 | 9 | 23 | 16 | 5 | 3 | 5 |
 | 10 | 1 | 0 | 0 | 0 | 1 |
@@ -352,3 +360,4 @@ Generated: 2026-07-22
 | key revocation under cache: 3600 s ceiling, revocation event | §2.5 | — | integration |
 | DPoP verification complete: RFC 9449 §4.3 checks 1-12 with ARSIA profile restrictions, nonce challenge precedence, single-use jti (atomic, per target URI, held until iat + S), retransmission with a new proof | §3.3, §9.2 | dpop-proof | INV-104..107 |
 | key-revocation event payload (revoked_kid, effective_at) and its authentication: signing key of from, published, distinct from revoked_kid; immediate invalidation, effective_at never delays it | §2.5 | key-revocation | ITV-699..702, INV-145..151 |
+| connections to the external agent confined to the origin and addresses permitted, in every phase; an origin already established is not replaced | §7.1.4, §7.2 | — | ITV-763, ITV-764, INV-306..311, INV-338 |

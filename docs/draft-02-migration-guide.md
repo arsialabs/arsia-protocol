@@ -528,11 +528,95 @@ catalog edition via the new discovery field `iso4217_edition`.
   that chain. A tombstone attests that a deletion occurred, not that it was
   legitimate.
 
-## 17. What did NOT change
+## 17. Outbound requests and the status endpoint (BREAKING behaviour)
+
+- **URLs of an agent (Core §6.6, §7.1).** Every URL at which an agent is contacted — `inbox`,
+  `jwks`, the well-known endpoints, the status and result URLs — is at the origin established for
+  it: the same scheme, host and port. A URL at another origin, accepted before, is not used. If
+  your inbox, your JWKS or your results are on another host, serve them at your origin, for
+  example through a reverse proxy, before you publish.
+- **Where an origin comes from (Core §6.6 item 6).** The agent directory; for a broker, also a
+  registry that your operator configured; for an agent in its onboarding, `agent_base_url`,
+  provisionally, and only while no other source has established its origin. A message, a header or
+  a document of the agent itself never establishes it. Two origins are compared by scheme, host
+  and port: the case of a host name, an implicit port 443 and the text form of an IPv6 address
+  make no difference.
+- **Two sources that differ (Core §6.6 item 6).** When your directory and a registry that you
+  configured give different origins for one agent-id, neither is used and the agent-id is not
+  resolved: messages from it are rejected with `unauthorized`, and messages to it fail with
+  `service_unavailable`. Correct the configuration before you deploy. Another eligible broker can
+  still be selected.
+- **An agent that is already registered (Identity §7.1.4 item 4).** An onboarding that states
+  another origin for it is denied with `discovery_failed`, no request is sent to that origin, and
+  the existing entry does not change. To move an agent to another origin, correct its entry first.
+- **Endpoint URL (Core §6.6).** These URLs are absolute, use `https` in lower case, have a valid
+  host, port and percent-encoding, and carry no user information and no fragment. The last label
+  of a host name is not a number (`host.1`, `host.0x7f`): some URL parsers process such a name as
+  an IPv4 address and convert it or reject the URL. A label that only starts with a digit
+  (`7server`) is accepted. The schemas enforce the form (`endpoint-url`). The WebSocket endpoint
+  keeps the scheme `wss` and is compared by host and port.
+- **Connection address (Core §8.4 rule 2).** A connection to an address that is not globally
+  reachable — loopback, private, link-local — needs the operator's authorisation for that origin,
+  checked on the connection itself. A deployment on an internal network has to configure it:
+  without it, agents with internal addresses become unreachable. If your network translates
+  between IPv4 and IPv6 with a prefix of its own (NAT64), configure that prefix, unless the
+  implementation learns it by a mechanism that you trust, such as Router Advertisements (RFC
+  8781). An address under that prefix is then checked, and authorised, as the IPv4 address it
+  carries: authorise the IPv4 address, because an authorisation that names only the translated
+  IPv6 form gives no access to it.
+- **Redirects (Core §8.4 rule 3).** No redirect is followed, on any request to an agent, a broker
+  registry or an Authorization Server. Turn off automatic redirection in the HTTP client and
+  correct the directory entries that relied on one. A 304 answer to a conditional request keeps
+  its meaning.
+- **Broker lists (Routing §7.2).** A registry that your operator configured gives the origin of
+  the brokers it lists. A list served by another party, such as the recipient, does not: the agent
+  directory or a configured registry has to give the origin of each broker.
+- **Status endpoint (Core §8.1; Actions §4.3).** It answers 202 while the operation has not ended,
+  and 200 when it has: with the terminal envelope (`application/arsia+json; v=2`) or with the
+  status object (`application/json`), whose `result_url` returns the same envelope. Accept both
+  forms, told apart by `Content-Type`. Verify the signature and the binding of the envelope in
+  both — `from`, `to`, `correlation_id` and `root_request_id` — and never take the outcome from
+  the status object. An acknowledgment, a `pending_approval`, a `pending` or `escrowed` receipt
+  and a relay receipt are not terminal envelopes, the payload of a terminal envelope is an outcome
+  of the operation requested, and the result of an action carries `obligation_resolution`. A
+  `response` with the status `accepted` is always an acknowledgment and now requires `status_url`.
+  A terminal `error` returned with 200 is the outcome of the operation, also when its code is
+  `conflict`, after the same verification. `result_url` is now required on `completed` and on
+  every `failed` object, also for an action that never entered EXECUTING.
+- **When the outcome cannot be obtained.** A missing or refused URL, a `Location` that differs
+  from `status_url`, or an incomplete answer leaves the outcome unknown, not failed. You can send
+  the same envelope again if it has an `idempotency.key` and the recipient would still accept it:
+  until `expires_at` plus the clock-skew tolerance, and with the access token to which the
+  envelope is bound; when that token is unavailable or no longer admissible, the envelope must not
+  be sent again. Read the answer by its status. HTTP 200 with the verified terminal envelope is
+  the outcome, `conflict` included. After HTTP 409, repeat only when the answer has a valid
+  `conflict` envelope, whose signature you verified and which answers your request, and a valid
+  `Retry-After`: a number of seconds counted from the reception of the answer, or a date in one of
+  the three formats of RFC 9110. After any other 409 the outcome stays unknown. The protection
+  against a second execution is the one of Core §10.2 and §10.3, within the retention of the key
+  (Core §8.4 rule 5, §11.3). Do not use this recovery for a request without an `idempotency.key`.
+- **Over WebSocket (Core §8.2, §8.4 rule 5, §11.3).** A frame has no HTTP status and no
+  `Retry-After`. An `error` that answers a repeated request, whatever its code, can be the
+  rejection of the repetition or the stored outcome of the operation. When it does not show which,
+  the outcome is unknown: do not report a failure, and do not repeat the request because of that
+  error alone. This includes `internal_error` and `service_unavailable`: their backoff still
+  applies to an error that answers the first transmission, and to errors over HTTP. A verified
+  `response` is the outcome, and so is an `error` with content that only the outcome can have,
+  such as `oversight_decision`. Use another recovery that is available, such as the status URL.
+  The protocol defines no signal that tells the two cases apart.
+- **Transfer receipts (Assets §3.2.1).** A `pending` or `escrowed` receipt gives the status URL,
+  in `Location` or, over a transport without HTTP status semantics, in the new optional
+  `status_url`. The subsequent receipt is retrievable there and is accepted after its
+  `expires_at`, once its signature and its binding to the transfer are verified.
+- **Onboarding (Identity §7.1.4).** Every connection to the external agent, in every phase, goes
+  to the origin of `agent_base_url`. A decision that cannot be delivered there is recorded and not
+  sent elsewhere.
+
+## 18. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary
-algorithm; the 7 standard profiles' names; agent-id grammar; the discovery,
-JWKS, inbox endpoints; GRANT semantics (clarified, not changed). The intent enum
+algorithm; the 7 standard profiles' names; agent-id grammar; the paths of the
+discovery, JWKS and inbox endpoints; GRANT semantics (clarified, not changed). The intent enum
 stays the same: post-execution review uses `event` messages (§14). PURGE is
 **not** unchanged: it now honours stored retention and `retention_override` (§9).
