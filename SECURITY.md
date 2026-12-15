@@ -168,7 +168,7 @@ ARSIA defines three conformance levels that allow implementations to progressive
 
 **Level 3 — Full.** All Compliance requirements plus all five domain primitives (Identity, Routing, Actions, State, Assets), all compliance profiles, WebSocket transport, payload encryption, ES256 signature support, the conformance tests of the specifications and the published test vectors (Core §12.3).
 
-**Traceability.** Six Requirements Traceability Matrices (2,111 rows) in [`docs/rtm/`](docs/rtm/) map every MUST, SHOULD, and MAY in the specifications to the corresponding JSON Schema and test vector.
+**Traceability.** The six Requirements Traceability Matrices (RTMs) in [`docs/rtm/`](docs/rtm/) (2,142 rows) trace normative requirements across the six specifications and identify the associated JSON Schemas and test vectors where available.
 
 **Validation.** 1060 test vectors (519 schema-valid, 303 expected-invalid, 215 runtime-only, 23 raw parse) in [`test-vectors/`](test-vectors/) provide machine-verifiable conformance validation with real Ed25519, ES256, and RS256 cryptographic operations.
 

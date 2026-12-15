@@ -1,7 +1,7 @@
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # Requirements Traceability Matrix (RTM)
 
-This directory contains per-spec RTM files that trace every normative requirement to its schema coverage and test vector coverage.
+The six Requirements Traceability Matrices (RTMs) trace normative requirements across the six specifications and identify the associated JSON Schemas and test vectors where available.
 
 ## Files
 
