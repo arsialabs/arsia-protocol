@@ -56,6 +56,8 @@ Attribution-NonCommercial-NoDerivatives 4.0 International License
 [LICENSE-SPEC.md](../licenses/LICENSE-SPEC.md).
 Source: https://github.com/arsialabs/arsia-protocol
 
+The licensing terms of the specification, schemas, profiles and test vectors are stated in [LICENSE.md](../LICENSE.md). If a use requires rights in Arsia Labs materials beyond those already granted to you, obtain prior written authorization from Arsia Labs.
+
 ---
 
 ## Table of Contents
@@ -149,7 +151,6 @@ A. [Complete Message Examples](#appendix-a--complete-message-examples)
 B. [ARSIA as a Compliance Layer for MCP and A2A](#appendix-b--arsia-as-a-compliance-layer-for-mcp-and-a2a)
    1. [ARSIA as a Compliance Layer for MCP](#b1-arsia-as-a-compliance-layer-for-mcp)
    2. [ARSIA as a Compliance Layer for A2A](#b2-arsia-as-a-compliance-layer-for-a2a)
-   3. [AAIF (Agent Interoperability Forum) Submission Positioning](#b3-aaif-agent-interoperability-forum-submission-positioning)
 ---
 
 ## 1. Introduction
@@ -4724,29 +4725,6 @@ field), responds with a `pending_approval` message, and holds the A2A task in a
 "submitted" state until an `approval_decision` is received. Once approved, the A2A task
 proceeds to "working" and eventually "completed," with each state transition generating
 an audit record.
-
-### B.3 AAIF (Agent Interoperability Forum) Submission Positioning
-
-ARSIA is not a competitor to protocols developed by AAIF members. It is a compliance
-extension that sits above them. This is the key message for the AAIF submission: ARSIA
-provides the compliance layer that AAIF protocols currently lack, without requiring any
-modification to those protocols.
-
-AAIF members — including Anthropic, OpenAI, Google, Microsoft, and AWS — declared in
-December 2025 that identity and governance are "works in progress" and invited external
-contributions. ARSIA provides a ready-made, publicly specified compliance layer
-that any AAIF member can adopt. The compliance profiles defined in ARSIA-State.md §6 of this
-specification implement the EU AI Act, GDPR, MiFID II, and (planned) CAP requirements
-that European enterprises must satisfy. No AAIF member would need to independently
-implement these requirements in their own protocol — they can adopt ARSIA's compliance
-envelope and profiles directly.
-
-The value proposition to AAIF is quantifiable. The EU single market represents a €16
-trillion economy with over 450 million consumers. The EU AI Act, GDPR, and MiFID II
-apply to any AI agent operating within this market, regardless of where the agent's
-developer or operator is based. Adopting ARSIA compliance profiles gives AAIF protocols
-access to this market without each member having to build, validate, and maintain
-EU-specific compliance infrastructure independently. The licensing terms of the specification, schemas, profiles and test vectors are stated in [LICENSE.md](../LICENSE.md). If a use requires rights in Arsia Labs materials beyond those already granted to you, obtain prior written authorization from Arsia Labs.
 
 *End of ARSIA Protocol Core Specification — Draft-02*
 
