@@ -71,6 +71,12 @@
 | CORE-§4.2.3-04 | 4.2.3 | MUST | sdk | behavioural_positive | Receiving agent MUST verify that the access token scope covers all listed capabilities | — | ITV-412 |
 | CORE-§4.2.3-05 | 4.2.3 | MUST | sdk | behavioural_negative | Uncovered capabilities in token scope MUST cause rejection with error forbidden | — | ITV-412 |
 | CORE-§4.2.3-06 | 4.2.3 | MUST | sdk | structural | Each capability string MUST be a concrete capability (concrete-cap per Actions §1.1); wildcard capabilities are not permitted in the message capabilities field | arsia-message | — |
+| CORE-§4.2.4-01 | 4.2.4 | REQUIRED | sdk | structural | root_request_id is REQUIRED whenever correlation_id is REQUIRED: when intent is response, error, pending_approval, or approval_decision | arsia-message | CTV-04, CTV-05, CTV-08, CTV-10, INV-41 |
+| CORE-§4.2.4-02 | 4.2.4 | MUST | sdk | structural | root_request_id MUST be absent on the request that initiates an interaction | arsia-message | INV-40 |
+| CORE-§4.2.4-03 | 4.2.4 | MUST | sdk | behavioural_positive | root_request_id MUST equal the id of the request that initiated the interaction, on every message after it, while correlation_id names the immediate causal parent | — | ITV-665, ITV-666 |
+| CORE-§4.2.4-04 | 4.2.4 | MUST | sdk | behavioural_positive | Receivers MUST verify that the root_request_id of a reply equals the root_request_id of the correlated message or, for a direct reply to the initiating request, its id | — | INV-137, ITV-665, ITV-666 |
+| CORE-§4.2.4-05 | 4.2.4 | MUST | sdk | behavioural_negative | On a root_request_id mismatch receivers MUST reject the message with error code invalid_request | — | INV-137 |
+| CORE-§4.2.4-06 | 4.2.4 | MUST | sdk | behavioural_positive | Payload fields that reference the originating request (such as payload.args.original_request_id, Actions §3.2) MUST equal the envelope's root_request_id | — | — |
 | CORE-§4.3-01 | 4.3 | OPTIONAL | sdk | structural | Envelope optional fields (min_v, idempotency, context, payload, security, compliance) MAY be absent | arsia-message | — |
 | CORE-§4.3-02 | 4.3 | MUST | sdk | structural | Optional fields, when present, MUST conform to their defined format and constraints | arsia-message | ITV-176 |
 | CORE-§4.3.1-01 | 4.3.1 | MUST | sdk | behavioural_negative | Recipients MUST reject with not_implemented if their max version is below min_v | — | ITV-413 |
@@ -263,6 +269,25 @@
 | CORE-§6.4-06 | 6.4 | MUST | sdk | structural | Capability-denied error MUST include required_capabilities and provided_capabilities in details | arsia-message | — |
 | CORE-§6.4-07 | 6.4 | MUST | sdk | behavioural_negative | The token's scope MUST conform to the grammar of §6.1 as a whole; a token whose scope does not conform MUST be rejected with error code unauthorized before the value is split | arsia-jwt-claims | INV-266, INV-267, INV-268, INV-269, INV-270, INV-271 |
 | CORE-§6.4-08 | 6.4 | MUST_NOT | sdk | behavioural_negative | White space other than the single space MUST NOT be normalised into separators of the scope | arsia-jwt-claims | INV-267, INV-270 |
+| CORE-§6.5-01 | 6.5 | MUST | sdk | behavioural_positive | A receiving agent MUST maintain an explicit issuer trust configuration recording, for each trusted Authorization Server, at minimum its issuer identifier, key origin, audience policy and allowed algorithms | — | — |
+| CORE-§6.5-02 | 6.5 | MUST | sdk | procedural | A receiving agent MUST evaluate every access token against its issuer trust configuration | — | INV-129, INV-131, ITV-658 |
+| CORE-§6.5-03 | 6.5 | MUST_NOT | sdk | behavioural_negative | The keys of a trusted issuer MUST NOT be resolved from any URL carried inside the token itself | — | — |
+| CORE-§6.5-04 | 6.5 | MUST | sdk | behavioural_positive | Token validation MUST include that the token's iss claim exactly matches a configured trusted issuer | — | INV-131, ITV-658 |
+| CORE-§6.5-05 | 6.5 | MUST | sdk | behavioural_positive | The token's signing key MUST be resolved from the configured key origin of the matched issuer | — | INV-153 |
+| CORE-§6.5-06 | 6.5 | MUST | sdk | behavioural_negative | A token whose iss is not in the trust configuration MUST be rejected with error code unauthorized, regardless of whether its signature verifies against any published key | — | INV-131, ITV-658 |
+| CORE-§6.5-07 | 6.5 | MUST | sdk | behavioural_negative | If the configured key origin is unreachable and no valid cached keys are available, the agent MUST fail closed, rejecting with error code unauthorized | — | — |
+| CORE-§6.5-08 | 6.5 | MUST_NOT | sdk | behavioural_negative | When the configured key origin is unreachable and no valid cached keys are available, the agent MUST NOT fall back to keys from any other source | — | — |
+| CORE-§6.5-09 | 6.5 | MUST | operational_policy | procedural | The issuer trust configuration MUST be provisioned out-of-band from the messages being validated, over an authenticated channel | — | — |
+| CORE-§6.6-01 | 6.6 | MUST | operational_policy | procedural | Every agent directory entry MUST be obtained over an authenticated TLS channel from a source the operator trusts, out-of-band from the messages being validated | — | — |
+| CORE-§6.6-02 | 6.6 | MUST | sdk | behavioural_positive | For a given agent-id, resolution MUST be deterministic within a deployment: one agent-id maps to exactly one origin at any time | — | — |
+| CORE-§6.6-03 | 6.6 | MUST_NOT | sdk | behavioural_negative | Implementations MUST NOT derive origins heuristically from the identifier's segments (e.g. guessing DNS names from the org segment) | — | — |
+| CORE-§6.6-04 | 6.6 | MUST | sdk | behavioural_positive | The discovery document served at the resolved origin MUST declare the same agent_id | arsia-discovery-response | — |
+| CORE-§6.6-05 | 6.6 | MUST | sdk | behavioural_negative | On an agent_id mismatch in the discovery document, the resolution entry MUST be treated as invalid and the message rejected with error code unauthorized | — | — |
+| CORE-§6.6-06 | 6.6 | MUST_NOT | sdk | behavioural_negative | A message whose from agent-id cannot be resolved MUST NOT be accepted on the strength of an unverifiable signature | — | — |
+| CORE-§6.6-07 | 6.6 | MUST | sdk | behavioural_negative | The receiving agent MUST reject a message whose from agent-id cannot be resolved with error code unauthorized | — | — |
+| CORE-§6.6-08 | 6.6 | MAY | sdk_enabled | informational | Resolution entries MAY be cached | — | — |
+| CORE-§6.6-09 | 6.6 | MUST | sdk | behavioural_positive | Cached resolution entries MUST be refreshed or revalidated at least as often as the JWKS caching rules of §7.3 require | — | — |
+| CORE-§6.6-10 | 6.6 | MUST | sdk | behavioural_positive | Cached resolution entries MUST be invalidated when onboarding revocation (Identity §7) removes the agent | — | — |
 | CORE-§7.1-01 | 7.1 | MUST | sdk | behavioural_positive | Every ARSIA agent MUST expose a discovery endpoint at GET /.well-known/arsia | arsia-discovery-response | ITV-45, ITV-46 |
 | CORE-§7.1-02 | 7.1 | SHOULD | sdk | behavioural_positive | Discovery endpoint SHOULD set Cache-Control, ETag, Content-Type, and CORS headers | — | — |
 | CORE-§7.1-03 | 7.1 | SHOULD | sdk | behavioural_positive | Discovery Cache-Control SHOULD use a max-age appropriate for metadata change rate | — | — |
@@ -431,6 +456,7 @@
 | CORE-§13.3-01 | 13.3 | MUST_NOT | deployment | behavioural_negative | Distributed tracing infrastructure MUST NOT be required for protocol compliance | — | — |
 | CORE-§13.3-02 | 13.3 | MUST_NOT | operational_policy | behavioural_negative | Agent identifiers MUST NOT contain personally identifiable information | — | — |
 | CORE-§13.3-03 | 13.3 | OPTIONAL | sdk | structural | context.trace_id and context.span_id fields are OPTIONAL; agents MAY omit them | arsia-message | — |
+| CORE-§13.3-04 | 13.3 | MUST | operational_policy | procedural | Deployments MUST assess in their GDPR analysis whether agent identifiers can be linked to a natural person (State §7.2) | — | — |
 | CORE-§14.1-01 | 14.1 | MUST | sdk | behavioural_positive | Recipients MUST verify the Content-Type v parameter equals the major version component of the envelope v field | — | ITV-442 |
 | CORE-§14.1-02 | 14.1 | SHOULD | sdk | behavioural_negative | Content-Type v parameter mismatch SHOULD be treated as an invalid_request error | — | ITV-442, ITV-443 |
 
@@ -444,11 +470,11 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 430 |
-| Schema ≠ — | 194 |
-| Vector ≠ — | 180 |
-| Both ≠ — | 100 |
-| Both = — (gaps) | 156 |
+| Total requirements | 456 |
+| Schema ≠ — | 197 |
+| Vector ≠ — | 189 |
+| Both ≠ — | 102 |
+| Both = — (gaps) | 172 |
 
 ### Per-section breakdown
 
@@ -457,16 +483,16 @@ Generated: 2026-07-22
 | 1 | 1 | 0 | 0 | 0 | 1 |
 | 2 | 13 | 7 | 5 | 3 | 4 |
 | 3 | 12 | 7 | 3 | 3 | 5 |
-| 4 | 145 | 85 | 87 | 52 | 25 |
+| 4 | 151 | 87 | 92 | 54 | 26 |
 | 5 | 47 | 11 | 34 | 8 | 10 |
-| 6 | 42 | 26 | 19 | 12 | 9 |
+| 6 | 61 | 27 | 23 | 12 | 23 |
 | 7 | 46 | 25 | 10 | 7 | 18 |
 | 8 | 41 | 9 | 9 | 7 | 30 |
 | 9 | 21 | 4 | 1 | 1 | 17 |
 | 10 | 20 | 2 | 2 | 0 | 16 |
 | 11 | 32 | 16 | 8 | 7 | 15 |
 | 12 | 5 | 1 | 0 | 0 | 4 |
-| 13 | 3 | 1 | 0 | 0 | 2 |
+| 13 | 4 | 1 | 0 | 0 | 3 |
 | 14 | 2 | 0 | 2 | 0 | 0 |
 
 ## Draft-02 Delta (normative changes traced)

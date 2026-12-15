@@ -63,6 +63,7 @@ Draft-02 supersedes Draft-01. **Breaking release: wire version 2.0.** Full detai
 - State §10.2: a key is a logical identifier, not a path — `.` and `..` are ordinary segments. A backend that maps keys to a hierarchical namespace MUST treat every segment as data, MUST keep each operation confined to the storage space authorised for it and MUST map different keys to different stored objects. The key grammar is unchanged.
 - Identity §7.8 (informative example): the gateway of the auditor example verifies the trust level and, separately, that the certified identity is the admitted authority's, before the policy is evaluated; `conditions` describes that configuration and restricts nothing.
 - Core Appendix B: section B.3 is removed. B.1 and B.2 keep the description of ARSIA above MCP and A2A. The pointer to the license map and the prior written authorization sentence, unchanged, are now in the Copyright Notice of the Core specification.
+- Requirements Traceability Matrices: 31 rows added for statements that had none, in Core §4.2.4, §6.5, §6.6 and §13.3 and Routing §2.3.2.1 and §4.1 (2,142 rows in the six matrices). No requirement changes.
 
 ### Fixed
 - The defects of Draft-01 found in its specification audit, and the further defects found while resolving them.

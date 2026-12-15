@@ -132,6 +132,9 @@
 | ROUTE-§2.3.1-01 | 2.3.1 | MUST | sdk | behavioural_positive | The envelope to field MUST contain the final recipient's agent-id, not the broker's | arsia-message | — |
 | ROUTE-§2.3.1-02 | 2.3.1 | MUST | sdk | behavioural_positive | Authorization header MUST contain a token for the broker's relay capability | arsia-jwt-claims | — |
 | ROUTE-§2.3.2-01 | 2.3.2 | MUST_NOT | external | behavioural_negative | Broker MUST NOT re-send a forwarded DPoP proof, including on a transport retry | — | — |
+| ROUTE-§2.3.2.1-01 | 2.3.2.1 | MAY | external | interoperability | Deployments whose Authorization Server supports OAuth 2.0 Token Exchange (RFC 8693) MAY additionally support a delegation profile in which the broker exchanges the sender's token for one carrying an act claim | — | — |
+| ROUTE-§2.3.2.1-02 | 2.3.2.1 | MUST_NOT | external | behavioural_negative | Where supported, the Token Exchange Profile MUST NOT replace the base token flow of §2.3.2 | — | — |
+| ROUTE-§2.3.2.1-03 | 2.3.2.1 | MUST | external | behavioural_positive | A conformant deployment of the Token Exchange Profile MUST additionally satisfy the issuer-trust requirements of Core §6.5, use proof-of-possession for the exchanged token, and configure an explicit audience policy | — | — |
 | ROUTE-§2.3.3-01 | 2.3.3 | MUST | external | behavioural_positive | Broker MUST forward the recipient's synchronous response to sender without alteration | — | ITV-81, ITV-497 |
 | ROUTE-§2.3.3-02 | 2.3.3 | MUST_NOT | external | behavioural_negative | On a recipient DPoP nonce challenge the broker MUST NOT produce, modify or re-send a DPoP proof on the sender's behalf | — | — |
 | ROUTE-§2.3.3-03 | 2.3.3 | MUST | external | behavioural_positive | Broker MUST return a recipient DPoP nonce challenge to the sender as a service_unavailable relay error with reason recipient_dpop_nonce, dpop_nonce and dpop_nonce_htu | arsia-message | ITV-690, INV-108, INV-109, INV-110 |
@@ -147,6 +150,8 @@
 | ROUTE-§3.2-03 | 3.2 | RECOMMENDED | sdk_enabled | behavioural_positive | Maximum retry count of 3 is RECOMMENDED for at-least-once delivery | — | — |
 | ROUTE-§3.2-04 | 3.2 | MUST | sdk_enabled | behavioural_positive | Sender MUST abandon the request and report failure after 3 failed retries | — | — |
 | ROUTE-§3.2-05 | 3.2 | SHOULD | sdk_enabled | behavioural_positive | A 409 conflict with Retry-After for an in-progress idempotent request SHOULD be resent identically after the delay (ARSIA-Core.md §11.3) | — | — |
+| ROUTE-§4.1-01 | 4.1 | MUST_NOT | sdk | behavioural_negative | Implementations MUST NOT emit the routing lifecycle names other than broker_relay as ArsiaAuditRecord.event_type values | arsia-audit-record | — |
+| ROUTE-§4.1-02 | 4.1 | MAY | operational_policy | informational | The operational routing log MAY be retained under the operator's shorter operational policy | — | — |
 | ROUTE-§4.1.7-01 | 4.1.7 | MAY | sdk_enabled | behavioural_positive | Sender MAY retry DISPATCH_FAILED messages using exponential backoff | — | — |
 | ROUTE-§4.1.7-02 | 4.1.7 | RECOMMENDED | sdk_enabled | behavioural_positive | DISPATCH_FAILED becomes terminal after maximum retries (3 RECOMMENDED) | — | — |
 | ROUTE-§4.1.7-03 | 4.1.7 | MUST | sdk_enabled | behavioural_positive | Retried messages MUST preserve the original id and idempotency key for deduplication | arsia-message | — |
@@ -299,20 +304,20 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 285 |
-| Schema ≠ — | 120 |
+| Total requirements | 290 |
+| Schema ≠ — | 121 |
 | Vector ≠ — | 95 |
 | Both ≠ — | 63 |
-| Both = — (gaps) | 133 |
+| Both = — (gaps) | 137 |
 
 ### Per-section breakdown
 
 | § | Total | Schema ≠ — | Vector ≠ — | Both ≠ — | Both = — |
 |---|-------|-----------|-----------|---------|---------|
 | 1 | 51 | 21 | 17 | 9 | 22 |
-| 2 | 87 | 22 | 8 | 7 | 64 |
+| 2 | 90 | 22 | 8 | 7 | 67 |
 | 3 | 6 | 2 | 0 | 0 | 4 |
-| 4 | 9 | 4 | 3 | 1 | 3 |
+| 4 | 11 | 5 | 3 | 1 | 4 |
 | 5 | 24 | 11 | 4 | 2 | 11 |
 | 6 | 16 | 6 | 2 | 0 | 8 |
 | 7 | 89 | 54 | 60 | 44 | 19 |
