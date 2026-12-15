@@ -1387,12 +1387,51 @@ Implementations MAY extend the onboarding flow with additional organization-spec
 checks, provided the six normative phases defined in §7.2–§7.7 are executed in order and their
 results are recorded in the audit trail.
 
+#### 7.1.4 Connections to the External Agent
+
+The gateway connects to the external agent to retrieve its discovery document,
+IdentityRecord and JWKS (Phase 1), to send the messages of CHECK-01 to CHECK-03 and the
+audit queries of CHECK-04 (Phase 2), to query its audit trail (Phase 4), to deliver the
+decision (Phase 5), and whenever it retrieves the IdentityRecord or the JWKS again, as in
+a renewal (§7.7). ARSIA-Core.md §8.4 applies to every one of these connections.
+
+The external agent is not yet in the agent directory. During the onboarding its origin is
+provisional (ARSIA-Core.md §6.6 item 6): the one of `agent_base_url`, which the external
+agent or its operator states and nothing has verified. It serves only the connections of
+this section, while no source with authority has established an origin for the agent-id.
+Therefore:
+
+1. `agent_base_url` MUST be an endpoint URL (ARSIA-Core.md §6.6) with no path and no
+   query. The gateway MUST NOT take it from a document retrieved during the onboarding.
+2. Every request to the external agent MUST go to that origin. The `inbox` and the `jwks`
+   of its discovery document MUST be at that origin.
+3. An address that is not globally reachable MUST be refused, as ARSIA-Core.md §8.4
+   rule 2 requires, unless the operator has authorised it for that origin. The operator's
+   authorisation for another agent does not apply to the external agent.
+4. When the agent directory or a configured registry already gives another origin for the
+   same agent-id, the onboarding MUST be denied in Phase 1, Step 1, with no request to
+   `agent_base_url`, and it MUST NOT change the existing entry.
+
+When the gateway cannot make a request under these rules, or the answer is a redirect:
+
+- in Phase 1, Step 1 fails with `"discovery_failed"`, also when `agent_base_url`, `inbox`
+  or `jwks` does not meet items 1, 2 and 4, and Steps 2 and 3 fail with
+  `"identity_verification_failed"`;
+- in Phase 2, the check that needed the request has status `"fail"`, and the onboarding
+  is denied with `"conformance_failed"`. CHECK-04 is not marked `"skip"` in this case;
+- in Phase 4, `earliest_audit_record` is not obtained and `provenance_verified` is
+  `false`, without denying the onboarding;
+- in Phase 5, the decision is recorded (§7.6) and not delivered. The gateway MUST NOT
+  send the decision, which can carry an access token, to another destination;
+- in a later retrieval of the IdentityRecord or of the JWKS, the retrieval fails: no new
+  context is prepared and no token is issued from it.
+
 ### 7.2 Phase 1 — Discovery & Identity Verification
 
 The onboarding flow consists of six phases executed sequentially by the onboarding gateway.
 Each phase has specific success and failure criteria. If any of Phases 1 through 4 fails,
-the gateway MUST proceed directly to Phase 5 and emit a denial decision. Phases MUST NOT
-be reordered or skipped.
+the gateway MUST proceed directly to Phase 5 and emit a denial decision; §7.1.4 states when
+that decision is recorded but not delivered. Phases MUST NOT be reordered or skipped.
 
 The gateway initiates onboarding by verifying the external agent's discovery endpoints and
 identity record. The gateway MUST perform the following steps in order:
@@ -1400,8 +1439,10 @@ identity record. The gateway MUST perform the following steps in order:
 **Step 1 — Discovery metadata.** Fetch `GET {agent_base_url}/.well-known/arsia` and
 verify that the response is valid JSON conforming to the ARSIA discovery response format
 (ARSIA-Core.md §7.1). The response MUST include `agent_id`, `protocol_version`, and
-`capabilities_supported` fields (the field name defined by ARSIA-Core.md §7.1). If the fetch fails or the response is invalid, the gateway MUST
-deny onboarding with `denial_reason = "discovery_failed"`.
+`capabilities_supported` fields (the field name defined by ARSIA-Core.md §7.1), and its
+`inbox` and `jwks` MUST be at the origin of `agent_base_url` (§7.1.4). If the fetch fails or
+the response is invalid, the gateway MUST deny onboarding with
+`denial_reason = "discovery_failed"`.
 
 **Step 2 — Identity record retrieval.** Fetch `GET {agent_base_url}/.well-known/arsia/identity`
 and verify that the response is valid JSON conforming to `arsia-identity-record.schema.json`
@@ -2236,6 +2277,16 @@ tests.
 | **action**        | Gateway executes CHECK-03 with a probe token (`sub` = gateway, `aud` = external agent, `scope` and `arsia_oversight` listing the probed capability). |
 | **expected**      | (a) The external agent validates the token and responds with `pending_approval`; CHECK-03 passes. (b) The external agent rejects the request with `unauthorized`; CHECK-03 fails with `details` recording the rejected probe credential; Phase 2 fails and the decision is `denied` with `conformance_failed`. The gateway does not retry with another credential. |
 
+### IDENTITY-24: Connections to the external agent
+
+| Field             | Value                                                              |
+|-------------------|--------------------------------------------------------------------|
+| **test_id**       | `IDENTITY-24`                                                      |
+| **description**   | Verify that the gateway confines every connection of the onboarding to the origin and the addresses it may use |
+| **preconditions** | The operator has authorised no internal address for the external agent. (a) The host of `agent_base_url` has an address that is not globally reachable. (b) The discovery document declares an `inbox` at another origin. (c) The host has a globally reachable address in Phase 1 and an address that is not globally reachable from Phase 2 on. (d) The audit endpoint answers with a redirect. |
+| **action**        | Gateway executes the onboarding flow against the external agent. |
+| **expected**      | (a) No connection is opened; the decision is `denied` with `discovery_failed`. (b) Only the discovery document is retrieved; the decision is `denied` with `discovery_failed`, and nothing is sent to the declared `inbox`. (c) Phase 1 passes; the gateway opens no connection to the second address, Phase 2 fails and the decision is `denied` with `conformance_failed`. (d) The redirect is not followed, CHECK-04 has status `"fail"` and the decision is `denied` with `conformance_failed`. In (a), (b) and (c) the decision is recorded and not delivered (§7.1.4). |
+
 ---
 
 ## 11. References
@@ -2246,9 +2297,10 @@ tests.
   §3 (Agent Identifier Format), §4.1 (intent — request, approval_decision),
   §4.2 (correlation_id, expires_at, capabilities), §5 (Message Security),
   §5.1 (Digital Signatures), §5.2 (Signature Verification), §6 (Authorization),
-  §6.4 (Capability Enforcement), §7 (Discovery), §7.1 (Discovery Endpoint),
-  §7.2 (Capability Discovery), §7.3 (JWKS Endpoint), §8 (Error Handling),
-  §9.2 (Brokered Routing), §11.2 (Standard Error Codes), §12 (Conformance Levels).
+  §6.4 (Capability Enforcement), §6.6 (Agent Identifier Resolution), §7 (Discovery),
+  §7.1 (Discovery Endpoint), §7.2 (Capability Discovery), §7.3 (JWKS Endpoint),
+  §8.4 (Outbound Requests), §9.2 (Brokered Routing), §11 (Error Handling),
+  §11.2 (Standard Error Codes), §12 (Conformance Levels).
 - **ARSIA-Actions.md** — ARSIA Actions Primitive, Draft-02.
   §1 (Capability Model), §1.1 (Capability Naming), §2.2 (Risk Level to EU AI Act
   Mapping), §3 (Human Oversight Signaling), §3.2 (The pending_approval Message),

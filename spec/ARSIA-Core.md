@@ -115,6 +115,7 @@ The licensing terms of the specification, schemas, profiles and test vectors are
    1. [HTTP/2 (REQUIRED)](#81-http2-required)
    2. [WebSocket (OPTIONAL)](#82-websocket-optional)
    3. [Request/Response Timing](#83-requestresponse-timing)
+   4. [Outbound Requests](#84-outbound-requests)
 9. [Routing and Brokers](#9-routing-and-brokers)
    1. [Direct Routing](#91-direct-routing)
    2. [Brokered Routing](#92-brokered-routing)
@@ -2556,7 +2557,8 @@ closed (reject with `unauthorized`); it MUST NOT fall back to keys from any othe
 source. How the trust configuration is provisioned (static configuration,
 onboarding per ARSIA-Identity.md §7, or an operator-run registry) is
 deployment-specific, but it MUST be provisioned out-of-band from the messages being
-validated, over an authenticated channel. Key caching, revocation, and rotation
+validated, over an authenticated channel. Requests to the Authorization Server follow
+§8.4. Key caching, revocation, and rotation
 interact with this configuration as specified in §7.3 and ARSIA-Identity.md §2.
 
 ### 6.6 Agent Identifier Resolution
@@ -2566,14 +2568,44 @@ require mapping an agent identifier (`agent:acme.billing`) to an **origin** — 
 `https` base URL that hosts that agent's `/.well-known/arsia` document, JWKS
 endpoint, and inbox. The `agent:` identifier is not a hostname, and the ARSIA wire
 protocol does not embed origins in identifiers. Resolution is therefore an explicit
-mapping with the following normative minimum requirements:
+mapping, with the normative minimum requirements below.
+
+**Origin.** An origin is the scheme, the host and the port of a URL ([RFC 6454] §4).
+Two URLs have the same origin when the three are equal, with the host compared without
+regard to case and an absent port taken as 443. An IPv6 address is compared by its value:
+two text forms of one address ([RFC 5952]) are the same host. A subdomain is a different
+host.
+
+**Endpoint URL.** The URLs that this protocol uses to reach an agent, a broker, a broker
+registry or an Authorization Server are *endpoint URLs*. An endpoint URL is an absolute
+URI ([RFC 3986]) with these restrictions:
+
+- its scheme is `https`, written in lower case;
+- its host is a DNS name in ASCII form, an IPv4 address, or an IPv6 address in brackets. A
+  DNS name has at most 253 characters and no final dot, and each label has 1 to 63
+  letters, digits and hyphens and neither starts nor ends with a hyphen. A label can start
+  with a digit. As an ARSIA restriction, the last label is neither a decimal number nor
+  `0x` followed by zero or more hexadecimal digits. A URL parser that follows
+  [WHATWG-URL] processes a name that ends in one of these forms as an IPv4 address, and
+  either converts it into one or rejects the URL; other parsers can keep it as a name;
+- its port, when present, is a decimal number from 1 to 65535 without leading zeros;
+- its path and its query, when present, follow [RFC 3986] §3.3 and §3.4: a percent sign is
+  always followed by two hexadecimal digits;
+- it carries no user information and no fragment.
+
+`endpoint-url` in `arsia-common.schema.json` is this definition. An implementation MUST
+NOT send a request to a URL that is not an endpoint URL. The only exception is the
+WebSocket endpoint, whose scheme is `wss` (§8.2).
+
+**Requirements:**
 
 1. **Mapping source.** Each deployment maintains an agent directory mapping
    agent-ids to origins. Entries are provisioned by explicit configuration, by the
    onboarding flow (ARSIA-Identity.md §7 — the gateway learns and records the
    agent's origin), or by an operator-run directory service. Every entry MUST be
    obtained over an authenticated TLS channel from a source the operator trusts,
-   out-of-band from the messages being validated.
+   out-of-band from the messages being validated. Item 6 states the sources that apply to
+   brokers and to an agent that is not yet in the directory.
 2. **Determinism.** For a given agent-id, resolution MUST be deterministic within a
    deployment: one agent-id maps to exactly one origin at any time. Implementations
    MUST NOT derive origins heuristically from the identifier's segments (e.g.
@@ -2590,10 +2622,39 @@ mapping with the following normative minimum requirements:
    or revalidated at least as often as the JWKS caching rules of §7.3 require, and
    MUST be invalidated when onboarding revocation (ARSIA-Identity.md §7) removes
    the agent.
+6. **URLs of an agent.** An agent serves at its origin its well-known endpoints, its
+   JWKS endpoint, its inbox, its WebSocket endpoint (§8.2), and the status and result
+   URLs of its asynchronous operations (§8.1, ARSIA-Actions.md §4.3). An agent MUST
+   NOT supply, for any of them, a URL at another origin. An implementation MUST NOT
+   send a request to a URL supplied for any of them, whoever supplies it, unless the
+   origin of that URL is the one established for that agent by the source that has
+   authority for it:
+
+   | Agent                                                       | Source of its origin                                        |
+   |-------------------------------------------------------------|-------------------------------------------------------------|
+   | An agent in the agent directory                             | Its entry in the directory (items 1 to 5).                  |
+   | A broker listed by a registry that the operator configured  | The `inbox` of its entry in that registry (ARSIA-Routing.md §7.2). |
+   | A broker indicated by any other party                       | One of the two sources above. The indication establishes nothing. |
+   | An external agent during its onboarding, while neither of the first two sources gives its origin | `agent_base_url`, provisionally and only for the connections of ARSIA-Identity.md §7.1.4. |
+
+   A message, a transport header, a discovery document, or any other document without that
+   authority never establishes the origin against which its own URLs are compared. For the
+   WebSocket endpoint the comparison uses the host and the port. Authorization Servers are
+   not agents: their endpoints come from the sources of §6.5.
+
+   Item 2 applies whatever the source: one agent-id has one origin. The sources with
+   authority are the agent directory and, for the brokers that it lists, a registry
+   that the operator configured. They agree when the origins they give for an agent-id
+   are the same, as defined above, in whatever form each one writes it. While they give
+   different origins for one agent-id, an implementation MUST NOT use any of them: the
+   agent-id cannot be resolved, and item 4 applies. Another eligible broker can still
+   be chosen (ARSIA-Routing.md §7.2). An indication from any other source, the
+   `agent_base_url` of an onboarding included, MUST NOT replace or invalidate by itself
+   an origin that a source with authority has established.
 
 This minimal mechanism is deliberately registry-based. A future revision MAY add a
 standardised DNS-based convention; any such addition will be additive and MUST NOT
-weaken requirements 2-4.
+weaken requirements 2-4 and 6.
 
 ## 7. Discovery
 
@@ -2623,8 +2684,8 @@ fields:
 | `name`                          | string   | Human-readable display name of the agent.      |
 | `version`                       | string   | The agent's software version (e.g., `"2.1.0"`). |
 | `protocol_version`              | string   | The ARSIA protocol version supported (e.g., `"2.0"`). |
-| `inbox`                         | string   | The absolute URL of the agent's inbox endpoint (§8.1). |
-| `jwks`                          | string   | The absolute URL of the agent's JWKS endpoint (§7.3). |
+| `inbox`                         | string   | The absolute URL of the agent's inbox endpoint (§8.1): an endpoint URL at the agent's origin (§6.6). |
+| `jwks`                          | string   | The absolute URL of the agent's JWKS endpoint (§7.3): an endpoint URL at the agent's origin (§6.6). |
 | `capabilities_supported`        | array    | Array of capability strings that this agent accepts. |
 | `max_message_bytes`             | integer  | Maximum message size in bytes that this agent accepts. |
 | `request_timeout_ms`            | integer  | Maximum time in milliseconds that this agent will spend processing a request before timing out. |
@@ -3035,8 +3096,9 @@ Location: https://billing.acme.example/v1/arsia/status/550e8400-e29b-41d4-a716-4
 Retry-After: 5
 ```
 
-The `Location` header provides a URL where the sender can poll for the eventual
-response.
+The response MUST carry a `Location` header with the status URL: an endpoint URL at the
+origin of the responding agent (§6.6), in absolute form. The sender polls it for the
+eventual response, under the rules of §8.4.
 
 > **Relationship to Actions §4.3 (`status_url`).** The protocol defines exactly one
 > asynchronous pattern with two equivalent surfaces: the transport surface (this
@@ -3053,10 +3115,50 @@ response.
 The `Retry-After` header indicates the suggested interval (in seconds)
 between polling attempts.
 
+The **terminal envelope** of an asynchronous operation is the signed ARSIA envelope that
+answers the request once the operation has ended: the terminal result of
+ARSIA-Actions.md §3.9.2, the `error` that answers a request whose action never entered
+EXECUTING, or the subsequent receipt of ARSIA-Assets.md §3.2.1. It is sent by the agent to
+which the request was addressed, and its payload is an outcome of the operation requested: a
+transfer receipt, for example, is an outcome only of an operation that ARSIA-Assets.md
+answers with one. An application can give the results of its own actions a payload type
+other than that of the request.
+
+Some envelopes about an operation do not end it: an `accepted` acknowledgment, a
+`pending_approval`, a receipt with status `"pending"` or `"escrowed"`, a relay receipt, and
+the `conflict` with which the recipient answers a repeated request while it has no stored
+response (§10.3). None of them is a terminal envelope, in either form below.
+
 The status endpoint MUST return:
-- HTTP 202 if processing is still in progress.
-- HTTP 200 with the ARSIA response envelope if processing is complete.
+- HTTP 202 while the operation has not ended. The body, when present, is the status
+  object of ARSIA-Actions.md §4.3 with `status` `"running"`
+  (`Content-Type: application/json`).
+- HTTP 200 when the operation has ended, in one of two forms, which the sender tells
+  apart by `Content-Type`:
+  - *envelope form* (`application/arsia+json; v=2`): the body is the terminal envelope;
+  - *object form* (`application/json`): the body is the status object with `status`
+    `"completed"` or `"failed"`, and its `result_url` returns the terminal envelope,
+    with HTTP 200 and `Content-Type: application/arsia+json; v=2`.
 - HTTP 410 (Gone) if the status resource has expired.
+
+The two forms give the same guarantees. The terminal envelope is the same in both, is
+returned unchanged on every retrieval, and is verified and bound to the request as
+ARSIA-Actions.md §4.3 (item 5) requires. A status object is not signed: the sender MUST
+NOT take the outcome of the operation from it, only from the verified terminal envelope.
+
+An error code alone does not say whether an operation has ended: `conflict` is also the
+outcome of an operation that met a state conflict (§11.2). The answer that carries the error
+says it. A terminal envelope of intent `error` is the outcome of the operation, whatever its
+code, `conflict` included, when it is obtained with HTTP 200 in one of these ways:
+
+- from the status URL;
+- from `result_url`;
+- in answer to an admissible repetition of the request of an asynchronous operation, whose
+  terminal response the recipient has stored (§8.4 rule 5, §10.3).
+
+HTTP 200 does not replace the verification stated above: of the envelope, of its signature,
+of the two parties, of its binding to the request, and of its payload as an outcome of the
+operation requested. §8.4 rule 5 states how every other answer to a repetition is read.
 
 #### TLS Requirements
 
@@ -3216,6 +3318,11 @@ the following adaptation: for duplicate detection (§10.3), the server MUST retu
 previously stored response envelope as a JSON text frame. The HTTP status code
 requirement in §10.3 applies only to HTTP transport.
 
+**Limitation.** A frame carries neither an HTTP status nor `Retry-After`. An `error` that
+answers a repeated request over WebSocket can therefore leave open whether it rejects the
+repetition (§10.3 items 1 and 2) or is the stored outcome of the operation (§10.3 item 3).
+§8.4 rule 5 states what the requester does then.
+
 ### 8.3 Request/Response Timing
 
 This section defines the timing parameters that govern ARSIA message exchange.
@@ -3251,12 +3358,14 @@ it. This tolerance applies to:
 
 - The `ts` field (§4.1.3): A message with a `ts` that differs from the recipient's
   current time by more than the tolerance MAY be rejected. The `ts` of a terminal
-  result retrieved from `result_url` is not compared with the current time
-  (ARSIA-Actions.md §4.3): such a result is a persisted, authenticated result whose
-  `ts` records the execution instant. This exempts no other message and does not
-  widen the tolerance.
+  envelope (§8.1) that the requester retrieves, from the status URL or from a
+  `result_url`, is not compared with the current time (ARSIA-Actions.md §4.3): such an
+  envelope is a persisted, authenticated result whose `ts` records the instant at which
+  the operation ended. This exempts no other message and does not widen the tolerance.
 - The `expires_at` field (§4.2.2): A message is considered expired when the
-  recipient's current time exceeds `expires_at` + the tolerance.
+  recipient's current time exceeds `expires_at` + the tolerance; at that instant itself it
+  is still accepted. The `expires_at` of a subsequent receipt (ARSIA-Assets.md §3.2.1)
+  limits its delivery, not its retrieval.
 - Access token `exp` and `iat` claims (§6.1) and DPoP proof `iat` (§6.3): Token and
   proof validation apply the same tolerance.
 
@@ -3270,6 +3379,120 @@ claims. Messages without a compliance profile or with a profile that omits
 Implementations SHOULD synchronise their system clocks using NTP or an equivalent
 time synchronisation protocol. Agents operating in compliance-sensitive environments
 SHOULD use multiple NTP sources and SHOULD log clock drift exceeding 10 seconds.
+
+### 8.4 Outbound Requests
+
+This section applies to every request that an implementation sends under this protocol:
+to an agent, brokers included; to a broker registry (ARSIA-Routing.md §7.2); and to an
+Authorization Server (§6.2, §6.5). It includes the opening handshake of a WebSocket
+connection (§8.2). It prevents another party from choosing the host to which an
+implementation connects.
+
+1. **Destination.** Each kind of destination has its own source of trust:
+
+   - *Agents.* A request is sent only to the origin established for the agent by one of the
+     sources of §6.6 item 6. A URL received in the course of an operation belongs to one
+     agent:
+
+     | URL                                             | Agent to which it belongs                             |
+     |-------------------------------------------------|-------------------------------------------------------|
+     | `Location` of a 202 response (§8.1)             | The agent to whose inbox the request was sent.        |
+     | `status_url` (ARSIA-Actions.md §4.3)            | The agent in `from` of the `response` that carries it. |
+     | `result_url` (ARSIA-Actions.md §4.3)            | The agent whose status URL returned it.               |
+     | `recipient_status_url` (ARSIA-Routing.md §2.3.3) | The agent in `to` of the relayed request, not the broker that supplies it. |
+
+     When a 202 response carries both `Location` and a `status_url` and the two differ, the
+     response gives no status URL: neither of the two is used, also when both are at the
+     origin of the agent.
+
+   - *Broker registries.* A request is sent only to the registry that the operator
+     configured, or to the well-known endpoint of an agent that serves one, at the origin
+     of that agent.
+   - *Authorization Servers.* A request is sent only to the endpoints that the operator
+     configured for the issuer, or that the issuer's metadata states when it was retrieved
+     as §6.5 requires. These endpoints need not share one origin. A URL carried in a token
+     or in a message is never one of them.
+
+   A permitted destination does not authorise the operation. In particular, this rule
+   grants no exception to the residency requirements of ARSIA-Routing.md §1.2.2.
+
+2. **Connection address.** An implementation MUST NOT open a connection to an IP address
+   that is not globally reachable, unless the operator's configuration authorises that
+   address for that destination. The IANA special-purpose address registries ([RFC 6890],
+   [RFC 8190]) state which addresses are not globally reachable; the most specific entry
+   applies, and an entry that states neither true nor false counts as false. An
+   authorisation names an origin and the addresses or address ranges admitted for it; it
+   does not extend to another origin. The check applies to the address of each connection
+   at the moment it is opened: an earlier resolution of the name does not replace it. When
+   a proxy of the operator opens the connection, the operator MUST ensure that the proxy
+   applies this rule.
+
+   An IPv6 address that carries an IPv4 address is checked as that IPv4 address, both
+   for its reachability and against the addresses that the operator authorised for the
+   origin. An authorisation that names only the translated IPv6 form does not authorise
+   the IPv4 address. This applies to IPv4-mapped addresses, to the well-known
+   translation prefix `64:ff9b::/96`, and to the network-specific prefixes ([RFC 6052]
+   §2.2) with which the network from which the connection is opened translates between
+   IPv4 and IPv6. An address does not show that its prefix is of the last kind. The
+   implementation knows these prefixes from the operator's configuration, or learns them
+   from the network by a mechanism whose information is trusted in that deployment;
+   [RFC 8781] defines one, and this specification requires none in particular. The
+   operator of a network that uses a network-specific prefix MUST configure it in the
+   implementation, unless the implementation learns it in that way.
+
+3. **Redirects.** An implementation MUST NOT follow a redirect. A response with status
+   code 300, 301, 302, 303, 307 or 308 ends the request, also when it names a URL of the
+   same origin. A 304 (Not Modified) response to a conditional request is not a redirect
+   and keeps its meaning.
+
+4. **Outcome.** A request that rules 1 and 2 do not permit is not sent. That request, and
+   one that rule 3 ends, have the outcome that the specifications give to an endpoint that
+   cannot be reached: for the keys of an agent or of an issuer, `unauthorized` (§5.2
+   Step 2, §6.5); for a delivery, `service_unavailable` to the caller (§6.6 item 4); for
+   a relay, the relay error of ARSIA-Routing.md §2.3.3; for onboarding, the outcomes of
+   ARSIA-Identity.md §7.1.4.
+
+5. **Status and result URLs.** The retrieval has failed, and the outcome of the operation is
+   unknown, when a status or result URL is missing or cannot be used under these rules,
+   when an answer is incomplete, and when the envelope obtained is not a terminal envelope
+   or fails verification. The requester MUST NOT conclude from it that the operation failed
+   or was not executed.
+
+   To obtain the outcome, the requester MAY send the same request again when it carries an
+   `idempotency.key` and is still admissible. A request is admissible while the
+   recipient would accept it (§10.3 item 1): until its `expires_at` plus the applicable
+   clock skew tolerance (§4.2.2, §8.3), and while its `ts` and the access token
+   presented with it pass the recipient's validation (§8.3, §6.4). An envelope that
+   carries `authorization` is sent again only with the access token to which it is
+   bound (§4.3.9). When that token is unavailable or no longer admissible, the envelope
+   MUST NOT be sent again. A requester can stop earlier by its own policy; that does
+   not make the request expired. The requester MUST NOT use this recovery for a request
+   without an `idempotency.key`, which could be executed twice.
+
+   The recipient treats the repetition as §10.2 and §10.3 state. The requester reads the
+   answer as follows:
+
+   | Answer to the repetition                                          | Meaning                                                     |
+   |-------------------------------------------------------------------|-------------------------------------------------------------|
+   | HTTP 200 with the terminal envelope, verified as §8.1 requires    | The outcome of the operation, also when it is an `error` with the code `conflict`; `Retry-After` is not needed. |
+   | HTTP 200 with an envelope that is not terminal, is not an outcome of the operation requested, or fails verification | The outcome is unknown. |
+   | HTTP 409 with a valid `conflict` envelope, whose signature verifies (§5.2) and which the recipient addressed to the requester in answer to this request, and with a valid `Retry-After` | The recipient does not have the terminal response yet. The requester follows §11.3. |
+   | HTTP 409 in any other case: without an envelope or with one that is incomplete, has another code, answers another request or fails verification; or without a valid `Retry-After` | The outcome is unknown. The answer does not authorise the requester to send the identical request again (§11.3). |
+   | Any other answer over HTTP                                        | The outcome is unknown. §11.3 applies to the code of its `error`, while the request is admissible. |
+   | Over WebSocket, the terminal envelope, verified as §8.1 requires, when it is a `response`, or an `error` that shows that it is the outcome of the operation | The outcome of the operation. |
+   | Over WebSocket, an `error`, whatever its code, that does not show whether it rejects the repetition or is the stored outcome of the operation | The outcome is unknown, as stated below. |
+   | Any other answer over WebSocket                                   | The outcome is unknown.                                     |
+
+   *WebSocket.* From an `error` that does not show which of the two it is, the requester
+   MUST NOT conclude that the operation failed or was not executed, and MUST NOT repeat
+   the request automatically on the basis of that `error` alone. Its code and its
+   description do not show it. Neither does `obligation_resolution`, which other
+   messages can carry (§4.4.8). An `error` shows it when it has content that only the
+   outcome of the operation can have, such as the `details.oversight_decision` of a
+   prior approval that was denied or expired (ARSIA-Actions.md §3.4). The requester can
+   use another recovery mechanism of this protocol that is available and authorised.
+   This protocol defines no signal over WebSocket that tells the two cases apart
+   (§8.2).
 
 ---
 
@@ -3589,7 +3812,8 @@ a reservation with the same key, the same `from`, the same `to` and the same
    execute the request and MUST reject it with error code `conflict` (§11.2). Over
    HTTP the status is 409 and the response SHOULD carry a `Retry-After` header
    suggesting when to retry; over WebSocket the error envelope is returned as a JSON
-   text frame (§8.2).
+   text frame (§8.2). This error answers the repetition: it is not the response of the
+   operation and is never stored or returned as such.
 
 3. If the message is admissible and its scoped key matches a stored response, the
    server MUST return the previously stored response without re-executing the
@@ -3599,6 +3823,10 @@ a reservation with the same key, the same `from`, the same `to` and the same
      returned as a JSON text frame; see §8.2);
    - the response body MUST be the exact ARSIA envelope that was stored when the
      original request was processed.
+
+   For an operation answered asynchronously (§8.1), the original response is the terminal
+   response, not the 202 that preceded it: the duplicate receives HTTP 200 with the
+   terminal envelope, also when that envelope is an `error`, whatever its code.
 
 ### 10.4 Header vs. Envelope Precedence (HTTP Transport)
 
@@ -3713,6 +3941,10 @@ application-specific error codes using the reverse domain notation (e.g.,
 
 † See §11.3 exception for idempotent in-progress signals.
 
+The HTTP status of the table is that of an error that answers the request itself. An
+`error` that is the terminal envelope of an asynchronous operation is returned with HTTP
+200, whatever its code (§8.1, §10.3).
+
 The four certificate codes are standard codes registered here for the Level 2/3
 identity verification flows of ARSIA-Identity.md §6.4; they follow the standard
 `snake_case` convention because they are part of this registry, not custom codes.
@@ -3794,7 +4026,14 @@ request to address the reported issue.
 Exception: when a `conflict` error response includes a `Retry-After` header indicating
 that an idempotent request is still in-progress (§10.3), the sending agent SHOULD retry
 the identical request after the indicated delay, as the original request has not been
-rejected.
+rejected. The exception applies only to an HTTP 409 response with a valid `conflict`
+envelope whose signature verifies and which answers this request, and with a valid header.
+The value of the header is a number of seconds, which counts from the reception of the
+response, or a date ([RFC 9110] §10.2.3) in one of the three formats that a recipient
+accepts ([RFC 9110] §5.6.7). The request is sent again only if it is still admissible at
+that instant (§8.4 rule 5). A `conflict` without that header does not authorise a
+repetition, and a terminal envelope returned with HTTP 200 is the outcome of the
+operation, not this signal (§8.1).
 
 #### Rate-Limited Errors (429)
 
@@ -3836,6 +4075,17 @@ Jitter is RECOMMENDED to prevent synchronized retries from multiple agents
 overwhelming a recovering server (thundering herd effect). Implementations SHOULD use
 uniform random jitter: `actual_delay = base_delay * (0.75 + random() * 0.5)`.
 
+#### Errors That Answer a Repeated Request over WebSocket
+
+An `error` received over WebSocket in answer to a repeated request can be the rejection
+of the repetition or the stored outcome of the operation. When it does not show which of
+the two it is (§8.4 rule 5), the outcome is unknown, whatever its code, and the sending
+agent MUST NOT retry automatically on the basis of that error alone. The backoff for
+`internal_error` and `service_unavailable` and the delays for `rate_limited` do not
+apply to it. The report to the caller then states that the outcome is unknown, not that
+the operation failed. The policy for an error that answers the first transmission of a
+request, and for errors over HTTP, does not change.
+
 ---
 
 ## 12. Conformance Levels
@@ -3857,6 +4107,7 @@ An ARSIA implementation that claims Core conformance MUST implement the followin
 | JWKS endpoint                | §7.3                 | Expose `/.well-known/arsia/jwks.json` with Ed25519 public keys. |
 | Version negotiation          | §7.4                 | Implement the version negotiation procedure. |
 | HTTP/2 transport             | §8.1                 | Accept and send messages via `POST /v1/arsia/inbox` over TLS 1.3. |
+| Outbound requests            | §6.6, §8.4           | Send requests only to permitted destinations and addresses; follow no redirect. |
 | Direct routing               | §9.1                 | Route messages directly to recipients. |
 | Idempotency                  | §10                  | Store and enforce idempotency keys. |
 | Error handling               | §11                  | Produce error responses using standard codes and support the retry policy. |
@@ -4106,6 +4357,17 @@ The ARSIA threat model considers the following adversaries and attack vectors:
     §4.3.9), attestation `envelope_hash` + `authorization_token_hash`
     (ARSIA-Routing.md §7.4.1), and DPoP proof binding where used.
 
+13. **Destination control (server-side request forgery).** A malicious or compromised
+    agent supplies a URL, answers with a redirect, or changes the address of its host name,
+    to make an implementation connect to a host of its internal network or of a third
+    party. Mitigations: the origin of an agent is resolved out-of-band and its URLs are
+    confined to it (§6.6 item 6); addresses that are not globally reachable require the
+    operator's authorisation for that origin, checked on the connection itself; and no
+    redirect is followed (§8.4). Residual: an agent can still make an implementation open
+    a connection to any globally reachable address by pointing its own host name there.
+    The TLS handshake then fails unless that address presents a valid certificate for the
+    name (ARSIA-Routing.md §2.1.3), and no request is sent.
+
 ### 13.2 Mitigations
 
 #### 13.2.1 Network Interception
@@ -4336,11 +4598,20 @@ Levels", BCP 14, RFC 2119, DOI 10.17487/RFC2119, March 1997.
 **[RFC 3339]** Klyne, G. and C. Newman, "Date and Time on the Internet: Timestamps",
 RFC 3339, DOI 10.17487/RFC3339, July 2002.
 
+**[RFC 3986]** Berners-Lee, T., Fielding, R., and L. Masinter, "Uniform Resource
+Identifier (URI): Generic Syntax", STD 66, RFC 3986, DOI 10.17487/RFC3986, January 2005.
+
 **[RFC 4648]** Josefsson, S., "The Base16, Base32, and Base64 Data Encodings",
 RFC 4648, DOI 10.17487/RFC4648, October 2006.
 
 **[RFC 5234]** Crocker, D., Ed. and P. Overell, "Augmented BNF for Syntax
 Specifications: ABNF", STD 68, RFC 5234, DOI 10.17487/RFC5234, January 2008.
+
+**[RFC 6052]** Bao, C., Huitema, C., Bagnulo, M., Boucadair, M., and X. Li, "IPv6
+Addressing of IPv4/IPv6 Translators", RFC 6052, DOI 10.17487/RFC6052, October 2010.
+
+**[RFC 6454]** Barth, A., "The Web Origin Concept", RFC 6454, DOI 10.17487/RFC6454,
+December 2011.
 
 **[RFC 6749]** Hardt, D., Ed., "The OAuth 2.0 Authorization Framework", RFC 6749,
 DOI 10.17487/RFC6749, October 2012.
@@ -4350,6 +4621,9 @@ Security (HSTS)", RFC 6797, DOI 10.17487/RFC6797, November 2012.
 
 **[RFC 6838]** Freed, N., Klensin, J., and T. Hansen, "Media Type Specifications and
 Registration Procedures", BCP 13, RFC 6838, DOI 10.17487/RFC6838, January 2013.
+
+**[RFC 6890]** Cotton, M., Vegoda, L., Bonica, R., Ed., and B. Haberman, "Special-Purpose
+IP Address Registries", BCP 153, RFC 6890, DOI 10.17487/RFC6890, April 2013.
 
 **[RFC 6901]** Bryan, P., Ed., Zyp, K., and M. Nottingham, Ed., "JavaScript Object
 Notation (JSON) Pointer", RFC 6901, DOI 10.17487/RFC6901, April 2013.
@@ -4379,6 +4653,9 @@ DOI 10.17487/RFC7523, May 2015.
 **[RFC 8174]** Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC 2119 Key
 Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174, May 2017.
 
+**[RFC 8190]** Bonica, R., Cotton, M., Haberman, B., and L. Vegoda, "Updates to the
+Special-Purpose IP Address Registries", BCP 153, RFC 8190, DOI 10.17487/RFC8190, June 2017.
+
 **[RFC 8446]** Rescorla, E., "The Transport Layer Security (TLS) Protocol Version
 1.3", RFC 8446, DOI 10.17487/RFC8446, August 2018.
 
@@ -4394,6 +4671,9 @@ Format", STD 90, RFC 8259, DOI 10.17487/RFC8259, December 2017.
 
 **[RFC 8785]** Rundgren, A., Jordan, B., and S. Erdtman, "JSON Canonicalization
 Scheme (JCS)", RFC 8785, DOI 10.17487/RFC8785, June 2020.
+
+**[RFC 9110]** Fielding, R., Ed., Nottingham, M., Ed., and J. Reschke, Ed., "HTTP
+Semantics", STD 97, RFC 9110, DOI 10.17487/RFC9110, June 2022.
 
 **[RFC 9449]** Fett, D., Campbell, B., Bradley, J., Lodderstedt, T., Jones, M., and
 D. Waite, "OAuth 2.0 Demonstrating Proof of Possession (DPoP)", RFC 9449,
@@ -4412,6 +4692,14 @@ https://www.w3.org/TR/trace-context/
 BCP 47, RFC 5646, September 2009.
 
 ### 15.2 Informative References
+
+**[RFC 5952]** Kawamura, S. and M. Kawashima, "A Recommendation for IPv6 Address Text
+Representation", RFC 5952, DOI 10.17487/RFC5952, August 2010.
+
+**[RFC 8781]** Colitti, L. and J. Linkova, "Discovering PREF64 in Router Advertisements",
+RFC 8781, DOI 10.17487/RFC8781, April 2020.
+
+**[WHATWG-URL]** WHATWG, "URL", Living Standard. https://url.spec.whatwg.org/
 
 **[EU-AI-Act]** European Parliament and Council, "Regulation (EU) 2024/1689 laying
 down harmonised rules on artificial intelligence (Artificial Intelligence Act)",

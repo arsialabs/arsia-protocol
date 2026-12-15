@@ -172,7 +172,7 @@
 | CORE-§4.4.6-08 | 4.4.6 | OPTIONAL | sdk | structural | payload.error.details (object, OPTIONAL) provides structured error context | arsia-message | — |
 | CORE-§4.4.7-01 | 4.4.7 | MUST | sdk | structural | Exactly one of args, result, data, or error MUST be present per message | arsia-message | ITV-423 |
 | CORE-§4.4.7-05 | 4.4.7 | MUST | sdk | behavioural_negative | A payload with more than one content field, or with none, MUST be rejected with invalid_request | arsia-message | ITV-423 |
-| CORE-§4.4.8-01 | 4.4.8 | REQUIRED | sdk | structural | obligation_resolution is REQUIRED on pending_approval and on the response or error reporting the outcome of a resolved action | arsia-message | INV-65, ITV-631 |
+| CORE-§4.4.8-01 | 4.4.8 | REQUIRED | sdk | structural | obligation_resolution is REQUIRED on pending_approval and on the response or error reporting the outcome of a resolved action | arsia-message | INV-65, ITV-631, ITV-754, ITV-755, INV-322 |
 | CORE-§4.4.8-02 | 4.4.8 | MUST | sdk | behavioural_positive | A message carrying obligation_resolution MUST be signed by the executing agent, whatever its intent | arsia-message | INV-67, ITV-631 |
 | CORE-§4.4.8-03 | 4.4.8 | MUST | sdk | behavioural_negative | Receiver MUST verify the signature before relying on obligation_resolution and MUST treat an unsigned or unverifiable resolution as absent | — | — |
 | CORE-§4.5-01 | 4.5 | MAY | sdk | behavioural_positive | Implementations MAY increase the 1 MiB default message size limit | — | — |
@@ -288,6 +288,11 @@
 | CORE-§6.6-08 | 6.6 | MAY | sdk_enabled | informational | Resolution entries MAY be cached | — | — |
 | CORE-§6.6-09 | 6.6 | MUST | sdk | behavioural_positive | Cached resolution entries MUST be refreshed or revalidated at least as often as the JWKS caching rules of §7.3 require | — | — |
 | CORE-§6.6-10 | 6.6 | MUST | sdk | behavioural_positive | Cached resolution entries MUST be invalidated when onboarding revocation (Identity §7) removes the agent | — | — |
+| CORE-§6.6-11 | 6.6 | MUST_NOT | sdk | behavioural_negative | An implementation MUST NOT send a request to a URL that is not an endpoint URL: an absolute URI with the scheme https in lower case, a valid DNS name in ASCII form or IP address as its host, a port from 1 to 65535 when present, a path and a query as RFC 3986 defines them, no user information and no fragment | arsia-common, arsia-message, arsia-discovery-response, arsia-broker-entry | INV-276, INV-277, INV-278, INV-279, INV-282, INV-283, INV-284, INV-285, INV-314, INV-315, INV-316, INV-317 |
+| CORE-§6.6-12 | 6.6 | MUST_NOT | sdk | behavioural_negative | An agent MUST NOT supply, for its well-known endpoints, JWKS endpoint, inbox, WebSocket endpoint, or status and result URLs, a URL at an origin other than its own | — | — |
+| CORE-§6.6-13 | 6.6 | MUST_NOT | sdk | behavioural_negative | An implementation MUST NOT send a request to a URL supplied for an endpoint of an agent, whoever supplies it, unless its origin is the one established for that agent by the source that has authority for it: the agent directory, a configured broker registry for the brokers it lists, or agent_base_url during the onboarding | — | ITV-754, ITV-755, ITV-757, ITV-773, INV-287, INV-288, INV-289, INV-290, INV-291, INV-294 |
+| CORE-§6.6-14 | 6.6 | MUST_NOT | sdk | behavioural_negative | While two sources with authority — the agent directory and, for the brokers it lists, a registry that the operator configured — give different origins for one agent-id, an implementation MUST NOT use any of them: the agent-id cannot be resolved; sources that give one origin in different forms agree | — | ITV-772, ITV-773, ITV-774, INV-333 |
+| CORE-§6.6-15 | 6.6 | MUST_NOT | sdk | behavioural_negative | An indication from any other source, the agent_base_url of an onboarding included, MUST NOT replace or invalidate by itself an origin that a source with authority has established | — | INV-301, INV-338 |
 | CORE-§7.1-01 | 7.1 | MUST | sdk | behavioural_positive | Every ARSIA agent MUST expose a discovery endpoint at GET /.well-known/arsia | arsia-discovery-response | ITV-45, ITV-46 |
 | CORE-§7.1-02 | 7.1 | SHOULD | sdk | behavioural_positive | Discovery endpoint SHOULD set Cache-Control, ETag, Content-Type, and CORS headers | — | — |
 | CORE-§7.1-03 | 7.1 | SHOULD | sdk | behavioural_positive | Discovery Cache-Control SHOULD use a max-age appropriate for metadata change rate | — | — |
@@ -340,13 +345,16 @@
 | CORE-§8.1-01 | 8.1 | MUST | deployment | interoperability | All conformant implementations MUST support the HTTP/2 transport binding | — | — |
 | CORE-§8.1-02 | 8.1 | MUST | sdk | behavioural_negative | Requests with unsupported Content-Type MUST be rejected with HTTP 415 | — | — |
 | CORE-§8.1-03 | 8.1 | MUST | sdk | behavioural_positive | HTTP response body MUST be an ARSIA envelope with intent response/error/pending_approval | arsia-message | CTV-08 |
-| CORE-§8.1-04 | 8.1 | MUST | sdk_enabled | behavioural_positive | Async status endpoint MUST return 202 (in-progress), 200 (complete), or 410 (expired) | — | — |
+| CORE-§8.1-04 | 8.1 | MUST | sdk_enabled | behavioural_positive | Async status endpoint MUST return 202 while the operation has not ended, 200 when it has ended — with the terminal envelope (envelope form) or with a status object whose result_url returns it (object form) — or 410 when the resource has expired | — | ITV-754, ITV-755, ITV-765, ITV-768, ITV-769 |
 | CORE-§8.1-05 | 8.1 | MUST | deployment | interoperability | All ARSIA HTTP connections MUST use TLS 1.3 or later | — | — |
 | CORE-§8.1-06 | 8.1 | MAY | deployment | interoperability | TLS 1.2 MAY be accepted as a fallback for HTTP connections | — | — |
 | CORE-§8.1-07 | 8.1 | MUST | deployment | interoperability | TLS 1.3 MUST be preferred over TLS 1.2 when both are supported | — | — |
 | CORE-§8.1-08 | 8.1 | RECOMMENDED | deployment | interoperability | HTTP Strict Transport Security (HSTS) per RFC 6797 is RECOMMENDED | — | — |
 | CORE-§8.1-09 | 8.1 | SHOULD | deployment | behavioural_positive | HSTS header SHOULD include max-age=31536000 and includeSubDomains | — | — |
 | CORE-§8.1-10 | 8.1 | MUST_NOT | deployment | behavioural_negative | Plaintext HTTP connections MUST NOT be accepted for any ARSIA endpoint | — | — |
+| CORE-§8.1-11 | 8.1 | MUST | sdk | behavioural_positive | A 202 response MUST carry a Location header with the status URL: an endpoint URL at the origin of the responding agent, in absolute form | — | — |
+| CORE-§8.1-12 | 8.1 | MUST_NOT | sdk | behavioural_negative | The sender MUST NOT take the outcome of an asynchronous operation from a status object, only from the verified terminal envelope | — | INV-290, INV-302, INV-304 |
+| CORE-§8.1-13 | 8.1 | MUST | sdk | behavioural_positive | When Location and status_url are both present the two URLs MUST be identical; when they differ, the requester uses neither (§8.4) | — | ITV-755, INV-287, INV-318 |
 | CORE-§8.2-01 | 8.2 | MUST | deployment | interoperability | WebSocket connections MUST use the wss:// scheme (TLS-encrypted) | — | — |
 | CORE-§8.2-02 | 8.2 | MUST_NOT | deployment | behavioural_negative | Plaintext ws:// connections MUST NOT be used for ARSIA | — | — |
 | CORE-§8.2-03 | 8.2 | MUST | deployment | interoperability | WebSocket sub-protocol "arsia-v1" MUST be declared during the HTTP upgrade handshake | — | — |
@@ -370,11 +378,20 @@
 | CORE-§8.3-03 | 8.3 | SHOULD_NOT | sdk_enabled | behavioural_negative | Sender SHOULD NOT retry immediately after a request timeout (see §11.3) | — | — |
 | CORE-§8.3-04 | 8.3 | MAY | sdk_enabled | behavioural_positive | Sender MAY check the async status URL after timeout if one was provided | — | — |
 | CORE-§8.3-05 | 8.3 | SHOULD | deployment | behavioural_positive | Idle WebSocket connections (no frames for 60 seconds) SHOULD be closed by the server | — | — |
-| CORE-§8.3-06 | 8.3 | MAY | sdk | behavioural_positive | Messages with ts differing from recipient time by more than the tolerance (±300 s default, or the profile's clock_skew_seconds) MAY be rejected; a terminal result retrieved from result_url is not compared with the current time (Actions §4.3) | — | ITV-440, ITV-665 |
+| CORE-§8.3-06 | 8.3 | MAY | sdk | behavioural_positive | Messages with ts differing from recipient time by more than the tolerance (±300 s default, or the profile's clock_skew_seconds) MAY be rejected; the ts of a terminal envelope retrieved from the status URL or from result_url is not compared with the current time (Actions §4.3), and the expires_at of a subsequent receipt limits its delivery, not its retrieval | — | ITV-440, ITV-665, ITV-754, ITV-755, ITV-762 |
 | CORE-§8.3-07 | 8.3 | SHOULD | deployment | behavioural_positive | Implementations SHOULD synchronise clocks using NTP or equivalent time protocol | — | — |
 | CORE-§8.3-08 | 8.3 | SHOULD | deployment | behavioural_positive | Compliance-sensitive agents SHOULD use multiple NTP sources and log drift exceeding 10 seconds | — | — |
 | CORE-§8.3-09 | 8.3 | MUST | sdk | behavioural_positive | When compliance profile defines clock_skew_seconds, that value MUST be used instead of the 300s default | arsia-compliance-profiles | ITV-545, ITV-546, ITV-547, ITV-709, ITV-710, INV-171 |
 | CORE-§8.3-10 | 8.3 | MUST_NOT | schema | constraint | Profile clock_skew_seconds MUST NOT exceed 300 seconds (maximum: 300 in schema enforces this) | arsia-compliance-profiles | — |
+| CORE-§8.4-01 | 8.4 | MUST_NOT | sdk | behavioural_negative | An implementation MUST NOT open a connection to an IP address that is not globally reachable, unless the operator's configuration authorises that address for that destination; the check applies to the address of each connection when it is opened, and an IPv6 address that carries an IPv4 address is checked as that address, for its reachability and against the authorisation | — | ITV-758, ITV-770, ITV-771, INV-297, INV-298, INV-299, INV-300, INV-332 |
+| CORE-§8.4-02 | 8.4 | MUST | operational_policy | procedural | When a proxy of the operator opens the connection, the operator MUST ensure that the proxy applies the rule on the connection address | — | — |
+| CORE-§8.4-03 | 8.4 | MUST_NOT | sdk | behavioural_negative | An implementation MUST NOT follow a redirect: 300, 301, 302, 303, 307 and 308 end the request, also for a URL of the same origin; 304 in answer to a conditional request is not a redirect | — | ITV-756, INV-292, INV-293, INV-295, INV-296, INV-312, INV-313 |
+| CORE-§8.4-04 | 8.4 | MUST_NOT | sdk | behavioural_negative | When a status or result URL is missing or cannot be used, an answer is incomplete, or the envelope obtained is not a terminal envelope or fails verification, the requester MUST NOT conclude that the operation failed or was not executed | — | INV-287, INV-292, INV-304, INV-324, INV-325, INV-327, INV-330, INV-334 |
+| CORE-§8.4-05 | 8.4 | MAY | sdk_enabled | behavioural_positive | The requester MAY send the same request again, to obtain the stored terminal response (§10.3), when it carries an idempotency.key and while the recipient would accept it: until expires_at plus the clock-skew tolerance, and while its ts and the access token presented pass the recipient's validation; HTTP 200 with the verified terminal envelope gives the outcome, an error with the code conflict included; after HTTP 409 with a valid and verified conflict envelope that answers the request and a valid Retry-After it follows §11.3, and after any other 409 it is not authorised to repeat the request | — | ITV-761, ITV-766, ITV-767, ITV-775, INV-327, INV-328, INV-334, INV-336, INV-337 |
+| CORE-§8.4-06 | 8.4 | MUST_NOT | sdk | behavioural_negative | The requester MUST NOT use that recovery for a request without an idempotency.key, which could be executed twice | — | INV-326 |
+| CORE-§8.4-07 | 8.4 | MUST | operational_policy | procedural | The operator of a network that uses a network-specific translation prefix (RFC 6052) MUST configure it in the implementation, unless the implementation learns it from the network by a mechanism whose information is trusted in that deployment | — | ITV-770, INV-332 |
+| CORE-§8.4-08 | 8.4 | MUST_NOT | sdk | behavioural_negative | From an error, whatever its code, that answers a repetition over WebSocket and does not show whether it rejects the repetition or is the stored outcome of the operation, the requester MUST NOT conclude that the operation failed or was not executed, and MUST NOT repeat the request automatically on the basis of that error alone | — | — |
+| CORE-§8.4-09 | 8.4 | MUST_NOT | sdk | behavioural_negative | An envelope that carries authorization MUST NOT be sent again when the access token to which it is bound is unavailable or no longer admissible | — | INV-331, INV-335 |
 | CORE-§9.1-01 | 9.1 | MUST | sdk | interoperability | Direct routing alone MUST be sufficient for Core conformance (§12.1) | — | — |
 | CORE-§9.1-02 | 9.1 | MUST | sdk_enabled | procedural | Sender MUST resolve the recipient's inbox URL via the discovery endpoint (§7.1) | — | — |
 | CORE-§9.1-03 | 9.1 | MUST | sdk_enabled | procedural | Sender MUST present a valid access token per §6.3 with each request | — | — |
@@ -410,7 +427,7 @@
 | CORE-§10.2-09 | 10.2 | MUST_NOT | sdk | behavioural_negative | Once an effect has occurred the reservation MUST NOT be released for retry; an error code alone does not establish that no effect occurred | — | — |
 | CORE-§10.2-10 | 10.2 | MUST | sdk | behavioural_positive | A server that sets no ts limit for a message without expires_at MUST retain the association for as long as it would accept the message | — | — |
 | CORE-§10.3-01 | 10.3 | MUST | sdk | behavioural_positive | An admissible message whose scoped key matches a stored response MUST receive the previously stored response without re-execution | — | ITV-741 |
-| CORE-§10.3-02 | 10.3 | MUST | sdk | behavioural_positive | Duplicate response HTTP status code MUST be identical to the original response | — | — |
+| CORE-§10.3-02 | 10.3 | MUST | sdk | behavioural_positive | Duplicate response HTTP status code MUST be identical to the original response; for an operation answered asynchronously the original response is the terminal response, returned with 200 | — | ITV-761, ITV-766, ITV-767, ITV-775 |
 | CORE-§10.3-03 | 10.3 | MUST | sdk | behavioural_positive | Duplicate response body MUST be the exact ARSIA envelope from original processing | — | — |
 | CORE-§10.3-04 | 10.3 | MUST | sdk | behavioural_negative | An admissible message whose scoped key matches a reservation without a stored response (in progress, undetermined, or effect occurred and response not yet available) MUST NOT be executed and MUST be rejected with error code conflict | — | — |
 | CORE-§10.3-05 | 10.3 | SHOULD | sdk | behavioural_positive | Over HTTP the conflict response SHOULD carry a Retry-After header suggesting when to retry | — | — |
@@ -437,7 +454,7 @@
 | CORE-§11.2-07 | 11.2 | SHOULD | sdk | structural | rate_limited (429) error details SHOULD include retry_after_seconds, limit, remaining, and reset_at | arsia-message | ITV-83, ITV-153, ITV-534 |
 | CORE-§11.2-08 | 11.2 | SHOULD | sdk | structural | payload_too_large (413) error details SHOULD include max_message_bytes and actual_bytes | arsia-message | ITV-84, ITV-152, ITV-535 |
 | CORE-§11.2-09 | 11.2 | MUST | sdk | structural | service_unavailable from data residency violation MUST include data_residency_violation and required_zone | arsia-message | ITV-156 |
-| CORE-§11.3-01 | 11.3 | MUST_NOT | sdk_enabled | behavioural_negative | Agents MUST NOT retry non-retryable errors (4xx except 429) without modifying the request. Exception: conflict (409) with Retry-After header for idempotent in-progress requests — agent SHOULD retry identical request per §10.3 | — | — |
+| CORE-§11.3-01 | 11.3 | MUST_NOT | sdk_enabled | behavioural_negative | Agents MUST NOT retry non-retryable errors (4xx except 429) without modifying the request. Exception: HTTP 409 with a valid and verified conflict envelope that answers the request, and with a valid Retry-After, for an idempotent request in progress, retried after the delay, which counts from the reception of the response, while the request is admissible | — | ITV-766, INV-327, INV-336, INV-337 |
 | CORE-§11.3-02 | 11.3 | MUST_NOT | sdk_enabled | behavioural_negative | Agent MUST NOT retry immediately after receiving a rate_limited (429) error | — | — |
 | CORE-§11.3-03 | 11.3 | MUST | sdk_enabled | behavioural_positive | Agent MUST honour the Retry-After header before retrying a rate_limited error | — | — |
 | CORE-§11.3-04 | 11.3 | SHOULD | sdk_enabled | behavioural_positive | Agent SHOULD use retry_after_seconds from error details when no Retry-After header is present | — | — |
@@ -448,6 +465,7 @@
 | CORE-§11.3-09 | 11.3 | SHOULD | sdk_enabled | behavioural_positive | Failure report SHOULD include the error code and description from the last retry attempt | — | — |
 | CORE-§11.3-10 | 11.3 | RECOMMENDED | sdk_enabled | behavioural_positive | Retry jitter is RECOMMENDED to prevent thundering herd on a recovering server | — | — |
 | CORE-§11.3-11 | 11.3 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD use uniform random jitter: base_delay × (0.75 + random() × 0.5) | — | — |
+| CORE-§11.3-12 | 11.3 | MUST_NOT | sdk_enabled | behavioural_negative | When an error that answers a repeated request over WebSocket does not show whether it rejects the repetition or is the stored outcome of the operation, the sending agent MUST NOT retry automatically on the basis of that error alone: neither the backoff for internal_error and service_unavailable nor the delays for rate_limited apply to it | — | — |
 | CORE-§12.1-01 | 12.1 | MUST | external | interoperability | Core conformance MUST implement agent-id, envelope, EdDSA, auth, discovery, JWKS, HTTP/2, routing, idempotency, and errors | — | — |
 | CORE-§12.1-02 | 12.1 | SHOULD | external | behavioural_positive | Core-conformance implementations that produce audit records SHOULD chain them per ARSIA-State.md §7.2 | arsia-audit-record | — |
 | CORE-§12.2-01 | 12.2 | MUST | external | interoperability | Compliance conformance MUST meet Core plus compliance fields, profiles, audit trail, audit hash chain, oversight, and broker routing | — | — |
@@ -470,11 +488,11 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 456 |
-| Schema ≠ — | 197 |
-| Vector ≠ — | 189 |
-| Both ≠ — | 102 |
-| Both = — (gaps) | 172 |
+| Total requirements | 474 |
+| Schema ≠ — | 198 |
+| Vector ≠ — | 205 |
+| Both ≠ — | 103 |
+| Both = — (gaps) | 174 |
 
 ### Per-section breakdown
 
@@ -485,12 +503,12 @@ Generated: 2026-07-22
 | 3 | 12 | 7 | 3 | 3 | 5 |
 | 4 | 151 | 87 | 92 | 54 | 26 |
 | 5 | 47 | 11 | 34 | 8 | 10 |
-| 6 | 61 | 27 | 23 | 12 | 23 |
+| 6 | 66 | 28 | 27 | 13 | 24 |
 | 7 | 46 | 25 | 10 | 7 | 18 |
-| 8 | 41 | 9 | 9 | 7 | 30 |
+| 8 | 53 | 9 | 19 | 7 | 32 |
 | 9 | 21 | 4 | 1 | 1 | 17 |
-| 10 | 20 | 2 | 2 | 0 | 16 |
-| 11 | 32 | 16 | 8 | 7 | 15 |
+| 10 | 20 | 2 | 3 | 0 | 15 |
+| 11 | 33 | 16 | 9 | 7 | 15 |
 | 12 | 5 | 1 | 0 | 0 | 4 |
 | 13 | 4 | 1 | 0 | 0 | 3 |
 | 14 | 2 | 0 | 2 | 0 | 0 |
@@ -524,3 +542,6 @@ Generated: 2026-07-22
 | algorithm coherence traced to discriminating negatives: declared alg incompatible with the key type, signature valid for the key's own algorithm; no normative change | §5.2 Step 5 | — | INV-111, INV-112 |
 | decision_rejected is the log of correlation rules 1–3 for decisions; stale-key evidence verified_kid + jwks_fetched_at; key-revocation event authenticated before invalidation | §4.2.1, §5.2 | audit-record, key-revocation | ITV-694, ITV-697, ITV-700..704 |
 | pipeline steps 2-4: UTF-8, I-JSON (surrogates, noncharacters, literal or escaped, any depth) and duplicate names after escape processing, in order, rejected with invalid_request; numbers left to RFC 8785 and field constraints | §5.2 | test-vectors meta (raw format) | CTV-11..16, INV-158..170 |
+| NEW endpoint URL and origin; the URLs of an agent are confined to its origin; the sources of an origin: agent directory, configured broker registry, agent_base_url during the onboarding | §6.6, §7.1 | arsia-common endpoint-url; discovery, broker-entry | INV-276..279, INV-283..285, INV-287..291, INV-294, INV-314..317 |
+| NEW §8.4 outbound requests: destination, connection address, no redirects, outcome | §8.4, §13.1 | — | ITV-754..775, INV-287..313, INV-318, INV-324..328, INV-331..337 |
+| status endpoint: envelope form and object form with the same guarantees; terminal envelope defined | §8.1, §8.3, §10.3 | arsia-message long-running-status | ITV-749..751, ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, ITV-775, INV-280, INV-281, INV-302..304, INV-318..323, INV-330, INV-334, INV-336, INV-337 |

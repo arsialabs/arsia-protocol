@@ -28,7 +28,7 @@ ARSIA secures every message through digital signatures that provide authenticati
 
 ## 2. Threat Model
 
-The ARSIA threat model considers twelve adversaries and attack vectors (Core §13.1). For each, the protocol defines mitigations and states what remains outside them.
+The ARSIA threat model considers thirteen adversaries and attack vectors (Core §13.1). For each, the protocol defines mitigations and states what remains outside them.
 
 ### 2.1 Network Interception
 
@@ -102,7 +102,13 @@ The ARSIA threat model considers twelve adversaries and attack vectors (Core §1
 
 **Mitigations:** Hash bindings tie them together: the envelope's signed `authorization.token_hash`, the attestation's `envelope_hash` and `authorization_token_hash`, and the DPoP proof binding where used (Core §13.1 item 12; Core §4.3.9; Routing §7.4.1).
 
-### 2.13 Out-of-Scope Threats
+### 2.13 Destination Control (Server-Side Request Forgery)
+
+**Threat:** A malicious or compromised agent supplies a URL, answers with a redirect, or changes the address of its host name, to make an implementation connect to its internal network or to a third party.
+
+**Mitigations:** An agent is contacted only at the origin that a source the operator trusts establishes for it, and every URL it supplies for an endpoint is confined to that origin; during the onboarding that origin is provisional and serves only the connections of the onboarding; a connection to an address that is not globally reachable requires the operator's authorisation for that origin; no redirect is followed. The addresses of a network-specific IPv6 translation prefix are recognised only when the implementation knows the prefix. An agent can still make an implementation open a connection to any globally reachable address by pointing its own host name there: the TLS handshake then fails unless that address presents a valid certificate for the name (Core §13.1 item 13; Core §6.6, §8.4).
+
+### 2.14 Out-of-Scope Threats
 
 The ARSIA threat model does not address: physical server compromise beyond key material, side-channel attacks on cryptographic implementations, social engineering of human operators, denial-of-service at the network layer, or vulnerabilities in the underlying LLM or AI model. These are considered infrastructure or application-layer concerns outside the protocol's scope.
 
@@ -168,9 +174,9 @@ ARSIA defines three conformance levels that allow implementations to progressive
 
 **Level 3 — Full.** All Compliance requirements plus all five domain primitives (Identity, Routing, Actions, State, Assets), all compliance profiles, WebSocket transport, payload encryption, ES256 signature support, the conformance tests of the specifications and the published test vectors (Core §12.3).
 
-**Traceability.** The six Requirements Traceability Matrices (RTMs) in [`docs/rtm/`](docs/rtm/) (2,142 rows) trace normative requirements across the six specifications and identify the associated JSON Schemas and test vectors where available.
+**Traceability.** The six Requirements Traceability Matrices (RTMs) in [`docs/rtm/`](docs/rtm/) (2,179 rows) trace normative requirements across the six specifications and identify the associated JSON Schemas and test vectors where available.
 
-**Validation.** 1060 test vectors (519 schema-valid, 303 expected-invalid, 215 runtime-only, 23 raw parse) in [`test-vectors/`](test-vectors/) provide machine-verifiable conformance validation with real Ed25519, ES256, and RS256 cryptographic operations.
+**Validation.** 1151 test vectors (525 schema-valid, 319 expected-invalid, 284 runtime-only, 23 raw parse) in [`test-vectors/`](test-vectors/) provide machine-verifiable conformance validation with real Ed25519, ES256, and RS256 cryptographic operations.
 
 ---
 

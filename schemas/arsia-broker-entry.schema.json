@@ -24,9 +24,14 @@
       "description": "The broker's agent identifier (ARSIA-Core.md §3). Per ARSIA-Routing.md §7.2."
     },
     "inbox": {
-      "type": "string",
-      "format": "uri",
-      "description": "Absolute URL of the broker's inbox endpoint. Senders POST ARSIA envelopes to this URL when routing through the broker. Per ARSIA-Routing.md §7.2."
+      "allOf": [
+        {
+          "$ref": "arsia-common.schema.json#/$defs/endpoint-url"
+        },
+        {
+          "description": "Absolute URL of the broker's inbox endpoint. Senders POST ARSIA envelopes to this URL when routing through the broker. In an entry of a registry that the operator configured, its origin is the broker's origin (ARSIA-Core.md §6.6 item 1). Per ARSIA-Routing.md §7.2."
+        }
+      ]
     },
     "jurisdiction": {
       "allOf": [

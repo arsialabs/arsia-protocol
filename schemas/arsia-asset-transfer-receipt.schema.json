@@ -83,6 +83,16 @@
       "maxLength": 512,
       "description": "Human-readable explanation of why the transfer failed. REQUIRED when status='failed'. MUST be absent when status='completed', 'pending', or 'escrowed'. Logged in the audit trail and visible to compliance officers. Per ARSIA-Assets.md §3.2.1 'failure_reason'."
     },
+    "status_url": {
+      "allOf": [
+        {
+          "$ref": "arsia-common.schema.json#/$defs/endpoint-url"
+        },
+        {
+          "description": "The status URL of the transfer (ARSIA-Core.md §8.1), at the origin of the agent that sends the receipt. MUST be present when status is 'pending' or 'escrowed' and the receipt answers the request over a transport without HTTP status semantics (runtime); absent when status is 'completed' or 'failed'. Per ARSIA-Assets.md §3.2.1 'status_url'."
+        }
+      ]
+    },
     "audit_id": {
       "allOf": [
         {
@@ -116,7 +126,8 @@
           "failure_reason"
         ],
         "properties": {
-          "settled_at": false
+          "settled_at": false,
+          "status_url": false
         }
       }
     },
@@ -133,7 +144,8 @@
       },
       "then": {
         "properties": {
-          "failure_reason": false
+          "failure_reason": false,
+          "status_url": false
         }
       }
     },

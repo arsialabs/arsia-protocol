@@ -117,6 +117,12 @@
 | ASSETS-§3.2.1-22 | 3.2.1 | MUST | sdk | behavioural_negative | failure_reason must be absent when status is completed, pending, or escrowed | arsia-asset-transfer-receipt | ATV-03, ITV-120, ITV-171 |
 | ASSETS-§3.2.1-23 | 3.2.1 | SHOULD | sdk_enabled | behavioural_positive | failure_reason should enable operator diagnosis without consulting provider logs | — | — |
 | ASSETS-§3.2.1-24 | 3.2.1 | REQUIRED | sdk | structural | audit_id field is required in AssetTransferReceipt payload.result | arsia-asset-transfer-receipt | ATV-01 |
+| ASSETS-§3.2.1-25 | 3.2.1 | MUST | sdk | behavioural_positive | The requester must verify the signature of a subsequent receipt retrieved from the status URL and its binding to the transfer: from and to the processor and the requester, original_request_id equal to the id of the original request and payment_reference equal to that of the request | — | ITV-762, INV-305 |
+| ASSETS-§3.2.1-26 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | The requester must not reject a retrieved subsequent receipt only because its ts is outside the clock-skew tolerance or its expires_at has passed | — | ITV-762 |
+| ASSETS-§3.2.1-27 | 3.2.1 | OPTIONAL | sdk | structural | status_url is optional in AssetTransferReceipt payload.result: the status URL of a transfer that has not ended | arsia-asset-transfer-receipt | ITV-753 |
+| ASSETS-§3.2.1-28 | 3.2.1 | MUST | sdk | behavioural_positive | status_url must be present when status is pending or escrowed and the receipt answers the request over a transport without HTTP status semantics | arsia-asset-transfer-receipt | ITV-753 |
+| ASSETS-§3.2.1-29 | 3.2.1 | MUST | sdk | structural | status_url must be absent when status is completed or failed | arsia-asset-transfer-receipt | INV-286 |
+| ASSETS-§3.2.1-30 | 3.2.1 | MUST | sdk | behavioural_positive | When the receipt is sent with a Location header, status_url and Location must be identical | — | — |
 | ASSETS-§3.3-01 | 3.3 | MUST | sdk | structural | AssetTransferReversal capabilities must include arsiaprotocol.assets.transfer.reverse | arsia-message | ATV-04 |
 | ASSETS-§3.3-02 | 3.3 | REQUIRED | sdk | structural | AssetTransferReversal envelope must include expires_at per ARSIA-Core §4.2.2 | arsia-message | — |
 | ASSETS-§3.3-03 | 3.3 | REQUIRED | sdk_enabled | behavioural_positive | AssetTransferReversal must include idempotency field | arsia-message | ITV-361, ITV-369 |
@@ -279,7 +285,7 @@
 | ASSETS-§6.3.2-03 | 6.3.2 | MUST | deployment | behavioural_positive | Implementations without hardware-bound keys MUST use SCA Option A | — | — |
 | ASSETS-§6.3.3-01 | 6.3.3 | MAY | sdk_enabled | behavioural_positive | Transfers qualifying for SCA exemption MAY proceed without two-party authorisation | — | — |
 | ASSETS-§6.3.3-02 | 6.3.3 | MUST | sdk | behavioural_positive | SCA exemptions MUST be recorded in audit trail with human_oversight_status not_required | — | — |
-| ASSETS-§7-01 | 7 | MUST | sdk | behavioural_positive | Conformant implementations MUST pass all eight Assets conformance tests | — | — |
+| ASSETS-§7-01 | 7 | MUST | sdk | behavioural_positive | Conformant implementations MUST pass all nine Assets conformance tests | — | — |
 | ASSETS-§7-02 | 7 | MAY | sdk_enabled | informational | Rejected request MAY generate an audit record (successful transfer audit is not generated) | — | — |
 | ASSETS-§7-03 | 7 | MAY | sdk | informational | Duplicate response MAY have a different envelope id and ts than the original | — | ITV-403 |
 | ASSETS-§7-04 | 7 | MUST | sdk | behavioural_positive | Duplicate response payload.result content MUST be identical to the original response | — | ITV-403 |
@@ -292,11 +298,11 @@ Generated: 2026-07-29
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 280 |
-| Schema ≠ — | 138 |
-| Vector ≠ — | 151 |
-| Both ≠ — | 110 |
-| Both = — (gaps) | 101 |
+| Total requirements | 286 |
+| Schema ≠ — | 141 |
+| Vector ≠ — | 156 |
+| Both ≠ — | 113 |
+| Both = — (gaps) | 102 |
 
 ### Per-section breakdown
 
@@ -304,7 +310,7 @@ Generated: 2026-07-29
 |---|-------|-----------|-----------|---------|---------|
 | 1 | 9 | 5 | 3 | 3 | 4 |
 | 2 | 25 | 18 | 19 | 17 | 5 |
-| 3 | 105 | 71 | 67 | 47 | 14 |
+| 3 | 111 | 74 | 72 | 50 | 15 |
 | 4 | 49 | 16 | 27 | 16 | 22 |
 | 5 | 36 | 6 | 11 | 6 | 25 |
 | 6 | 51 | 22 | 22 | 21 | 28 |
@@ -326,3 +332,4 @@ Generated: 2026-07-29
 | escrow taxonomy: 2 terminal states; record base field names | §4.2, §4.3 | audit-record | — |
 | ICT incident candidate (renamed, trigger reworded) | §6.2.2 | arsia-dora-incident (payload arsiaprotocol.ict/incident) | renamed vectors |
 | PSD2/SCA claims qualified | §5.2, §6.3 | — | — |
+| subsequent receipt retrievable from the status URL as the terminal envelope; status_url on pending and escrowed receipts | §3.2.1 | asset-transfer-receipt | ITV-753, ITV-762, INV-286, INV-305, INV-320 |

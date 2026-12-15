@@ -197,7 +197,8 @@ fastest path for message delivery.
    operational parameters.
 
 2. **Inbox extraction.** The sender extracts the `inbox` field from the discovery
-   response. This is the absolute URL to which the message will be delivered.
+   response. This is the absolute URL to which the message will be delivered. The sender
+   uses it only at the origin it resolved for the recipient (ARSIA-Core.md §6.6 item 6).
 
 3. **Message signing.** The sender constructs the ARSIA message envelope and signs it
    using its Ed25519 private key, following the signing procedure defined in
@@ -674,13 +675,19 @@ Location: https://{host}/v1/arsia/status/{message-id}
 Retry-After: 5
 Content-Type: application/arsia+json; v=2
 
-{ARSIA response envelope with intent "pending_approval" or receipt}
+{optional ARSIA envelope}
 ```
 
-The `Location` header provides a URL where the sender can poll for the eventual
-response. The `Retry-After` header indicates the suggested interval (in seconds)
-between polling attempts. The response body MAY contain an ARSIA envelope with
-`intent` set to `"pending_approval"` or a receipt payload.
+The `Location` header carries the status URL: an endpoint URL at the origin of the
+responding agent (ARSIA-Core.md §6.6), where the sender polls for the eventual response.
+The path shown is an example; this specification does not fix it. The `Retry-After`
+header indicates the suggested interval (in seconds) between polling attempts.
+
+The response body MAY contain one ARSIA envelope: the `accepted` acknowledgment
+(ARSIA-Actions.md §4.3), a `pending_approval` (ARSIA-Actions.md §3.2), the first receipt
+of a transfer that has not ended (ARSIA-Assets.md §3.2.1), or a relay receipt (§2.3.3).
+None of them is the terminal envelope, which the status endpoint returns in one of the
+two forms of ARSIA-Core.md §8.1.
 
 **Error responses:**
 
@@ -693,14 +700,16 @@ defined in ARSIA-Core.md §11.2:
 | `unauthorized`        | 401         | Invalid token or failed signature.       |
 | `forbidden`           | 403         | Insufficient capabilities.               |
 | `not_found`           | 404         | Target agent or resource not found.      |
-| `conflict`            | 409         | Idempotency key collision.               |
+| `conflict`            | 409         | Idempotency key collision or state conflict. |
 | `payload_too_large`   | 413         | Message exceeds size limit.              |
 | `rate_limited`        | 429         | Rate limit exceeded.                     |
 | `internal_error`      | 500         | Unexpected server error.                 |
 | `not_implemented`     | 501         | Unsupported feature or version.          |
 | `service_unavailable` | 503         | Temporary unavailability.                |
 
-The response body MUST be a valid ARSIA error envelope (ARSIA-Core.md §11.1).
+The response body MUST be a valid ARSIA error envelope (ARSIA-Core.md §11.1). An `error`
+that is the terminal envelope of an asynchronous operation is returned with HTTP 200,
+whatever its code (ARSIA-Core.md §8.1, §10.3).
 
 #### 2.1.3 TLS Requirements
 
@@ -758,7 +767,9 @@ mechanisms operate at different layers and serve complementary purposes.
 Implementations MUST NOT accept plaintext HTTP connections (i.e., connections without
 TLS) for any ARSIA endpoint. Attempts to connect via plaintext HTTP MUST be refused.
 Implementations SHOULD respond with HTTP 301 (Moved Permanently) redirecting to the
-HTTPS equivalent, but MAY also simply close the connection.
+HTTPS equivalent, but MAY also simply close the connection. That response only informs a
+misconfigured client: a conformant sender sends no plaintext request and follows no
+redirect (ARSIA-Core.md §8.4).
 
 #### 2.1.4 HTTP/2 Protocol Requirements
 
@@ -1109,7 +1120,7 @@ the broker without alteration.
 If the recipient responds asynchronously (HTTP 202) or the broker itself processes the
 relay asynchronously, the broker returns a relay receipt to the sender:
 
-<!-- example: arsia-message.schema.json; template=/id,/ts,/from,/to,/correlation_id,/root_request_id; partial=/security -->
+<!-- example: arsia-message.schema.json; template=/id,/ts,/from,/to,/correlation_id,/root_request_id,/payload/result/recipient_status_url; partial=/security -->
 ```json
 {
   "v": "2.0",
@@ -1130,6 +1141,13 @@ relay asynchronously, the broker returns a relay receipt to the sender:
   }
 }
 ```
+
+**Recipient status URL.** When the recipient's 202 response carries `Location`, the
+broker MUST copy its value unmodified to `recipient_status_url`; otherwise the member is
+absent. The URL belongs to the recipient, not to the broker: the sender uses it only at
+the origin it resolved for the recipient (ARSIA-Core.md §8.4). The member does not
+authorise the sender to retrieve the result directly from the recipient: the residency
+requirements of §1.2.2 continue to apply.
 
 **Relay identifier.** `relay_id` identifies the relay operation in the receipts and
 errors that the broker sends to the sender (this section, §2.3.4, §7.3), including
@@ -1307,7 +1325,9 @@ The sender MUST follow this procedure when implementing at-least-once delivery:
    an HTTP 409 `conflict` response that carries a `Retry-After` header indicating
    that the idempotent request is still in progress (ARSIA-Core.md §10.3) is not a
    permanent failure — the sender SHOULD resend the identical message (step 6) after
-   the indicated delay.
+   the indicated delay. In answer to a repetition, a 409 `conflict` without
+   that header ends the retries and leaves the outcome of the operation unknown
+   (ARSIA-Core.md §8.4 rule 5).
 4. If the response is HTTP 429 (rate limited): wait for the duration specified in the
    `Retry-After` header (or `payload.error.details.retry_after_seconds`, or 60 seconds
    as fallback). Then retry.
@@ -2053,7 +2073,7 @@ eligible broker:
 | Field               | Type    | Required    | Description                              |
 |--------------------|---------|-------------|------------------------------------------|
 | `agent_id`         | string  | REQUIRED    | The broker's agent identifier (ARSIA-Core.md §3). |
-| `inbox`            | string  | REQUIRED    | The absolute URL of the broker's inbox endpoint. |
+| `inbox`            | string  | REQUIRED    | The absolute URL of the broker's inbox endpoint: an endpoint URL (ARSIA-Core.md §6.6). |
 | `jurisdiction`     | string  | REQUIRED    | ISO 3166-1 alpha-2 code of the broker's physical location. |
 | `residency_zones`  | array   | REQUIRED    | Array of zone codes this broker serves (e.g., `["EU"]`, `["PT", "EU"]`). |
 | `capacity`         | object  | OPTIONAL    | Capacity information for load-based broker selection. |
@@ -2082,6 +2102,17 @@ The broker discovery endpoint MAY be served by any of the following:
 > `/.well-known/arsia/brokers` as a default discovery endpoint. Static configuration,
 > DNS-based service discovery, and operator-provisioned registries are equally valid
 > approaches.
+
+**Origin of the brokers listed:**
+
+A registry that the sender's operator configured has authority for the brokers it lists
+(ARSIA-Core.md §6.6 item 6): the origin of a broker is that of the `inbox` of its entry. A
+list served by any other party, the recipient included, establishes no origin. The sender
+MUST NOT send a message to a broker of such a list unless the agent directory or a
+configured registry establishes the origin of that broker and the `inbox` is at that
+origin. A broker for which the agent directory and the configured registries give different
+origins is not eligible while they differ; the sender can select another broker that is
+(§1.4). If no broker remains, no eligible broker is available (§1.2.2).
 
 **Caching:**
 
@@ -2520,6 +2551,17 @@ tests at the applicable conformance level.
 | **action**        | The broker forwards the message with A's proof; B answers with a DPoP nonce challenge. A retries with a new `ARSIA-Recipient-DPoP` proof carrying the nonce. |
 | **expected**      | A receives `service_unavailable` whose details carry `reason: "recipient_dpop_nonce"`, `dpop_nonce` equal to B's `DPoP-Nonce` value and `dpop_nonce_htu` equal to B's inbox URL (§2.3.3). The broker's `broker_relay` record for the first attempt has `forwarding_result: "failure"` and the three forwarding fields. The retry is delivered, and its record has `forwarding_result: "success"` with a new `attestation_id`. |
 
+### ROUTING-13: Destination, address and redirect of an outbound request
+
+| Field             | Value                                                          |
+|-------------------|----------------------------------------------------------------|
+| **test_id**       | `ROUTING-13`                                                   |
+| **description**   | Verify that an agent sends requests only to permitted destinations and addresses, and follows no redirect |
+| **conformance**   | Core                                                           |
+| **preconditions** | Agent A has resolved the origin of Agent B. (a) B's discovery document declares an `inbox` at another origin. (b) B answers the message with 202 and a `Location` at another origin. (c) B answers the message with 307 and a `Location` at another origin. (d) B's host name resolves to an address that is not globally reachable, which A's operator has not authorised for B's origin. (e) As (d), but the operator has authorised it. |
+| **action**        | Agent A discovers Agent B, sends it a message and, after a 202, polls the status URL. |
+| **expected**      | (a) Only the discovery request leaves A: neither the message nor the token is sent. (b) The message is delivered and no request is sent to the `Location`; A treats the outcome as unknown. (c) The message is sent once, to B's inbox, and neither it nor the token is sent to the other URL. (d) A opens no connection to the address. (e) The message is delivered. (ARSIA-Core.md §6.6, §8.4) |
+
 ---
 
 ## 9. References
@@ -2530,9 +2572,10 @@ tests at the applicable conformance level.
   §3 (Agent Identifier Format), §4 (Message Envelope), §4.3.6 (Compliance Metadata),
   §5 (Message Security), §5.1 (Digital Signatures), §5.2 (Signature Verification),
   §6 (Authorization), §6.2 (Token Request), §6.3 (Token Presentation),
-  §6.4 (Capability Enforcement), §7 (Discovery), §7.1 (Discovery Endpoint),
-  §7.3 (JWKS Endpoint), §7.4 (Version Negotiation), §8 (Transport Bindings),
-  §8.1 (HTTP/2), §8.2 (WebSocket), §8.3 (Request/Response Timing),
+  §6.4 (Capability Enforcement), §6.6 (Agent Identifier Resolution), §7 (Discovery),
+  §7.1 (Discovery Endpoint), §7.3 (JWKS Endpoint), §7.4 (Version Negotiation),
+  §8 (Transport Bindings), §8.1 (HTTP/2), §8.2 (WebSocket), §8.3 (Request/Response
+  Timing), §8.4 (Outbound Requests),
   §9 (Routing and Brokers), §9.1 (Direct Routing), §9.2 (Brokered Routing),
   §9.3 (Routing Topology), §9.4 (Topology Determination Procedure),
   §10 (Idempotency), §10.1 (Idempotency Key Semantics),

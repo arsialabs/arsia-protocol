@@ -293,9 +293,12 @@
 | ACT-§4.3-04 | 4.3 | SHOULD | sdk_enabled | behavioural_positive | Agent SHOULD attempt rollback of partial side effects on timeout for reversible actions | — | — |
 | ACT-§4.3-05 | 4.3 | MUST | sdk | behavioural_positive | Agent MUST document partial execution in the audit record when rollback of timed-out side effects is not possible | arsia-audit-record | ITV-337 |
 | ACT-§4.3-06 | 4.3 | SHOULD | sdk_enabled | procedural | Long-running actions exceeding max_execution_ms SHOULD use the asynchronous execution pattern | arsia-message | — |
-| ACT-§4.3-07 | 4.3 | MUST | sdk | structural | Asynchronous status polling status field MUST be one of "running", "completed", or "failed" | arsia-message | — |
-| ACT-§4.3-08 | 4.3 | MUST | sdk | behavioural_positive | The retriever of a terminal result MUST verify its signature and its binding to the execution | — | ITV-665, ITV-666 |
-| ACT-§4.3-09 | 4.3 | MUST_NOT | sdk | behavioural_negative | The retriever MUST NOT reject a retrieved terminal result only because its ts lies outside the clock-skew tolerance | — | ITV-665, ITV-666 |
+| ACT-§4.3-07 | 4.3 | MUST | sdk | structural | Asynchronous status polling status field MUST be one of "running", "completed", or "failed" | arsia-message | ITV-749, ITV-750, ITV-751 |
+| ACT-§4.3-08 | 4.3 | MUST | sdk | behavioural_positive | The retriever of a terminal envelope MUST verify its signature, whatever its intent, and its binding to the execution — from, to, correlation_id and root_request_id — in the envelope form and in the object form | — | ITV-665, ITV-666, ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, INV-302, INV-303, INV-323 |
+| ACT-§4.3-09 | 4.3 | MUST_NOT | sdk | behavioural_negative | The retriever MUST NOT reject a retrieved terminal result only because its ts lies outside the clock-skew tolerance | — | ITV-665, ITV-666, ITV-754, ITV-755 |
+| ACT-§4.3-10 | 4.3 | MUST | sdk | structural | A status object with status completed or failed MUST include result_url, an endpoint URL at the origin of the status URL that returned it | arsia-message | ITV-750, ITV-751, INV-280, INV-281 |
+| ACT-§4.3-11 | 4.3 | MUST_NOT | sdk | behavioural_negative | The retriever MUST NOT take as the terminal result an envelope that is not a terminal envelope (Core §8.1), nor a response to an action without payload.obligation_resolution (Core §4.4.8) | — | INV-319, INV-320, INV-321, INV-322, INV-330 |
+| ACT-§4.3-12 | 4.3 | MUST | sdk | structural | A response whose payload.result carries status accepted is the asynchronous acknowledgment and MUST carry status_url | arsia-message | ITV-748, INV-329 |
 | ACT-§4.4-01 | 4.4 | MUST | deployment | behavioural_positive | Actions MUST be executed with isolation guarantees commensurate with their risk level | — | — |
 | ACT-§4.4-02 | 4.4 | SHOULD | deployment | behavioural_positive | Risk 0-4 actions SHOULD use an isolated execution context (separate process or container) | — | — |
 | ACT-§4.4-03 | 4.4 | SHOULD | deployment | behavioural_positive | Risk 0-4 actions SHOULD have filesystem access limited to the designated working directory | — | — |
@@ -371,10 +374,10 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 359 |
-| Schema ≠ — | 168 |
-| Vector ≠ — | 153 |
-| Both ≠ — | 80 |
+| Total requirements | 362 |
+| Schema ≠ — | 170 |
+| Vector ≠ — | 157 |
+| Both ≠ — | 83 |
 | Both = — (gaps) | 118 |
 
 ### Per-section breakdown
@@ -384,7 +387,7 @@ Generated: 2026-07-22
 | 1 | 72 | 21 | 26 | 8 | 33 |
 | 2 | 82 | 48 | 28 | 19 | 25 |
 | 3 | 113 | 56 | 74 | 38 | 21 |
-| 4 | 55 | 17 | 15 | 8 | 31 |
+| 4 | 58 | 19 | 19 | 11 | 31 |
 | 5 | 28 | 18 | 7 | 5 | 8 |
 | 6 | 9 | 8 | 3 | 2 | 0 |
 
@@ -402,3 +405,4 @@ Generated: 2026-07-22
 | async: one mechanism, two surfaces (202+Location ≡ status_url) | §4.3 | — | — |
 | risk-level retention-floor claim removed | §3.5 | — | — |
 | approval_decision verification in one order for approved and denied (signature, token, authority, binding incl. approver_id, deadline); deadline on the receipt instant without skew; rejected decisions logged as decision_rejected and never admitted; Path 3 only while pending | §3.2-§3.6, §3.9.3, state machine | audit-record | ITV-694..696, ITV-705..708, INV-126..140, INV-152..157 |
+| one contract for the status endpoint; result_url on completed and failed; verification of the retrieved envelope in both forms | §3.9.2, §4.3 | arsia-message async-acknowledgment, long-running-status | ITV-748..751, ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, INV-280, INV-281, INV-302, INV-303, INV-319, INV-322, INV-323, INV-325, INV-329, INV-330 |
