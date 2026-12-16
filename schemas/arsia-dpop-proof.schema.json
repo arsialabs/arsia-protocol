@@ -18,13 +18,16 @@
     },
     "htm": {
       "type": "string",
-      "const": "POST",
-      "description": "HTTP method of the request. ARSIA requires POST for all inbox deliveries. ARSIA-Identity.md §3.3 check 8, ARSIA-Core.md §8.1."
+      "enum": [
+        "GET",
+        "POST"
+      ],
+      "description": "HTTP method of the request that carries the proof, compared with case: POST for the delivery of a message (ARSIA-Core.md §8.1), GET for a request without an envelope (ARSIA-Core.md §6.7). That the value is the method of the request is checked at runtime. ARSIA-Identity.md §3.3 check 8."
     },
     "htu": {
       "type": "string",
       "format": "uri",
-      "description": "HTTP URI of the target inbox endpoint. MUST match the request URI, ignoring query and fragment. ARSIA-Identity.md §3.3 check 9."
+      "description": "HTTP target URI of the request that carries the proof, without query and fragment: the inbox for the delivery of a message, or the resource requested for a request without an envelope (ARSIA-Core.md §6.7). ARSIA-Identity.md §3.3 check 9, RFC 9449 §4.2."
     },
     "iat": {
       "type": "number",

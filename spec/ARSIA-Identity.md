@@ -574,6 +574,9 @@ Payload:
 }
 ```
 
+This is the proof of a delivery to an inbox. In the proof of a request without an envelope
+(ARSIA-Core.md §6.7), `htm` is `"GET"` and `htu` is the URI of the resource requested.
+
 **When a proof is required.** Whether a proof is required follows from the access
 token, not from the scheme the sender chose. A receiving agent MUST treat an access
 token bound to a key — one that carries `cnf.jkt` — as DPoP-bound: it MUST verify a
@@ -607,8 +610,10 @@ restriction of this protocol that RFC 9449 leaves to deployments.
 6. The JWT signature verifies with the public key in the `jwk` header parameter.
 7. The `jwk` header parameter does not contain a private key; an Ed25519 `jwk` carries
    no `d` member.
-8. `htm` matches the HTTP method of the request. *ARSIA profile:* inbox delivery uses
-   `POST` (ARSIA-Core.md §8.1), so `htm` is `"POST"`.
+8. `htm` equals the HTTP method of the request, compared with case. *ARSIA profile:* the
+   methods are `POST`, for the delivery of a message (ARSIA-Core.md §8.1), and `GET`, for
+   the requests without an envelope of ARSIA-Core.md §6.7. A proof made for one of them
+   does not pass for the other.
 9. `htu` matches the HTTP URI of the request in which the proof was received, ignoring
    any query and fragment parts; the receiving agent SHOULD apply syntax-based and
    scheme-based normalisation ([RFC 3986] §6.2.2, §6.2.3) before comparing. In brokered
@@ -634,7 +639,9 @@ request that passes every check not concerning the nonce, but carries no `nonce`
 or a `nonce` the agent does not accept, MUST be answered with the nonce challenge
 below, not with a generic `"unauthorized"`. This holds whichever check detects it
 (check 3 or check 10) and includes the first request, before any nonce has been
-provided ([RFC 9449] §9).
+provided ([RFC 9449] §9). For a request without an envelope, every rejection of this
+section is the HTTP 401 response of ARSIA-Core.md §6.7 item 5, which carries no ARSIA error
+code.
 
 **Single-use `jti` (ARSIA requirement).** [RFC 9449] §11.1 permits deployments that do
 not track `jti`; the ARSIA profile does not:
@@ -648,7 +655,10 @@ not track `jti`; the ARSIA profile does not:
   and fragment: varying the query or fragment does not create a separate scope in which
   the same `jti` could be accepted again.
 - A `jti` MUST remain recorded for as long as a proof carrying it could still pass
-  check 11 — at least until `iat` + S on the receiving agent's clock. A fixed period
+  check 11 — at least until `iat` + S on the receiving agent's clock. When requests to
+  one target URI can have different tolerances — messages under different compliance
+  profiles, or operations that the query identifies (ARSIA-Core.md §6.7) — S is here the
+  largest of them. A fixed period
   counted from the first receipt does not suffice: a proof whose `iat` is ahead of the
   receiving agent's clock remains acceptable for up to 2·S after its first receipt.
 - The receiving agent MAY record a hash of the `jti` instead of its value
@@ -672,7 +682,9 @@ nonce challenge or a relay failure — MUST present a new DPoP proof, with a new
 and a current `iat`; it MAY retransmit the envelope unchanged, keeping its `id` and
 `idempotency.key` (ARSIA-Core.md §10). A DPoP proof is not part of the envelope and
 does not affect its idempotency. ([RFC 9449] §7.3 recommends a unique proof on retries;
-under the single-use rule above, a re-sent proof is rejected.)
+under the single-use rule above, a re-sent proof is rejected.) The same holds for a
+request without an envelope (ARSIA-Core.md §6.7): an HTTP library that repeats a `GET` by
+itself re-sends its proof, and the repetition is rejected.
 
 ---
 
@@ -857,6 +869,16 @@ tests at the applicable conformance level.
 | **preconditions** | Overlap period (24h+) has elapsed. `key1` has been removed from JWKS. Only `key2` remains. |
 | **action**      | Send a message signed with `key1`.                                |
 | **expected**    | Receiving agent fetches JWKS and finds no entry for `key1`. Message is rejected with error code `"unauthorized"`. |
+
+### IDENTITY-25: Method and target of a DPoP proof
+
+| Field           | Value                                                             |
+|-----------------|-------------------------------------------------------------------|
+| **test_id**     | `IDENTITY-25`                                                     |
+| **description** | Verify that a DPoP proof passes only for the method and the URI of the request that carries it (§3.3 checks 8, 9 and 13) |
+| **preconditions** | Agent B serves its inbox, a status URL, a result URL and the audit trail. Agent A holds a valid DPoP-bound token that ARSIA-Core.md §6.7 admits for the three resources and §6.4 for a message. |
+| **action**      | Agent A requests each resource with a proof whose `htm` is (1) `GET`, (2) `POST`, and delivers a message to the inbox with (3) a `POST` proof, (4) a `GET` proof. (5) It requests the result URL with a new proof made for the status URL. (6) It repeats an accepted audit query, with other query parameters, with the same proof. |
+| **expected**    | (1) and (3) are accepted. (2), (5) and (6) receive HTTP 401 without an ARSIA envelope. (4) is rejected with error code `"unauthorized"`. |
 
 ### IDENTITY-23: DPoP single-use `jti` and nonce challenge
 
@@ -1513,9 +1535,33 @@ The `status` field MUST be one of `"pass"`, `"fail"`, or `"skip"`. A check MAY b
 only when its preconditions are not met (e.g., CHECK-04 when the agent exposes no audit
 endpoint).
 
+**Probe tokens.** The gateway MUST present a *probe token* in the messages of CHECK-01 and
+CHECK-03, in the audit queries of CHECK-04 and in those of Phase 4 (§7.5). A probe token
+is not the token of §9.1, which does not exist yet: its `sub` is the gateway's agent-id
+and its `aud` the external agent's agent-id, and it is issued by an Authorization Server
+that the external agent's issuer trust configuration accepts for that audience
+(ARSIA-Core.md §6.5). Establishing that trust is a precondition of onboarding, provisioned
+out-of-band as §6.5 requires; the gateway gains no trust from the onboarding itself, and
+the external agent validates a probe token like any other token. Its `scope` MUST contain
+only the capabilities that the request needs:
+
+| Request                          | `scope` of the probe token                             |
+|----------------------------------|--------------------------------------------------------|
+| The message of CHECK-01          | The `capabilities` of that message, e.g. `arsiaprotocol.echo` |
+| The message of CHECK-03          | The probed capability, with the `arsia_oversight` claim stated there |
+| The audit queries of CHECK-04 and of Phase 4 | `arsiaprotocol.audit.read`                 |
+
+Taking part in the onboarding gives the gateway no permission over the audit trail of the
+external agent: a token with that scope is issued under the policy of the Authorization
+Server, as for any other agent, and the restrictions of ARSIA-State.md §7.4 apply to it. A
+probe token bound to a key is presented with a proof (§3.3). A nonce challenge is not a
+rejection: the gateway repeats the request with a new proof that carries the nonce before
+it concludes anything about the check.
+
 **CHECK-01 — Envelope validity.** The gateway sends a `request` message to the external
-agent with a known payload type (e.g., `"arsiaprotocol.echo"`, which every agent at the
-Core conformance level supports, ARSIA-Actions.md §1.4) and verifies the response:
+agent, with a probe token and a known payload type (e.g., `"arsiaprotocol.echo"`, which
+every agent at the Core conformance level supports, ARSIA-Actions.md §1.4) and verifies
+the response:
 
 - The response MUST have `intent` set to `"response"`.
 - The response MUST have `correlation_id` set to the request's `id`.
@@ -1538,21 +1584,14 @@ ARSIA-Identity.md §3.1:
 If verification fails, the check fails.
 
 **CHECK-03 — Human oversight compliance.** The gateway sends a `request` message for a
-capability that the gateway's policy marks as `oversight_required`, presenting a
-**probe token**. The probe token is not the token of §9.1, which does not exist yet in
-Phase 2: its `sub` is the gateway's agent-id and its `aud` the external agent's
-agent-id; its `scope` contains the probed capability; its `arsia_oversight` claim
-(ARSIA-Core.md §6.1) lists that capability with the identification of the gateway's
-policy (§8.1); and it is issued by an Authorization Server that the external agent's
-issuer trust configuration accepts for that audience (ARSIA-Core.md §6.5).
-Establishing that trust is a precondition of onboarding, provisioned out-of-band as
-§6.5 requires; the gateway gains no trust from the onboarding itself, and the
-external agent validates the probe token like any other token. If the external agent
-rejects the probe with `unauthorized`, the check fails and its `details` record that
-the probe credential was rejected. The external agent MUST respond with a
-`pending_approval` message (ARSIA-Actions.md §3.2), NOT with a direct `response`. This
-verifies that the agent resolves the policy requirement and implements the human
-oversight signaling of ARSIA-Actions.md §3.
+capability that the gateway's policy marks as `oversight_required`, presenting a probe
+token (above) whose `scope` contains the probed capability and whose `arsia_oversight`
+claim (ARSIA-Core.md §6.1) lists that capability with the identification of the
+gateway's policy (§8.1). If the external agent rejects the probe with `unauthorized`,
+the check fails and its `details` record that the probe credential was rejected. The
+external agent MUST respond with a `pending_approval` message (ARSIA-Actions.md §3.2),
+NOT with a direct `response`. This verifies that the agent resolves the policy
+requirement and implements the human oversight signaling of ARSIA-Actions.md §3.
 
 - The `pending_approval` message MUST have `intent` set to `"pending_approval"`.
 - The `correlation_id` MUST match the request's `id`.
@@ -1567,7 +1606,9 @@ fails. This indicates the agent executes without waiting for human approval on a
 that require oversight.
 
 **CHECK-04 — Audit trail format.** The gateway fetches
-`GET {agent_base_url}/.well-known/arsia/audit` (ARSIA-State.md §7.4) and verifies:
+`GET {agent_base_url}/.well-known/arsia/audit` (ARSIA-State.md §7.4) with a probe token,
+under the rules of ARSIA-Core.md §6.7, which also apply to the chain queries below, and
+verifies:
 
 - The response MUST be the JSON object defined in ARSIA-State.md §7.4, whose
   `records` array contains the audit records (alongside `total`, `has_more`, and,
@@ -1579,19 +1620,40 @@ that require oversight.
   `retention_source`, `processed_at`, `retained_until`, `operator_id`, and the chain
   fields `hash_chain`, `chain_id`, `chain_seq`, `chain_format` (ARSIA-State.md §7.2,
   REQUIRED at the Compliance and Full conformance levels).
-- For each `chain_id` present in the response, the gateway MUST retrieve that chain
-  (`chain_id` query, ARSIA-State.md §7.4) and verify it per ARSIA-State.md §7.2.
-  Holding no independently obtained head, the check establishes the chain's internal
+- For each `chain_id` present in the response, the gateway MUST retrieve that chain, in
+  all its pages (`chain_id` query, ARSIA-State.md §7.4), and verify it per ARSIA-State.md
+  §7.2. Holding no independently obtained head, the check establishes the chain's internal
   consistency; any rejection condition of §7.2 fails the check.
+
+  The gateway follows `next_cursor` with `after_chain_seq` while `has_more` is `true`.
+  `next_cursor` is REQUIRED in a page whose `has_more` is `true`; its absence from the last
+  page is legitimate. The chain is retrieved whole only when all of these conditions hold,
+  and the check fails otherwise:
+
+  - every page is obtained, and none is refused;
+  - while `has_more` is `true`, `next_cursor` is the `chain_seq` of the last entry of the
+    page, and it advances from each page to the next;
+  - every page has a `total` that is a non-negative integer, and no page has a `total` lower
+    than that of an earlier one. A chain is append-only, and a deleted record keeps its
+    position as a tombstone (ARSIA-State.md §7.2);
+  - the entries obtained up to a page are fewer than its `total` while `has_more` is `true`,
+    and as many as its `total` in the last page.
+
+  A chain can grow while it is read, so a later page can have a higher `total`.
+
 - Records MUST use `payload_hash` (a hash of the payload), NOT the raw payload content.
   This satisfies ARSIA-State.md §7.1 immutability requirements.
 
-If the endpoint is not available (HTTP 404), this check is marked as `"skip"` — the audit
-trail endpoint is RECOMMENDED but not REQUIRED at Core Conformance level
-(ARSIA-Core.md §12.1). When the endpoint is served at Core Conformance level, its
-records SHOULD carry the hash chain of ARSIA-State.md §7.2; at the Compliance and Full
-levels they MUST. If the endpoint returns data that does not conform, the check
-fails.
+If the agent does not serve the endpoint (HTTP 404), this check is marked as `"skip"`
+when the endpoint is optional for that agent: the audit trail endpoint is RECOMMENDED
+but not REQUIRED at Core Conformance level (ARSIA-Core.md §12.1). For an agent that
+claims the Compliance or the Full level, which MUST serve it (ARSIA-State.md §7.4), the
+check fails. If the agent refuses the first query or a chain query, for any page of it
+(HTTP 401 or 403), the check fails and its `details` record that the probe credential
+was refused; a nonce challenge is answered first, as stated above. When the endpoint is
+served at Core Conformance level, its records SHOULD carry the hash chain of
+ARSIA-State.md §7.2; at the Compliance and Full levels they MUST. If the endpoint
+returns data that does not conform, the check fails.
 
 **CHECK-05 — Authenticated context.** The gateway verifies the context prepared in
 Phase 1, Step 7:
@@ -1606,8 +1668,10 @@ Phase 1, Step 7:
   the check.
 
 CHECK-05 applies to every external agent. It checks no token and no onboarding
-decision: neither exists in Phase 2. It verifies the context that Phase 5 will bind; it
-does not verify the agent's future conduct. If any condition fails, the check fails.
+decision: in Phase 2 neither the decision nor the token of §9.1 exists yet, and the probe
+tokens (above) are not bound to the context. It verifies the context that Phase 5 will
+bind; it does not verify the agent's future conduct. If any condition fails, the check
+fails.
 
 **Aggregate result.** ALL checks with status `"pass"` or `"skip"` MUST be achieved for
 Phase 2 to pass. If any check has status `"fail"`, the gateway MUST deny onboarding with
@@ -1666,7 +1730,10 @@ The gateway MUST record:
 
 - **`earliest_audit_record`** — The `processed_at` timestamp of the earliest audit record
   returned by the agent's audit endpoint (`/.well-known/arsia/audit`), if available. This
-  establishes the earliest known operational activity of the agent.
+  establishes the earliest known operational activity of the agent. The gateway queries
+  the endpoint with a probe token (§7.3), under the rules of ARSIA-Core.md §6.7. The field
+  is absent when the query does not give the evidence: the agent does not serve the
+  endpoint, refuses the query after a nonce challenge was answered, or returns no record.
 
 - **`provenance_verified`** — Set to `true` if both `identity_created_at` and
   `earliest_audit_record` are present, are valid RFC 3339 timestamps, and
@@ -1824,14 +1891,34 @@ the token is valid and returns the associated scope (effective capabilities). If
 token is invalid, expired, or revoked, the router MUST reject the message with error code
 `"unauthorized"` (ARSIA-Core.md §11.2).
 
+**Requests without an envelope.** The external agent retrieves from the router the status
+and result URLs of the messages that it addressed to the router, with a token whose `aud`
+is the router (§9.1). ARSIA-Core.md §6.7 applies to each request. Of the rules of this
+section, the router applies those that concern the token and its context, and not those that
+concern a message:
+
+| Rule                          | Request without an envelope                                       |
+|-------------------------------|-------------------------------------------------------------------|
+| Token verification, revocation included | Applies                                                 |
+| Authenticated context         | Applies: the context is the one bound to the token, its `agent_id` is the token's subject, and it is usable. There is no `from` to compare: ARSIA-Core.md §6.7 item 2 compares the subject with the requester of the operation |
+| Oversight-required capabilities | The verification of the token's `arsia_oversight` claim applies |
+| DPoP binding                  | Applies, with the method and the URI of the request (§3.3)        |
+| Capability enforcement        | Replaced by ARSIA-Core.md §6.7 item 2: the scope satisfies the `capabilities` of the original request |
+| Obligation resolution, risk level and forwarding | Do not apply: they were decided for the original request |
+
+A token, a context or a proof that fails one of these rules is refused with HTTP 401, and a
+scope that does not satisfy the original request with HTTP 403, without an ARSIA envelope
+(ARSIA-Core.md §6.7 item 5). The retrieval of a status or a result MUST NOT cause the action
+to be executed or forwarded again.
+
 **Authenticated context.** For a valid token, the verification response MUST also return
 the `authenticated_context` bound to the token (§7.6) and the `id` of its onboarding
 decision. The router MUST verify that the context is the one bound to that token's own
 decision — its `context_sha256`, recomputed by the formula of Phase 1, Step 7, matches
 the value bound at Phase 5 — that its `agent_id` is
-both the token's subject and the message's `from`, and that it is usable (below). The
-router MUST then resolve the request's obligations per ARSIA-Core.md §4.3.10, with the
-context's facts as the `identity-record` source, **before** forwarding the request. A
+both the token's subject and the message's `from`, and that it is usable (below). For a
+message, the router MUST then resolve the request's obligations per ARSIA-Core.md §4.3.10,
+with the context's facts as the `identity-record` source, **before** forwarding the request. A
 request rejected by the resolution is not forwarded; the router answers per
 ARSIA-Core.md §4.3.10.6 and records the rejection per ARSIA-State.md §7.1. If the
 context is missing, invalid or unusable, or is bound to another agent or another
@@ -1947,16 +2034,28 @@ above. The short
 
 **Phase 5 — Token issuance.** Upon approval, the gateway issues a scoped JWT containing
 `scope: "arsiaprotocol.audit.read"`, `sub` set to the auditor's agent-id, `exp` set to
-300 seconds from issuance, and `iss` set to the gateway's agent-id. The token structure
+300 seconds from issuance, and `iss` set to the gateway's agent-id. Its `aud` is the target
+agent's agent-id, because that agent serves the audit trail and validates the token
+(ARSIA-Core.md §6.7), not the infrastructure router. For the rest, the token structure
 follows the requirements in §9.1. The gateway records an `approval_decision` audit event
 per §9.3.
 
-**Phase 6 — Audit access.** The auditor agent presents the Bearer token to the target
-agent's audit endpoint (ARSIA-State.md §7.4):
+**Phase 6 — Audit access.** The auditor agent presents the token to the target agent's
+audit endpoint (ARSIA-State.md §7.4). A token that carries no `cnf` is a Bearer token:
 
 ```
 GET /.well-known/arsia/audit?event_type=approval_decision&after=2026-04-01T00:00:00Z&before=2026-04-30T23:59:59Z&limit=100
 Authorization: Bearer <scoped-jwt>
+```
+
+A token bound to the auditor's key (`cnf.jkt`) is presented with a proof made for this
+request, whose `htm` is `GET` and whose `htu` is the URI of the endpoint without the query.
+The next page of the query needs another proof:
+
+```
+GET /.well-known/arsia/audit?event_type=approval_decision&after=2026-04-01T00:00:00Z&before=2026-04-30T23:59:59Z&limit=100
+Authorization: DPoP <scoped-jwt>
+DPoP: <proof-jwt>
 ```
 
 The target agent verifies the token, confirms that `arsiaprotocol.audit.read` is present

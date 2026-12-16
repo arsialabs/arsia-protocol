@@ -227,7 +227,7 @@
 | ASSETS-§5.1.7-02 | 5.1.7 | MAY | operational_policy | informational | arsiaprotocol.assets.audit.read: human oversight MAY be omitted (read-only access) | — | — |
 | ASSETS-§5.1.7-03 | 5.1.7 | SHOULD | deployment | behavioural_positive | Access tokens with audit.read scope SHOULD have a short lifetime | — | — |
 | ASSETS-§5.1.7-04 | 5.1.7 | RECOMMENDED | deployment | informational | Recommended maximum lifetime for audit.read access tokens is 300 seconds | — | — |
-| ASSETS-§5.1.7-05 | 5.1.7 | MUST | deployment | behavioural_positive | Receiving agent MUST enforce record-level access controls for audit.read | — | — |
+| ASSETS-§5.1.7-05 | 5.1.7 | MUST | deployment | behavioural_positive | Receiving agent MUST enforce record-level access controls for assets.audit.read, whose reach is the records with event_type asset_transfer | — | ITV-783 |
 | ASSETS-§5.1.7-06 | 5.1.7 | MAY | sdk_enabled | informational | audit.read access MAY be restricted by date range, payment_reference, or compliance profile | — | — |
 | ASSETS-§5.2-02 | 5.2 | SHOULD | sdk_enabled | procedural | Risk assessment SHOULD consider amount, asset_type, compliance profile, and operator policies | — | — |
 | ASSETS-§5.2-03 | 5.2 | MUST | sdk | behavioural_positive | pending_approval payload.args uses the canonical Actions §3.2 field set; context MUST carry a human-readable description of the transfer | arsia-message | ITV-400, ITV-401 |
@@ -300,9 +300,9 @@ Generated: 2026-07-29
 |--------|------:|
 | Total requirements | 286 |
 | Schema ≠ — | 141 |
-| Vector ≠ — | 156 |
+| Vector ≠ — | 157 |
 | Both ≠ — | 113 |
-| Both = — (gaps) | 102 |
+| Both = — (gaps) | 101 |
 
 ### Per-section breakdown
 
@@ -312,7 +312,7 @@ Generated: 2026-07-29
 | 2 | 25 | 18 | 19 | 17 | 5 |
 | 3 | 111 | 74 | 72 | 50 | 15 |
 | 4 | 49 | 16 | 27 | 16 | 22 |
-| 5 | 36 | 6 | 11 | 6 | 25 |
+| 5 | 36 | 6 | 12 | 6 | 24 |
 | 6 | 51 | 22 | 22 | 21 | 28 |
 | 7 | 4 | 0 | 2 | 0 | 2 |
 | Abstract | 1 | 0 | 0 | 0 | 1 |
@@ -333,3 +333,4 @@ Generated: 2026-07-29
 | ICT incident candidate (renamed, trigger reworded) | §6.2.2 | arsia-dora-incident (payload arsiaprotocol.ict/incident) | renamed vectors |
 | PSD2/SCA claims qualified | §5.2, §6.3 | — | — |
 | subsequent receipt retrievable from the status URL as the terminal envelope; status_url on pending and escrowed receipts | §3.2.1 | asset-transfer-receipt | ITV-753, ITV-762, INV-286, INV-305, INV-320 |
+| retrieval of a receipt authenticated under Core §6.7; assets.audit.read accepted at the audit endpoint for asset_transfer records | §3.2.1, §5.1.7 | — | ITV-783, INV-355 |

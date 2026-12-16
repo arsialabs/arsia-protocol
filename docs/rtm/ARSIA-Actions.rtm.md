@@ -41,7 +41,7 @@
 | ACT-§1.4-08 | 1.4 | MUST | external | behavioural_positive | Agents with broker.relay MUST append an audit record for every relayed message | arsia-audit-record | — |
 | ACT-§1.4-09 | 1.4 | SHOULD | deployment | behavioural_positive | Access tokens with audit.read scope SHOULD have a short lifetime (max 300s recommended) | — | — |
 | ACT-§1.4-10 | 1.4 | RECOMMENDED | sdk_enabled | informational | Recommended maximum lifetime for audit.read tokens is 300 seconds | — | — |
-| ACT-§1.4-11 | 1.4 | MUST | deployment | behavioural_positive | Receiving agent MUST enforce record-level access controls for audit.read requests | arsia-audit-record | — |
+| ACT-§1.4-11 | 1.4 | MUST | deployment | behavioural_positive | Receiving agent MUST enforce record-level access controls for audit.read requests | arsia-audit-record | INV-356 |
 | ACT-§1.4-12 | 1.4 | MAY | external | informational | audit.read access MAY be restricted to a specific time range or compliance profile | — | — |
 | ACT-§1.4-13 | 1.4 | MUST | operational_policy | behavioural_positive | arsiaprotocol.identity.admin MUST be tightly controlled to prevent identity takeover | — | — |
 | ACT-§1.4-14 | 1.4 | SHOULD | deployment | behavioural_positive | identity.admin SHOULD be restricted to infrastructure agents or human admin tools | — | — |
@@ -71,7 +71,7 @@
 | ACT-§1.4-38 | 1.4 | MAY | sdk_enabled | informational | Human oversight MAY be required for escrow cancellation | — | — |
 | ACT-§1.4-39 | 1.4 | SHOULD | deployment | behavioural_positive | Access tokens with assets.audit.read scope SHOULD have a short lifetime (max 300s) | — | — |
 | ACT-§1.4-40 | 1.4 | RECOMMENDED | sdk_enabled | informational | Recommended maximum lifetime for assets.audit.read tokens is 300 seconds | — | — |
-| ACT-§1.4-41 | 1.4 | MUST | deployment | behavioural_positive | Receiving agent MUST enforce record-level access controls for assets.audit.read | arsia-audit-record | — |
+| ACT-§1.4-41 | 1.4 | MUST | deployment | behavioural_positive | Receiving agent MUST enforce record-level access controls for assets.audit.read, whose reach is the records with event_type asset_transfer | arsia-audit-record | ITV-783 |
 | ACT-§1.4-42 | 1.4 | MAY | sdk_enabled | informational | assets.audit.read MAY be restricted to specific date range, payment reference, or profile | — | — |
 | ACT-§1.4-43 | 1.4 | SHOULD | sdk_enabled | behavioural_positive | arsiaprotocol.compliance.breach.notify SHOULD only be granted to controller-role agents | — | ITV-556, ITV-557 |
 | ACT-§1.4-44 | 1.4 | MUST | sdk | behavioural_positive | Agents with breach.notify MUST ensure breach details are transmitted only to authorised recipients | — | — |
@@ -142,12 +142,12 @@
 | ACT-§2.3-07 | 2.3 | MUST | deployment | interoperability | Action discovery endpoint MUST support filtering and pagination query parameters | arsia-action-discovery-response | — |
 | ACT-§2.3-08 | 2.3 | MUST | sdk | behavioural_positive | Discovery category filter value MUST be one of the allowed ActionDescriptor categories | arsia-action-descriptor, arsia-action-discovery-response | ITV-53 |
 | ACT-§2.3-09 | 2.3 | MUST | deployment | interoperability | Multiple discovery query parameters MUST be combined with logical AND | arsia-action-discovery-response | — |
-| ACT-§2.3-10 | 2.3 | SHOULD | deployment | behavioural_positive | Action discovery response SHOULD include Cache-Control and ETag caching headers | — | — |
+| ACT-§2.3-10 | 2.3 | SHOULD | deployment | behavioural_positive | The response of an action registry served without authentication SHOULD include Cache-Control and ETag caching headers; a registry that requires authentication is served with no-store (Core §6.7) | — | ITV-785, ITV-786 |
 | ACT-§2.3-11 | 2.3 | SHOULD | deployment | interoperability | Clients SHOULD respect action discovery caching headers | — | — |
 | ACT-§2.3-12 | 2.3 | SHOULD | deployment | interoperability | Clients SHOULD refetch action registry on not_implemented error for a known action | — | — |
-| ACT-§2.3-13 | 2.3 | SHOULD | deployment | interoperability | Action discovery endpoint SHOULD be publicly accessible without authentication | — | — |
-| ACT-§2.3-14 | 2.3 | MAY | deployment | interoperability | Action discovery endpoint MAY require authentication if operator restricts visibility | — | — |
-| ACT-§2.3-15 | 2.3 | MUST | deployment | interoperability | Authenticated discovery endpoint MUST return 401 Unauthorized for unauthenticated requests | — | ITV-299 |
+| ACT-§2.3-13 | 2.3 | SHOULD | deployment | interoperability | Action discovery endpoint SHOULD be publicly accessible without authentication | — | ITV-786 |
+| ACT-§2.3-14 | 2.3 | MAY | deployment | interoperability | Action discovery endpoint MAY require authentication if operator restricts visibility; Core §6.7 then applies to every request | — | ITV-785, INV-360 |
+| ACT-§2.3-15 | 2.3 | MUST | deployment | interoperability | Authenticated discovery endpoint MUST return 401 Unauthorized for unauthenticated requests | — | ITV-299, INV-360 |
 | ACT-§2.4-01 | 2.4 | MUST | sdk | structural | Action version strings MUST follow MAJOR.MINOR format with non-negative integers | arsia-message | — |
 | ACT-§2.4-02 | 2.4 | MUST | sdk | behavioural_positive | Implementations MUST process minor-version-bumped messages by ignoring unknown fields | — | ITV-300 |
 | ACT-§2.4-03 | 2.4 | MUST | sdk | interoperability | Major version bump MUST be treated as a new action for capability enforcement and discovery | — | ITV-301 |
@@ -376,16 +376,16 @@ Generated: 2026-07-22
 |--------|------:|
 | Total requirements | 362 |
 | Schema ≠ — | 170 |
-| Vector ≠ — | 157 |
-| Both ≠ — | 83 |
-| Both = — (gaps) | 118 |
+| Vector ≠ — | 162 |
+| Both ≠ — | 85 |
+| Both = — (gaps) | 115 |
 
 ### Per-section breakdown
 
 | § | Total | Schema ≠ — | Vector ≠ — | Both ≠ — | Both = — |
 |---|-------|-----------|-----------|---------|---------|
-| 1 | 72 | 21 | 26 | 8 | 33 |
-| 2 | 82 | 48 | 28 | 19 | 25 |
+| 1 | 72 | 21 | 28 | 10 | 33 |
+| 2 | 82 | 48 | 31 | 19 | 22 |
 | 3 | 113 | 56 | 74 | 38 | 21 |
 | 4 | 58 | 19 | 19 | 11 | 31 |
 | 5 | 28 | 18 | 7 | 5 | 8 |
@@ -406,3 +406,4 @@ Generated: 2026-07-22
 | risk-level retention-floor claim removed | §3.5 | — | — |
 | approval_decision verification in one order for approved and denied (signature, token, authority, binding incl. approver_id, deadline); deadline on the receipt instant without skew; rejected decisions logged as decision_rejected and never admitted; Path 3 only while pending | §3.2-§3.6, §3.9.3, state machine | audit-record | ITV-694..696, ITV-705..708, INV-126..140, INV-152..157 |
 | one contract for the status endpoint; result_url on completed and failed; verification of the retrieved envelope in both forms | §3.9.2, §4.3 | arsia-message async-acknowledgment, long-running-status | ITV-748..751, ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, INV-280, INV-281, INV-302, INV-303, INV-319, INV-322, INV-323, INV-325, INV-329, INV-330 |
+| retrieval and restricted action registry authenticated under Core §6.7; reach of assets.audit.read | §1.4, §2.3, §4.3 | — | ITV-777, ITV-778, ITV-783, ITV-785, ITV-786, INV-351..354, INV-360 |

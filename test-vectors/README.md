@@ -1,7 +1,7 @@
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Test Vectors
 
-1151 test vectors (525 schema-valid, 319 expected-invalid, 284 runtime-only, 23 raw parse vectors — validator classification) for
+1205 test vectors (526 schema-valid, 320 expected-invalid, 336 runtime-only, 23 raw parse vectors — validator classification) for
 validating ARSIA Protocol implementations. Vectors with a `crypto` block use real Ed25519,
 ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures, and declare the expected
 verification outcome (`crypto.expect_signature`). Signatures outside a crypto block verify with the
@@ -12,7 +12,7 @@ catalog key of their `kid` unless the vector declares a signature negative (see
 
 | File | Description |
 |------|-------------|
-| [arsia-test-vectors.json](arsia-test-vectors.json) | 1151 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
+| [arsia-test-vectors.json](arsia-test-vectors.json) | 1205 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
 | [keypairs.json](keypairs.json) | 55 test signature keypairs: 50 Ed25519, 2 ES256 (P-256), 3 RSA, and one X25519 encryption keypair in `encryption_keypairs`, declared by `use`/`kty`/`crv` and never used for signing (NOT secrets — committed intentionally). Of the 55 signing keypairs, 17 are listed under `draft-02`, 35 were imported from Draft-01.1, and 3 are listed under `generated`. The `provenance` member gives the key IDs and SHA-256 digest for each group, including the separate `encryption` group. One of the generated keys, `agent:arsialabs.demo.arbitrator#key1`, signs the dispute notification ITV-746. `agent:acme.legacy-system#rsa1024` is an RSA key of 1024 bits, deliberately below the 2048-bit minimum of Core §5.1, for the key-size negative ITV-425 only. Derivations are stated in the file |
 
 ## Vector Formats
@@ -23,8 +23,8 @@ fields of every other format, both ways:
 
 | Format | Count | Description |
 |--------|-------|-------------|
-| `message-only` | 403 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
-| `schema-ref` | 721 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
+| `message-only` | 404 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
+| `schema-ref` | 774 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
 | `hybrid` | 4 | Full message validated against a named schema. Uses `schema_ref` + `message` + `expected` fields. |
 | `raw` | 23 | Exact received bytes, checked only by the Core §5.2 pipeline steps 2–4. Uses `raw_hex` + `expected_parse` fields. |
 
@@ -48,15 +48,15 @@ itself stops the tools.
 
 | Prefix | Category | Count |
 |--------|----------|-------|
-| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 775 |
-| `INV-` | Invalid (all specs) | 338 |
+| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 797 |
+| `INV-` | Invalid (all specs) | 370 |
 | `CTV-` | Core (envelope, intents, compliance, raw parsing) | 20 |
 | `STV-` | State (operations, audit records) | 7 |
 | `ATV-` | Assets (receipts, reversals, escrow) | 6 |
 | `ACTV-` | Actions (explainability, rollback) | 3 |
 | `RTV-` | Routing (broker relay) | 2 |
 
-Next available ID: **ITV-776** / **INV-339** / **CTV-21**
+Next available ID: **ITV-798** / **INV-371** / **CTV-21**
 
 ## Runtime-Only Vectors
 
@@ -74,13 +74,13 @@ holds, not that the vector's message is accepted (the vector may be invalid for 
 reason). `token_binding` and `attestation` scenarios state the
 presented token explicitly.
 
-284 vectors have `skip_schema: true` with a corresponding `skip_reason`.
+336 vectors have `skip_schema: true` with a corresponding `skip_reason`.
 These test runtime constraints (e.g. signature verification, temporal
 checks) that cannot be validated by JSON Schema alone. A skip exempts only the
 runtime expectation: every runtime-only vector is still validated structurally
 against its schema. The `skip_reason` of each one states the runtime rule and the
 section that defines it. `scripts/validate_vectors.py` does not evaluate the runtime
-expectation: an implementation exercises it. 199 of the 284 carry a scenario with an
+expectation: an implementation exercises it. 251 of the 336 carry a scenario with an
 `input` and an `expect` in `test_metadata` (below); 69 carry no `test_metadata`.
 
 ITV-337 illustrates the structure of an audit record. It carries the `message_id` of
@@ -141,8 +141,41 @@ reversal record, the vectors of the original record and of the reversal receipt
 record must mirror, as a vector ID (`input.event`) or as an explicit payload
 (`input.event_payload`). A schema-valid vector may also carry a scenario.
 
+A `proof_presentation` scenario gives the method and the URL of a request that carries the DPoP
+proof in `data`; `expect` gives the error code and the failed check of Identity §3.3.
+
+A `protected_request` scenario states how an agent answers requests without an envelope (Core §6.7).
+It is the side of the agent that serves the resource:
+
+| Member of `input` | Content |
+|---|---|
+| `agent`, `origin` | The agent that serves the resources, and its origin |
+| `issuers` | The trusted issuers (Core §6.5): the `kid` of the key of each one in `keypairs.json`, and the audiences accepted from it |
+| `revoked` | The `jti` of the tokens that the agent knows to be revoked |
+| `nonce` | When the agent requires a nonce: those that it accepts, and the one that it gives in a challenge |
+| `operations` | For each operation: the request (`request_id`, `from`, `capabilities`), its `status_url` and `result_url`, its `state` (`running`, `ended` or `expired`; `ended_at` gives the instant at which it ends), the `form` of Core §8.1, and `clock_skew_seconds` when the profile of the request sets it |
+| `audit` | Whether the endpoint is `served`, the agents that policy admits, its `restrictions` for each agent — lists of values, or an instant in `after` and `before`, under the names of the filters of State §7.4 — and the `entries` of the audit trail, reduced to the members that the authorization, the filters and the pages read. An entry without `record_id` is a tombstone. Their chain values are not given: these scenarios do not verify a chain |
+| `actions` | Whether the action registry requires `authentication`, and the agents and capabilities that policy admits |
+| `requests` | The HTTP requests, in order: instant, method, URL and headers. A token and a proof, where a request has them, are real JWTs, signed with the keys of `keypairs.json` |
+
+`data` is the payload of one of these tokens or proofs. `expect.responses` gives the answer to each
+request: its status; what it `returns` (`status`, `result`, `records`, `actions`, or `null` for a
+refusal, whose body is never an ARSIA envelope); `cache_control`; `allow` in a 405; and, for an
+audit query, the `record_id` of each entry returned (`null` for a tombstone), `total`, `has_more` and
+`next_cursor`. `www_authenticate` gives, for each challenge of a 401, a 403 or a 404, its `scheme` and
+its `error`, which is `null` when the challenge carries none. It is not the HTTP field: the other
+parameters are not stated, and a `Bearer` challenge without `error` needs one, such as `realm`
+(RFC 6750 §3).
+
 An `outbound_request` scenario states which requests may leave an implementation (Core §6.6,
-§8.4). `input` gives a simulated network and the implementation's configuration; nothing
+§8.4). It is the side of the requester. Unless an answer of the scenario says otherwise, each `GET` of a
+protected resource (Core §6.7) is authorised, with a token and, when the token is bound, a new proof, and is listed without its
+credentials. The discovery document, the IdentityRecord, the JWKS and the other public resources need
+none. ITV-787 to ITV-789, ITV-796, ITV-797, INV-361 to INV-364, INV-368 and INV-369 state a nonce
+challenge or a refusal and what the requester does then. Headers and bodies are abbreviated: a scenario gives those that it
+uses, and an answer that omits `Cache-Control` does not say that the header is absent. In an onboarding,
+`operation.conformance_level` is the level that the external agent claims, when the meaning of a 404
+depends on it: it is context of the scenario, and not a member of the protocol. `input` gives a simulated network and the implementation's configuration; nothing
 in it is contacted:
 
 | Member of `input` | Content |

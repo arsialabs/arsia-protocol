@@ -3,7 +3,7 @@
   "$id": "https://arsiaprotocol.org/schemas/v2.0/arsia-audit-query-response.schema.json",
   "$comment": "Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda). License terms: see LICENSE.md.",
   "title": "ARSIA Audit Query Response",
-  "description": "Cursor-paginated response from the audit trail query endpoint (GET /.well-known/arsia/audit). Contains ArsiaAuditRecord objects ordered by processed_at ascending with pagination metadata; for a query with chain_id, contains that chain's entries (records and tombstones) ordered by chain_seq ascending. Defined in ARSIA-State.md §7.4. Requires arsiaprotocol.audit.read capability. The endpoint supports 12 query parameters: from_agent, to_agent, after (RFC 3339), before (RFC 3339), event_type, compliance_profile, human_oversight_status, payment_reference, limit (integer, default 100, max 1000), after_record_id (cursor-based pagination), chain_id (chain retrieval, ARSIA-State.md §7.2), after_chain_seq (integer cursor for chain queries).",
+  "description": "Cursor-paginated response from the audit trail query endpoint (GET /.well-known/arsia/audit). Contains ArsiaAuditRecord objects ordered by processed_at ascending with pagination metadata; for a query with chain_id, contains that chain's entries (records and tombstones) ordered by chain_seq ascending. Defined in ARSIA-State.md §7.4. Requires arsiaprotocol.audit.read, or arsiaprotocol.assets.audit.read, which gives access only to the records whose event_type is asset_transfer and to no chain that has another entry; records, total, has_more and next_cursor concern only the records that the request is authorised to read. The endpoint supports 12 query parameters: from_agent, to_agent, after (RFC 3339), before (RFC 3339), event_type, compliance_profile, human_oversight_status, payment_reference, limit (integer, default 100, max 1000), after_record_id (cursor-based pagination), chain_id (chain retrieval, ARSIA-State.md §7.2), after_chain_seq (integer cursor for chain queries).",
   "type": "object",
   "required": [
     "records",
@@ -37,7 +37,7 @@
     "total": {
       "type": "integer",
       "minimum": 0,
-      "description": "Total number of records matching the query filters regardless of limit. Per ARSIA-State.md §7.4."
+      "description": "Total number of authorised records matching the query filters, regardless of the limit. For a query with chain_id, the total number of entries in the chain, including tombstones. Per ARSIA-State.md §7.4."
     },
     "has_more": {
       "type": "boolean",

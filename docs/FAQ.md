@@ -183,9 +183,9 @@ Transport-layer headers are visible to intermediaries (load balancers, brokers) 
 
 This follows the standard conformance tier pattern used in protocol specifications. OPTIONAL at the protocol level means an implementation may choose not to support the feature. REQUIRED at the Full conformance tier means an implementation that claims Full conformance must support it. An implementation can be conformant at the Core tier without these features. The tiers provide a progression path: Core → Compliance → Full.
 
-### Why does ARSIA publish 1151 test vectors?
+### Why does ARSIA publish 1205 test vectors?
 
-Comprehensive test vectors enable deterministic conformance testing across languages and platforms. Each vector tests a specific constraint — valid vectors exercise real schema and protocol rules, invalid vectors verify that implementations correctly reject malformed input. A vector states the expected result for the behavior and conditions it tests (Core §12.3). 284 vectors are marked skip_schema for constraints that require runtime enforcement (cross-object validation, temporal logic, token context); the skip_reason of each one states the rule and the section that defines it. For those vectors the validator in this repository checks the structure only, and an implementer checks the expected behavior in their own implementation.
+Comprehensive test vectors enable deterministic conformance testing across languages and platforms. Each vector tests a specific constraint — valid vectors exercise real schema and protocol rules, invalid vectors verify that implementations correctly reject malformed input. A vector states the expected result for the behavior and conditions it tests (Core §12.3). 336 vectors are marked skip_schema for constraints that require runtime enforcement (cross-object validation, temporal logic, token context); the skip_reason of each one states the rule and the section that defines it. For those vectors the validator in this repository checks the structure only, and an implementer checks the expected behavior in their own implementation.
 
 ---
 

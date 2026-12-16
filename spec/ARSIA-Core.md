@@ -106,6 +106,9 @@ The licensing terms of the specification, schemas, profiles and test vectors are
    2. [Token Request (OAuth 2.0 Client Credentials)](#62-token-request-oauth-20-client-credentials)
    3. [Token Presentation](#63-token-presentation)
    4. [Capability Enforcement](#64-capability-enforcement)
+   5. [Authorization Server Trust](#65-authorization-server-trust)
+   6. [Agent Identifier Resolution](#66-agent-identifier-resolution)
+   7. [Requests without an Envelope](#67-requests-without-an-envelope)
 7. [Discovery](#7-discovery)
    1. [Discovery Endpoint](#71-discovery-endpoint)
    2. [Capability Discovery](#72-capability-discovery)
@@ -844,7 +847,7 @@ and the field is absent, the message is invalid and MUST be rejected with error 
   Rules 2 and 3 concern messages delivered to the agent. A retrieval of the persisted
   terminal result that the requester itself makes (ARSIA-Actions.md §4.3) is not a
   delivery. Each retrieval remains subject to the retriever's current authorization
-  and to the verification of the signature and of the binding to the execution.
+  (§6.7) and to the verification of the signature and of the binding to the execution.
   Repeating an authorised retrieval whose result was authenticated and bound to the
   execution returns the same envelope, makes no transition, is not a duplicate and is
   not answered with an error for being repeated.
@@ -2450,11 +2453,12 @@ DPoP: eyJ0eXAiOiJkcG9wK2p3dCIs...
    §3.3 — the checks of [RFC 9449] §4.3, among them that `ath` equals the
    base64url-encoded SHA-256 hash of the presented access token and that the key
    bound by the token's `cnf.jkt` is the proof's key, together with the restrictions
-   of the ARSIA profile (EdDSA, `htm: POST`, the acceptance window of §8.3,
-   single-use `jti`) — and MUST reject a request whose proof fails verification as
+   of the ARSIA profile (EdDSA, the methods `POST` and `GET`, the acceptance window of
+   §8.3, single-use `jti`) — and MUST reject a request whose proof fails verification as
    specified there: with error code `unauthorized`, or, under its nonce-challenge
-   exception, with the nonce challenge. A receiving agent MAY require a
-   server-provided nonce (ARSIA-Identity.md §3.3).
+   exception, with the nonce challenge. A request without an envelope is refused as §6.7
+   item 5 states. A receiving agent MAY require a server-provided nonce
+   (ARSIA-Identity.md §3.3).
 
 A receiving agent MUST NOT accept a DPoP-bound token presented under the `Bearer`
 scheme (ARSIA-Identity.md §3.3).
@@ -2527,6 +2531,8 @@ supplies to the effective obligation resolution (§4.3.10.4, step 2) one
 of the message's `capabilities` listed in the claim, before any effect of the action.
 A token that lacks the claim for a capability that the onboarding decision bound to
 it lists in `oversight_required` is handled per ARSIA-Identity.md §7.7.
+
+§6.7 states how this procedure applies to a request that carries no message.
 
 ---
 
@@ -2655,6 +2661,131 @@ WebSocket endpoint, whose scheme is `wss` (§8.2).
 This minimal mechanism is deliberately registry-based. A future revision MAY add a
 standardised DNS-based convention; any such addition will be additive and MUST NOT
 weaken requirements 2-4 and 6.
+
+### 6.7 Requests without an Envelope
+
+Some resources of this protocol are retrieved with `GET`, in a request that carries no
+ARSIA envelope. This section states how such a request is authenticated and authorised
+when the resource is protected. The protected resources are:
+
+- the status URL and the result URL of an operation (§8.1, ARSIA-Actions.md §4.3,
+  ARSIA-Assets.md §3.2.1);
+- the audit trail (ARSIA-State.md §7.4);
+- the action registry, when the operator requires authentication for it
+  (ARSIA-Actions.md §2.3).
+
+This section adds no authentication to the other documents that agents publish, such as
+those of §7.
+
+`GET` is the only method of these resources. The agent verifies the method first, and
+items 1 to 5 apply to the `GET` requests. The agent MUST answer with HTTP 405 and
+`Allow: GET` a request whose method its server recognises and implements, but the
+resource does not allow. This is a requirement of this protocol: [RFC 9110] §9.1
+recommends that answer, and [RFC 9110] §15.5.6 requires `Allow` in it. For a method that
+the server does not recognise or implement, this section adds nothing to [RFC 9110]
+§9.1, which recommends HTTP 501. Neither answer depends on the credentials or shows
+whether an operation exists. A `GET` whose proof names another method is a different
+case, which item 5 row 2 answers.
+
+An agent that serves a protected resource MUST require an access token on every `GET`
+request for it, and MUST apply items 1 to 5 to each one: the acceptance of one request
+does not authorise another.
+
+1. **Token.** The token is presented as §6.3 states. The agent validates it as §6.4
+   (steps 1 to 4) and §6.5 require, and MUST refuse a token that it knows to be revoked
+   (ARSIA-Identity.md §7.7, §9.4). There is no message with which to compare the claims:
+   `aud` MUST equal the identifier of the agent that serves the resource, and `sub`
+   identifies the requesting agent. An infrastructure router to which the original
+   request was addressed serves its status and result URLs and is their audience
+   (ARSIA-Identity.md §9.1).
+
+2. **Authorization.** The agent MUST refuse the request unless the token meets the row of
+   the resource:
+
+   | Resource                   | `sub`                                        | `scope`                                                     |
+   |----------------------------|----------------------------------------------|-------------------------------------------------------------|
+   | Status URL, result URL     | The `from` of the original request           | Satisfies every capability in the `capabilities` of the original request |
+   | Audit trail                | An agent that the operator's policy admits   | `arsiaprotocol.audit.read` or `arsiaprotocol.assets.audit.read`, each with the reach that ARSIA-State.md §7.4 states |
+   | Restricted action registry | An agent that the operator's policy admits   | This protocol requires none and defines none for it. The operator's policy can require a capability that exists for another purpose |
+
+   A scope satisfies a capability under the matching rule of ARSIA-Actions.md §1.2, with
+   its restriction on wildcards in the reserved namespace (§6.4 step 5). The query of the
+   URL never extends what the token permits.
+
+   The token need not be the one presented with the original request: any token that meets
+   this section is accepted, a renewed one included. The binding of §4.3.9 joins an
+   envelope to the token of the request that carries it, and does not apply here. A
+   capability withdrawn at the Authorization Server does not by itself invalidate a token
+   already issued: the withdrawal takes effect when that token expires, or when its
+   revocation reaches the agent.
+
+3. **Proof.** A DPoP-bound token MUST be presented with a proof made for that request,
+   which the agent verifies as ARSIA-Identity.md §3.3 requires: `htm` is `"GET"`, and
+   `htu` is the URI of the request without query and fragment. Every such request needs
+   a new proof: each poll, each page of a query, each repetition, and the retrieval from
+   a `result_url`. Only the comparison of `htu` and the scope of a `jti` leave the query
+   out: a request with another query does not make a `jti` usable again. The operation
+   requested is the one that the whole URL identifies, its query included, and it is
+   that operation that items 2, 4 and 5 concern. Because the proof does not cover the
+   query, an agent SHOULD identify the operation in the path of its status and result
+   URLs, not in their query.
+
+4. **Time.** When `sub` is the requester of the operation to which a status or result
+   URL belongs, the clock skew tolerance for the token and for the proof (§8.3) is the
+   one that applies to the original request. In every other case it is the default of
+   §8.3, unless the agent applies a stricter one: another agent does not learn from the
+   tolerance that the operation exists. These checks concern the token and the proof:
+   the `ts` and the `expires_at` of a terminal envelope that the request retrieves are
+   not part of them (§8.3).
+
+5. **Refusal.** The first row of this table that applies determines the answer:
+
+   | Row | Condition                                                                             | Answer |
+   |-----|---------------------------------------------------------------------------------------|--------|
+   | 1   | The token is missing, or is not valid under item 1                                    | 401    |
+   | 2   | The proof that the token requires is missing, or fails a check of ARSIA-Identity.md §3.3 that does not concern the nonce | 401    |
+   | 3   | Every other check of the proof passes, and the required nonce is missing or not accepted | 401 with the nonce challenge (ARSIA-Identity.md §3.3) |
+   | 4   | Status or result URL: the operation does not exist, or `sub` is not its requester     | 404    |
+   | 5   | The scope, or the operator's policy, does not permit the request                      | 403    |
+   | 6   | Status or result URL: the resource has expired                                        | 410    |
+
+   The two cases of row 4 MUST receive the same answer: the same status, the same header
+   fields and the same body, with no value that depends on whether the operation exists.
+   An agent that no longer knows who requested an expired operation answers 404. For the
+   audit trail and the action registry, 404 means that the agent does not serve the
+   endpoint, and MUST NOT be used to refuse a request.
+
+   A 401, a 403 and the 404 of row 4 MUST carry `WWW-Authenticate` with a challenge for
+   each scheme that the agent accepts. This uniform rule is a requirement of this protocol,
+   and goes beyond those on which it rests:
+
+   - [RFC 9110] §11.6.1 requires the field, with at least one challenge, in a 401, and
+     permits it in any other response;
+   - [RFC 6750] §3 requires it, for a resource that accepts bearer tokens, when the request
+     has no credentials or a token that does not enable the access to the resource. That
+     includes a 403 for the scope and an operation of another agent. It does not include an
+     operation that does not exist, for which there is no resource;
+   - [RFC 9449] §7.1 defines the challenge of the `DPoP` scheme for a 401, and permits it in
+     other responses.
+
+   The 404 for an operation that does not exist carries the field because the two cases of
+   row 4 have one answer, not because one of these specifications requires it there. When
+   the request presented a token, the challenge of its scheme carries the `error` that
+   [RFC 6750] §3.1 or [RFC 9449] §7.1 defines: in a 401, `invalid_token`,
+   `invalid_dpop_proof` or `use_dpop_nonce`; in a 403 that a token of the same agent with
+   another scope would avoid, `insufficient_scope`. Any other 403, and a 404, carry no
+   `error`. A `Bearer` challenge has at least one parameter ([RFC 6750] §3): one without
+   `error` carries another, such as `realm`.
+
+   A refusal is a transport-level response (§11.1.1) and MUST NOT be an ARSIA envelope,
+   and carries no ARSIA error code: the codes `unauthorized` and `forbidden` of §6.3,
+   §6.4 and ARSIA-Identity.md §3.3 are those of the answer to a message. It does not
+   state the outcome of an operation (§8.4 rule 5).
+
+6. **Caching.** Every response to a `GET` request for a protected resource, a refusal
+   included, and the 405 above MUST carry `Cache-Control: no-store`. The caching headers
+   of ARSIA-Actions.md §2.3 concern the action registry that is served without
+   authentication.
 
 ## 7. Discovery
 
@@ -3098,7 +3229,8 @@ Retry-After: 5
 
 The response MUST carry a `Location` header with the status URL: an endpoint URL at the
 origin of the responding agent (§6.6), in absolute form. The sender polls it for the
-eventual response, under the rules of §8.4.
+eventual response, under the rules of §8.4. Each request to the status URL, and to a
+`result_url`, is authenticated and authorised as §6.7 requires.
 
 > **Relationship to Actions §4.3 (`status_url`).** The protocol defines exactly one
 > asynchronous pattern with two equivalent surfaces: the transport surface (this
@@ -3129,7 +3261,7 @@ Some envelopes about an operation do not end it: an `accepted` acknowledgment, a
 the `conflict` with which the recipient answers a repeated request while it has no stored
 response (§10.3). None of them is a terminal envelope, in either form below.
 
-The status endpoint MUST return:
+To a request that §6.7 admits, the status endpoint MUST return:
 - HTTP 202 while the operation has not ended. The body, when present, is the status
   object of ARSIA-Actions.md §4.3 with `status` `"running"`
   (`Content-Type: application/json`).
@@ -3367,7 +3499,8 @@ it. This tolerance applies to:
   is still accepted. The `expires_at` of a subsequent receipt (ARSIA-Assets.md §3.2.1)
   limits its delivery, not its retrieval.
 - Access token `exp` and `iat` claims (§6.1) and DPoP proof `iat` (§6.3): Token and
-  proof validation apply the same tolerance.
+  proof validation apply the same tolerance. For a request without an envelope, §6.7
+  item 4 states which tolerance that is.
 
 When a compliance profile specifies `clock_skew_seconds`, the profile-specific tolerance
 replaces the 300-second default for all timestamp validation listed above. For example, a
@@ -3457,6 +3590,11 @@ implementation connects.
    when an answer is incomplete, and when the envelope obtained is not a terminal envelope
    or fails verification. The requester MUST NOT conclude from it that the operation failed
    or was not executed.
+
+   A refusal of the retrieval (§6.7 item 5) leaves the outcome unknown in the same way, and
+   does not by itself authorise another transmission of the request. The requester can
+   retrieve again once it meets the condition that the refusal names: with a new proof that
+   carries the nonce of the challenge, or with another token that §6.7 admits.
 
    To obtain the outcome, the requester MAY send the same request again when it carries an
    `idempotency.key` and is still admissible. A request is admissible while the
@@ -3904,7 +4042,8 @@ between ARSIA agents. HTTP transport-level errors returned by gateways and serve
 as 401 Unauthorized or 403 Forbidden) MAY use plain JSON responses with appropriate HTTP
 status codes and headers (e.g., `WWW-Authenticate` per RFC 6750 for 401 responses).
 These transport-level responses are not ARSIA protocol messages and are not subject to
-the envelope signing requirement.
+the envelope signing requirement. A refusal of a request without an envelope is always
+one of them (§6.7 item 5).
 
 Implementations SHOULD include a machine-readable error body with at minimum: a `status`
 field and a human-readable `reason` field.
@@ -4615,6 +4754,9 @@ December 2011.
 
 **[RFC 6749]** Hardt, D., Ed., "The OAuth 2.0 Authorization Framework", RFC 6749,
 DOI 10.17487/RFC6749, October 2012.
+
+**[RFC 6750]** Jones, M. and D. Hardt, "The OAuth 2.0 Authorization Framework: Bearer
+Token Usage", RFC 6750, DOI 10.17487/RFC6750, October 2012.
 
 **[RFC 6797]** Hodges, J., Jackson, C., and A. Barth, "HTTP Strict Transport
 Security (HSTS)", RFC 6797, DOI 10.17487/RFC6797, November 2012.
