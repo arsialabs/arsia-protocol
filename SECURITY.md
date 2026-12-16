@@ -124,6 +124,8 @@ ARSIA uses OAuth 2.0 with the client credentials grant for agent-to-agent author
 
 **Proof-of-possession.** DPoP (RFC 9449) binds tokens to the holder's private key: a bound token carries a confirmation claim (`cnf`) with the JWK thumbprint of the agent's DPoP key. Whether a proof is required follows from the token, not from the scheme the sender chose: a receiving agent verifies a DPoP proof for every bound token and rejects a bound token presented as a Bearer token. The verification checks that the proof's key is the one the token is bound to, that the HTTP method and URL match, and that the proof's `jti` has not been accepted before. Using DPoP is recommended, especially for high-risk deployments (Core §6.3; Identity §3.3).
 
+**Requests without a message.** The status and the result of an operation, the audit trail, and an action registry that the operator restricts are read with `GET`, and every such request presents a token, with a new proof when the token is bound. Only the agent that made a request reads its status and result, and another agent receives the same answer as for an operation that does not exist. The audit capabilities bound the records, the counts and the pages of a query. A chain is returned, in pages when it is long, only to an agent that may read all of it: no entry is left out. A refusal is not an ARSIA message, says nothing about the outcome of an operation, and is never cached (Core §6.7; State §7.4). The proof does not cover the query of a URL, which TLS alone protects.
+
 **Capability enforcement.** The receiving agent extracts the `scope` claim from the token, compares it against the capabilities listed in the message, and rejects the message if any required capability is missing. Matching is exact string comparison — no wildcards at the envelope level (Core §6.4).
 
 **Client authentication.** Three methods are supported for the token request: client secret, mutual TLS (RFC 8705), and private key JWT (RFC 7523, recommended) (Core §6.2).
@@ -174,9 +176,9 @@ ARSIA defines three conformance levels that allow implementations to progressive
 
 **Level 3 — Full.** All Compliance requirements plus all five domain primitives (Identity, Routing, Actions, State, Assets), all compliance profiles, WebSocket transport, payload encryption, ES256 signature support, the conformance tests of the specifications and the published test vectors (Core §12.3).
 
-**Traceability.** The six Requirements Traceability Matrices (RTMs) in [`docs/rtm/`](docs/rtm/) (2,179 rows) trace normative requirements across the six specifications and identify the associated JSON Schemas and test vectors where available.
+**Traceability.** The six Requirements Traceability Matrices (RTMs) in [`docs/rtm/`](docs/rtm/) (2,196 rows) trace normative requirements across the six specifications and identify the associated JSON Schemas and test vectors where available.
 
-**Validation.** 1151 test vectors (525 schema-valid, 319 expected-invalid, 284 runtime-only, 23 raw parse) in [`test-vectors/`](test-vectors/) provide machine-verifiable conformance validation with real Ed25519, ES256, and RS256 cryptographic operations.
+**Validation.** 1205 test vectors (526 schema-valid, 320 expected-invalid, 336 runtime-only, 23 raw parse) in [`test-vectors/`](test-vectors/) provide machine-verifiable conformance validation with real Ed25519, ES256, and RS256 cryptographic operations.
 
 ---
 
@@ -198,7 +200,7 @@ Audit log retention is governed by the compliance profile and the `compliance.re
 | Digital signatures | Core | §5.1 | Ed25519 signing procedure and supported algorithms |
 | Signature verification | Core | §5.2 | Verification procedure and caching |
 | Payload encryption | Core | §5.3 | JWE encryption for end-to-end confidentiality |
-| Authorization | Core | §6 | OAuth 2.0 tokens, DPoP, capability enforcement |
+| Authorization | Core | §6 | OAuth 2.0 tokens, DPoP, capability enforcement, requests without an envelope |
 | Transport security | Core | §8.1, §8.2 | TLS 1.3, WebSocket over TLS |
 | Idempotency | Core | §10 | Replay protection via idempotency keys |
 | Conformance levels | Core | §12 | Core, Compliance, and Full conformance |

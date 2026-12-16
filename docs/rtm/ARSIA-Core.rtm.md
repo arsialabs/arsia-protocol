@@ -293,6 +293,18 @@
 | CORE-§6.6-13 | 6.6 | MUST_NOT | sdk | behavioural_negative | An implementation MUST NOT send a request to a URL supplied for an endpoint of an agent, whoever supplies it, unless its origin is the one established for that agent by the source that has authority for it: the agent directory, a configured broker registry for the brokers it lists, or agent_base_url during the onboarding | — | ITV-754, ITV-755, ITV-757, ITV-773, INV-287, INV-288, INV-289, INV-290, INV-291, INV-294 |
 | CORE-§6.6-14 | 6.6 | MUST_NOT | sdk | behavioural_negative | While two sources with authority — the agent directory and, for the brokers it lists, a registry that the operator configured — give different origins for one agent-id, an implementation MUST NOT use any of them: the agent-id cannot be resolved; sources that give one origin in different forms agree | — | ITV-772, ITV-773, ITV-774, INV-333 |
 | CORE-§6.6-15 | 6.6 | MUST_NOT | sdk | behavioural_negative | An indication from any other source, the agent_base_url of an onboarding included, MUST NOT replace or invalidate by itself an origin that a source with authority has established | — | INV-301, INV-338 |
+| CORE-§6.7-01 | 6.7 | MUST | sdk | behavioural_negative | An agent that serves a protected resource — a status or result URL, the audit trail, or an action registry whose operator requires authentication — MUST require an access token on every GET request for it and MUST apply items 1 to 5 of §6.7 to each one | — | ITV-779, INV-347, INV-360 |
+| CORE-§6.7-02 | 6.7 | MUST | sdk | behavioural_negative | The agent MUST answer with HTTP 405 and Allow: GET, before items 1 to 5, a request for a protected resource whose method its server recognises and implements but the resource does not allow, whatever the credentials and whether or not the operation exists | — | INV-365 |
+| CORE-§6.7-03 | 6.7 | MUST | sdk | behavioural_negative | The agent MUST refuse a token that it knows to be revoked | — | INV-349 |
+| CORE-§6.7-04 | 6.7 | MUST | sdk | behavioural_negative | The aud of the token MUST equal the identifier of the agent that serves the resource; sub identifies the requesting agent | — | INV-348 |
+| CORE-§6.7-05 | 6.7 | MUST | sdk | behavioural_negative | The agent MUST refuse the request unless the token meets the row of the resource: for a status or result URL, sub is the from of the original request and the scope satisfies every capability of its capabilities; for the audit trail, one of the two audit capabilities; for a restricted action registry, the operator's policy | — | ITV-778, ITV-785, ITV-790, INV-351, INV-352, INV-353, INV-357, INV-359, INV-360 |
+| CORE-§6.7-06 | 6.7 | MUST | sdk | behavioural_positive | A DPoP-bound token MUST be presented with a proof made for that request, verified as Identity §3.3 requires, with htm GET and htu the URI of the request without query and fragment; every request needs a new proof | arsia-dpop-proof | ITV-776, ITV-777, INV-341, INV-342, INV-343, INV-345, INV-358 |
+| CORE-§6.7-07 | 6.7 | SHOULD | sdk_enabled | interoperability | An agent SHOULD identify the operation in the path of its status and result URLs, not in their query, which the proof does not cover; one that the query identifies is found with the whole URL | — | ITV-790 |
+| CORE-§6.7-08 | 6.7 | MUST | sdk | behavioural_negative | An operation that does not exist and an operation of another requester MUST receive the same answer, HTTP 404: the same status, header fields and body, with no value that depends on whether the operation exists | — | ITV-790, INV-353, INV-354 |
+| CORE-§6.7-09 | 6.7 | MUST_NOT | sdk | behavioural_negative | For the audit trail and the action registry, HTTP 404 means that the agent does not serve the endpoint, and MUST NOT be used to refuse a request | — | INV-357, INV-359, INV-360 |
+| CORE-§6.7-10 | 6.7 | MUST | sdk | behavioural_positive | A 401, a 403 and the 404 for an operation that does not exist or of another requester MUST carry WWW-Authenticate with a challenge for each scheme that the agent accepts (a requirement of this protocol, beyond those of RFC 9110, RFC 6750 and RFC 9449) | — | ITV-780, INV-341, INV-344, INV-347, INV-351, INV-353, INV-356, INV-357, INV-360 |
+| CORE-§6.7-11 | 6.7 | MUST_NOT | sdk | behavioural_negative | A refusal is a transport-level response and MUST NOT be an ARSIA envelope | — | INV-347, INV-351, INV-353, INV-354, INV-357, INV-360, INV-365 |
+| CORE-§6.7-12 | 6.7 | MUST | sdk | behavioural_positive | Every response to a GET request for a protected resource, a refusal included, and the 405 for another method MUST carry Cache-Control: no-store | — | ITV-777, ITV-779, ITV-782, ITV-785, INV-347, INV-351, INV-353, INV-354, INV-357, INV-360, INV-365 |
 | CORE-§7.1-01 | 7.1 | MUST | sdk | behavioural_positive | Every ARSIA agent MUST expose a discovery endpoint at GET /.well-known/arsia | arsia-discovery-response | ITV-45, ITV-46 |
 | CORE-§7.1-02 | 7.1 | SHOULD | sdk | behavioural_positive | Discovery endpoint SHOULD set Cache-Control, ETag, Content-Type, and CORS headers | — | — |
 | CORE-§7.1-03 | 7.1 | SHOULD | sdk | behavioural_positive | Discovery Cache-Control SHOULD use a max-age appropriate for metadata change rate | — | — |
@@ -345,7 +357,7 @@
 | CORE-§8.1-01 | 8.1 | MUST | deployment | interoperability | All conformant implementations MUST support the HTTP/2 transport binding | — | — |
 | CORE-§8.1-02 | 8.1 | MUST | sdk | behavioural_negative | Requests with unsupported Content-Type MUST be rejected with HTTP 415 | — | — |
 | CORE-§8.1-03 | 8.1 | MUST | sdk | behavioural_positive | HTTP response body MUST be an ARSIA envelope with intent response/error/pending_approval | arsia-message | CTV-08 |
-| CORE-§8.1-04 | 8.1 | MUST | sdk_enabled | behavioural_positive | Async status endpoint MUST return 202 while the operation has not ended, 200 when it has ended — with the terminal envelope (envelope form) or with a status object whose result_url returns it (object form) — or 410 when the resource has expired | — | ITV-754, ITV-755, ITV-765, ITV-768, ITV-769 |
+| CORE-§8.1-04 | 8.1 | MUST | sdk_enabled | behavioural_positive | To a request that §6.7 admits, the status endpoint MUST return 202 while the operation has not ended, 200 when it has ended — with the terminal envelope (envelope form) or with a status object whose result_url returns it (object form) — or 410 when the resource has expired | — | ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, ITV-777, ITV-778, INV-354 |
 | CORE-§8.1-05 | 8.1 | MUST | deployment | interoperability | All ARSIA HTTP connections MUST use TLS 1.3 or later | — | — |
 | CORE-§8.1-06 | 8.1 | MAY | deployment | interoperability | TLS 1.2 MAY be accepted as a fallback for HTTP connections | — | — |
 | CORE-§8.1-07 | 8.1 | MUST | deployment | interoperability | TLS 1.3 MUST be preferred over TLS 1.2 when both are supported | — | — |
@@ -381,12 +393,12 @@
 | CORE-§8.3-06 | 8.3 | MAY | sdk | behavioural_positive | Messages with ts differing from recipient time by more than the tolerance (±300 s default, or the profile's clock_skew_seconds) MAY be rejected; the ts of a terminal envelope retrieved from the status URL or from result_url is not compared with the current time (Actions §4.3), and the expires_at of a subsequent receipt limits its delivery, not its retrieval | — | ITV-440, ITV-665, ITV-754, ITV-755, ITV-762 |
 | CORE-§8.3-07 | 8.3 | SHOULD | deployment | behavioural_positive | Implementations SHOULD synchronise clocks using NTP or equivalent time protocol | — | — |
 | CORE-§8.3-08 | 8.3 | SHOULD | deployment | behavioural_positive | Compliance-sensitive agents SHOULD use multiple NTP sources and log drift exceeding 10 seconds | — | — |
-| CORE-§8.3-09 | 8.3 | MUST | sdk | behavioural_positive | When compliance profile defines clock_skew_seconds, that value MUST be used instead of the 300s default | arsia-compliance-profiles | ITV-545, ITV-546, ITV-547, ITV-709, ITV-710, INV-171 |
+| CORE-§8.3-09 | 8.3 | MUST | sdk | behavioural_positive | When compliance profile defines clock_skew_seconds, that value MUST be used instead of the 300s default | arsia-compliance-profiles | ITV-545, ITV-546, ITV-547, ITV-709, ITV-710, ITV-781, INV-171 |
 | CORE-§8.3-10 | 8.3 | MUST_NOT | schema | constraint | Profile clock_skew_seconds MUST NOT exceed 300 seconds (maximum: 300 in schema enforces this) | arsia-compliance-profiles | — |
 | CORE-§8.4-01 | 8.4 | MUST_NOT | sdk | behavioural_negative | An implementation MUST NOT open a connection to an IP address that is not globally reachable, unless the operator's configuration authorises that address for that destination; the check applies to the address of each connection when it is opened, and an IPv6 address that carries an IPv4 address is checked as that address, for its reachability and against the authorisation | — | ITV-758, ITV-770, ITV-771, INV-297, INV-298, INV-299, INV-300, INV-332 |
 | CORE-§8.4-02 | 8.4 | MUST | operational_policy | procedural | When a proxy of the operator opens the connection, the operator MUST ensure that the proxy applies the rule on the connection address | — | — |
 | CORE-§8.4-03 | 8.4 | MUST_NOT | sdk | behavioural_negative | An implementation MUST NOT follow a redirect: 300, 301, 302, 303, 307 and 308 end the request, also for a URL of the same origin; 304 in answer to a conditional request is not a redirect | — | ITV-756, INV-292, INV-293, INV-295, INV-296, INV-312, INV-313 |
-| CORE-§8.4-04 | 8.4 | MUST_NOT | sdk | behavioural_negative | When a status or result URL is missing or cannot be used, an answer is incomplete, or the envelope obtained is not a terminal envelope or fails verification, the requester MUST NOT conclude that the operation failed or was not executed | — | INV-287, INV-292, INV-304, INV-324, INV-325, INV-327, INV-330, INV-334 |
+| CORE-§8.4-04 | 8.4 | MUST_NOT | sdk | behavioural_negative | When a status or result URL is missing or cannot be used, the retrieval is refused (§6.7), an answer is incomplete, or the envelope obtained is not a terminal envelope or fails verification, the requester MUST NOT conclude that the operation failed or was not executed | — | INV-287, INV-292, INV-304, INV-324, INV-325, INV-327, INV-330, INV-334, INV-361, INV-362, INV-363 |
 | CORE-§8.4-05 | 8.4 | MAY | sdk_enabled | behavioural_positive | The requester MAY send the same request again, to obtain the stored terminal response (§10.3), when it carries an idempotency.key and while the recipient would accept it: until expires_at plus the clock-skew tolerance, and while its ts and the access token presented pass the recipient's validation; HTTP 200 with the verified terminal envelope gives the outcome, an error with the code conflict included; after HTTP 409 with a valid and verified conflict envelope that answers the request and a valid Retry-After it follows §11.3, and after any other 409 it is not authorised to repeat the request | — | ITV-761, ITV-766, ITV-767, ITV-775, INV-327, INV-328, INV-334, INV-336, INV-337 |
 | CORE-§8.4-06 | 8.4 | MUST_NOT | sdk | behavioural_negative | The requester MUST NOT use that recovery for a request without an idempotency.key, which could be executed twice | — | INV-326 |
 | CORE-§8.4-07 | 8.4 | MUST | operational_policy | procedural | The operator of a network that uses a network-specific translation prefix (RFC 6052) MUST configure it in the implementation, unless the implementation learns it from the network by a mechanism whose information is trusted in that deployment | — | ITV-770, INV-332 |
@@ -443,7 +455,7 @@
 | CORE-§11.1-08 | 11.1 | MUST | sdk | behavioural_positive | Error description text MUST be written in English | — | — |
 | CORE-§11.1-09 | 11.1 | MUST_NOT | sdk | behavioural_negative | Error description MUST NOT contain stack traces, DB queries, file paths, or credentials | — | — |
 | CORE-§11.1-10 | 11.1 | MAY | sdk | structural | details.localized_description MAY be carried in every details object, including those whose members are otherwise fixed (§4.3.10.6; State §8.4) | arsia-message | ITV-736, ITV-737, ITV-738, INV-233 |
-| CORE-§11.1.1-01 | 11.1.1 | MAY | sdk_enabled | interoperability | Transport-level HTTP errors (401, 403) MAY use plain JSON without ARSIA envelope or signing | arsia-message | — |
+| CORE-§11.1.1-01 | 11.1.1 | MAY | sdk_enabled | interoperability | Transport-level HTTP errors (401, 403) MAY use plain JSON without ARSIA envelope or signing; a refusal of a request without an envelope is always one of them (§6.7) | arsia-message | — |
 | CORE-§11.1.1-02 | 11.1.1 | SHOULD | sdk | behavioural_positive | Transport-level error responses SHOULD include at least a status and reason field | arsia-message | — |
 | CORE-§11.2-01 | 11.2 | MUST | sdk | interoperability | Implementations MUST use the standard error codes for their defined conditions | arsia-message | ITV-73, ITV-74, ITV-75, ITV-79, ITV-83, ITV-84, ITV-148, ITV-149, ITV-150, ITV-151, ITV-152, ITV-153, ITV-154, ITV-155, ITV-156, ITV-157, ITV-158, ITV-159, ITV-160, ITV-14 |
 | CORE-§11.2-02 | 11.2 | MAY | sdk | interoperability | Implementations MAY define custom error codes using reverse domain notation | — | — |
@@ -488,10 +500,10 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 474 |
-| Schema ≠ — | 198 |
-| Vector ≠ — | 205 |
-| Both ≠ — | 103 |
+| Total requirements | 486 |
+| Schema ≠ — | 199 |
+| Vector ≠ — | 217 |
+| Both ≠ — | 104 |
 | Both = — (gaps) | 174 |
 
 ### Per-section breakdown
@@ -503,7 +515,7 @@ Generated: 2026-07-22
 | 3 | 12 | 7 | 3 | 3 | 5 |
 | 4 | 151 | 87 | 92 | 54 | 26 |
 | 5 | 47 | 11 | 34 | 8 | 10 |
-| 6 | 66 | 28 | 27 | 13 | 24 |
+| 6 | 78 | 29 | 39 | 14 | 24 |
 | 7 | 46 | 25 | 10 | 7 | 18 |
 | 8 | 53 | 9 | 19 | 7 | 32 |
 | 9 | 21 | 4 | 1 | 1 | 17 |
@@ -545,3 +557,4 @@ Generated: 2026-07-22
 | NEW endpoint URL and origin; the URLs of an agent are confined to its origin; the sources of an origin: agent directory, configured broker registry, agent_base_url during the onboarding | §6.6, §7.1 | arsia-common endpoint-url; discovery, broker-entry | INV-276..279, INV-283..285, INV-287..291, INV-294, INV-314..317 |
 | NEW §8.4 outbound requests: destination, connection address, no redirects, outcome | §8.4, §13.1 | — | ITV-754..775, INV-287..313, INV-318, INV-324..328, INV-331..337 |
 | status endpoint: envelope form and object form with the same guarantees; terminal envelope defined | §8.1, §8.3, §10.3 | arsia-message long-running-status | ITV-749..751, ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, ITV-775, INV-280, INV-281, INV-302..304, INV-318..323, INV-330, INV-334, INV-336, INV-337 |
+| NEW §6.7 requests without an envelope: token, authorization, proof, tolerance, order of the refusals and caching for status and result URLs, the audit trail and a restricted action registry | §6.7, §6.3, §8.1, §8.3, §8.4, §11.1.1 | arsia-dpop-proof htm | ITV-776..797, INV-339..370 |

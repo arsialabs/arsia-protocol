@@ -3764,7 +3764,8 @@ at the following well-known URI:
 GET /.well-known/arsia/audit
 ```
 
-**Required capability:** `arsiaprotocol.audit.read` (ARSIA-Actions.md §1.4).
+**Required capability:** `arsiaprotocol.audit.read`, or `arsiaprotocol.assets.audit.read`
+for the records of asset transfers only (ARSIA-Actions.md §1.4).
 
 At the Compliance and Full conformance levels, the served records carry the chain
 fields of §7.2.
@@ -3799,27 +3800,54 @@ fields of §7.2.
 
 The `records` array contains `ArsiaAuditRecord` objects ordered by `processed_at`
 ascending. For a query with `chain_id`, it instead contains that chain's entries —
-records and tombstones — ordered by `chain_seq` ascending, and `next_cursor` holds
-the `chain_seq` of the last returned entry, to be passed as `after_chain_seq`.
-Tombstones are returned only by queries with `chain_id`. A response that contains a
-tombstone is therefore a chain response: every entry in it MUST carry `chain_id` and
-`chain_seq`, and `next_cursor`, when present, MUST be a `chain_seq`. The response schema
-enforces this structural coherence. Whether a response matches the query parameters — no
-tombstone in the response to a query without `chain_id`, and only the entries of the
-queried chain — is an obligation of the serving implementation that the response alone
-cannot show. Chained records are not limited to chain queries: at the Compliance and Full
-conformance levels every served record carries the chain fields. The `total` field contains the total number of records matching the query
-filters (regardless of `limit`). The `has_more` field indicates whether additional
-records exist beyond the current page. The `next_cursor` field, when present, contains
-the `record_id` of the last record in the current page and can be passed as
-`after_record_id` in the next request for cursor-based pagination.
+records and tombstones — ordered by `chain_seq` ascending, and `next_cursor` holds the
+`chain_seq` of the last returned entry, to be passed as `after_chain_seq`. Tombstones
+are returned only by queries with `chain_id`. A response that contains a tombstone is
+therefore a chain response: every entry in it MUST carry `chain_id` and `chain_seq`, and
+`next_cursor`, when present, MUST be a `chain_seq`. The response schema enforces this
+structural coherence. Whether a response matches the query parameters — no tombstone in
+the response to a query without `chain_id`, and only the entries of the queried chain —
+is an obligation of the serving implementation that the response alone cannot show.
+Chained records are not limited to chain queries: at the Compliance and Full conformance
+levels every served record carries the chain fields. The `total` field contains the
+total number of records matching the query filters (regardless of `limit`), among those
+that the request is authorised to read (Access control, below). For a query with
+`chain_id`, it counts the entries of the chain, tombstones included. The `has_more`
+field indicates whether additional records exist beyond the current page. For a query
+without `chain_id`, the `next_cursor` field, when present, contains the `record_id` of
+the last record in the current page and can be passed as `after_record_id` in the next
+request for cursor-based pagination.
 
-**Access control.** The receiving agent MUST verify that the requesting agent holds the
-`arsiaprotocol.audit.read` capability. Access tokens with this scope SHOULD have a short
-lifetime (RECOMMENDED maximum: 300 seconds) to limit exposure of sensitive audit data.
-Implementations MAY enforce additional record-level access controls: for example,
-restricting a requesting agent to audit records within a specific time range, compliance
-profile, or set of agent-ids, based on the Authorization Server's policy.
+**Access control.** Each request is authenticated and authorised as ARSIA-Core.md §6.7
+requires: the receiving agent MUST verify that the token of the requesting agent grants one
+of the two capabilities. The records that the request is authorised to read are:
+
+- with `arsiaprotocol.audit.read`, the records of the audit trail;
+- with `arsiaprotocol.assets.audit.read` and without `arsiaprotocol.audit.read`, only the
+  records whose `event_type` is `"asset_transfer"`.
+
+Policy can restrict a requesting agent further, to the records within a time range, a
+compliance profile, a set of agent-ids or a range of payment references, and the receiving
+agent MUST enforce the restrictions that apply to the request (ARSIA-Actions.md §1.4,
+ARSIA-Assets.md §5.1.7).
+
+The receiving agent MUST determine the authorised records before it applies the filters,
+the count and the pagination. `records`, `total`, `has_more` and `next_cursor` MUST depend
+on the authorised records alone: a filter or a cursor that points to other records returns
+none of them and does not show that they exist.
+
+Access tokens with one of these capabilities SHOULD have a short lifetime (RECOMMENDED
+maximum: 300 seconds) to limit exposure of sensitive audit data.
+
+**Access to a chain.** A query with `chain_id` returns a chain for its verification
+(§7.2), which needs every entry. The receiving agent MUST refuse the query with HTTP 403
+unless the request is authorised to read every entry of the chain, whatever the page
+requested, and MUST NOT leave out of the chain the entries that the request may not
+read. A chain that the request may read whole is returned in pages, like any other
+query. A tombstone carries no field of the record that it replaced, so only
+`arsiaprotocol.audit.read` without further restriction authorises it. The records
+returned by a query without `chain_id` are not a chain, although they carry the chain
+fields, and do not show its integrity.
 
 ---
 
@@ -4203,8 +4231,8 @@ all tests at the applicable conformance level.
 |-------------------|---------------------------------------------------------------------|
 | **test_id**       | `STATE-15`                                                          |
 | **description**   | Verify that the audit query endpoint returns correctly filtered results |
-| **preconditions** | 20 audit records exist. 5 have `compliance_profile_resolved = "MIFID-II"`. |
-| **action**        | `GET /.well-known/arsia/audit?compliance_profile=MIFID-II&limit=10` |
+| **preconditions** | 20 audit records exist. 5 have `compliance_profile_resolved = "MIFID-II"`. The requesting agent holds a valid token for the receiving agent, with the capability `arsiaprotocol.audit.read` and no record-level restriction. |
+| **action**        | `GET /.well-known/arsia/audit?compliance_profile=MIFID-II&limit=10`, with that token (ARSIA-Core.md §6.7) |
 | **expected**      | Response contains exactly 5 records. `has_more` is `false`. `total` is `5`. All returned records have `compliance_profile_resolved = "MIFID-II"`. |
 
 ### STATE-16: Recreation after DELETE starts a new generation
@@ -4236,6 +4264,16 @@ all tests at the applicable conformance level.
 | **preconditions** | Agent A created `"agent:a.test/agent/record"` at T0 under `compliance.profile = "MIFID-II"` (effective retention `P1827D`). Agent A has `arsiaprotocol.state.purge`. |
 | **action**      | 1. Agent A sends PURGE without `retention_override` at T0 + 30 days. 2. Agent A sends PURGE with `retention_override` `{ "reason": "gdpr_art17_erasure", "determination_ref": "DPO-2026-0042" }`. |
 | **expected**    | Step 1 fails with `"invalid_request"` and details `{ "within_retention": true, "entry_retained_until": "{T0 + P1827D}" }`; GET still returns the entry, and no `state_purge` record exists. Step 2 succeeds; its `state_purge` record carries `within_retention: true`, `entry_retained_until` = T0 + P1827D and the `retention_override` as sent, and its own retention fields are those of §7.3. |
+
+### STATE-19: Access to the audit trail
+
+| Field             | Value                                                               |
+|-------------------|---------------------------------------------------------------------|
+| **test_id**       | `STATE-19`                                                          |
+| **description**   | Verify that the capability of the token bounds the records, the counts, the pages and the chains that an audit query returns (§7.4) |
+| **preconditions** | The audit trail is one chain of 6 entries: 3 records with `event_type` `"asset_transfer"`, 2 other records, and 1 tombstone. No record-level restriction applies. Token G grants `arsiaprotocol.audit.read`; token F grants only `arsiaprotocol.assets.audit.read`; token N grants neither. |
+| **action**        | (a) Query without filters and with `limit=2`, with G, and the following pages. (b) The same with F. (c) Query with `event_type=request`, with F. (d) Query with the `chain_id` of the chain, with G and with F. (e) Any query with N, and without a token. |
+| **expected**      | (a) `total` is 5 and the pages contain the 5 records. (b) `total` is 3, the pages contain the 3 asset transfer records, and `has_more` and `next_cursor` concern only them. (c) `total` is 0 and `records` is empty. (d) With G, the 6 entries; with F, HTTP 403. (e) HTTP 403 with N and HTTP 401 without a token. No refusal is an ARSIA envelope, and no refusal is HTTP 404. |
 
 ---
 

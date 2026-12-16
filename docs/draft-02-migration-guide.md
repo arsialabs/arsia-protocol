@@ -612,7 +612,64 @@ catalog edition via the new discovery field `iso4217_edition`.
   to the origin of `agent_base_url`. A decision that cannot be delivered there is recorded and not
   sent elsewhere.
 
-## 18. What did NOT change
+## 18. Requests without an envelope (BREAKING behaviour)
+
+- **What changes (Core §6.7).** The status URL, `result_url`, the audit trail and an action
+  registry that the operator restricts are read with `GET`. Every such request now presents an
+  access token, and a DPoP proof when the token is bound. An implementation that answers them
+  without authentication does not conform. Discovery, capabilities, JWKS, the IdentityRecord and
+  the unrestricted action registry keep their access rules.
+- **The method.** `GET` is the only method of these resources. Verify it first: answer 405 with
+  `Allow: GET` to another method that your server implements, whatever the credentials and whether
+  or not the operation exists. This protocol says nothing about a method that your server does not
+  recognise or implement, for which RFC 9110 §9.1 recommends 501.
+- **The proof (Identity §3.3).** `htm` is the method of the request: `POST` for the delivery of a
+  message, `GET` for these requests. `htu` is the URI requested, without query and fragment.
+  Accept `GET` proofs only for `GET` requests. With a bound token, present a new proof in every
+  poll, page, repetition and retrieval from `result_url`: turn off the automatic repetition of
+  `GET` in the HTTP client, which would send the same proof again.
+- **Who reads a status or a result.** The agent that made the request (`sub` equal to its `from`),
+  with a token for the agent that serves the URL (`aud`) whose scope satisfies the `capabilities`
+  of the request. A token issued later is accepted. Keep, with each operation, its requester, its
+  capabilities and its clock skew tolerance. When the query of the URL identifies the operation,
+  look for it with the whole URL, and keep each `jti` for the largest tolerance used at that path.
+- **The answers.** 401 without a valid token or proof; 404 for an operation that does not exist or
+  that another agent requested, without a difference between the two; 403 for the scope; 410 for
+  an expired resource. A 401, a 403 and this 404 carry `WWW-Authenticate`, with
+  `insufficient_scope` in the 403 that another scope would avoid. A refusal is never an ARSIA
+  envelope, and every response carries `Cache-Control: no-store`.
+- **The requester.** A refusal does not state the outcome of the operation. Answer a nonce
+  challenge with a new proof, or obtain another token, and retrieve again. Do not conclude that
+  the operation failed, and do not send the request again because of a refusal (Core §8.4 rule 5).
+- **The audit trail (State §7.4).** `arsiaprotocol.assets.audit.read` is now accepted, for the
+  records with `event_type` `asset_transfer`. Apply the authorization, and the restrictions of
+  policy, before the filters, the count and the pages. Refuse a query with `chain_id` with 403
+  unless the request may read every entry of the chain; a chain that it may read whole is returned
+  in pages as before. Do not use 404 to refuse a query: it means that the endpoint is not served.
+- **The action registry (Actions §2.3).** A registry served without authentication keeps its
+  caching headers. A restricted one is served with `no-store`, to the agents that the operator's
+  policy admits.
+- **The infrastructure router (Identity §7.7).** It verifies the token and the authenticated
+  context in a request without an envelope too. The obligations, the risk level and the forwarding
+  were decided for the original request, and a retrieval does not execute the action again.
+- **Onboarding (Identity §7.3, §7.5).** The gateway presents a probe token also in CHECK-01, in
+  the audit queries of CHECK-04 and in Phase 4, each with only the capabilities that it needs. It
+  retrieves every page of each chain, and a chain that it does not obtain whole fails CHECK-04. As
+  the agent that answers, send `next_cursor` while `has_more` is true, and a `total` on every page
+  that counts the tombstones and does not go down during the retrieval. A refusal fails CHECK-04,
+  after a nonce challenge is answered; in Phase 4 it leaves `provenance_verified` `false`.
+- **Authorization Servers.** No new capability, claim or token format. An Authorization Server
+  that issues probe tokens needs a policy for `arsiaprotocol.audit.read` and for the capability of
+  the CHECK-01 message, and the external agent has to trust that issuer for its own audience
+  beforehand (Core §6.5).
+- **Not covered.** The content of the DPoP proof in the WebSocket `auth` frame is not defined yet.
+  How a sender reads a result directly from the recipient of a message with a data residency zone
+  is not changed (§17). State §7.4 does not say how an agent answers an audit query whose
+  parameters are not valid, are repeated or cannot go together, nor that a requester with
+  restricted access receives one answer for a chain that it may not read and for one that does not
+  exist.
+
+## 19. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary
