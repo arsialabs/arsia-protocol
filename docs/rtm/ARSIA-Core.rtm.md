@@ -294,7 +294,7 @@
 | CORE-§6.6-14 | 6.6 | MUST_NOT | sdk | behavioural_negative | While two sources with authority — the agent directory and, for the brokers it lists, a registry that the operator configured — give different origins for one agent-id, an implementation MUST NOT use any of them: the agent-id cannot be resolved; sources that give one origin in different forms agree | — | ITV-772, ITV-773, ITV-774, INV-333 |
 | CORE-§6.6-15 | 6.6 | MUST_NOT | sdk | behavioural_negative | An indication from any other source, the agent_base_url of an onboarding included, MUST NOT replace or invalidate by itself an origin that a source with authority has established | — | INV-301, INV-338 |
 | CORE-§6.7-01 | 6.7 | MUST | sdk | behavioural_negative | An agent that serves a protected resource — a status or result URL, the audit trail, or an action registry whose operator requires authentication — MUST require an access token on every GET request for it and MUST apply items 1 to 5 of §6.7 to each one | — | ITV-779, INV-347, INV-360 |
-| CORE-§6.7-02 | 6.7 | MUST | sdk | behavioural_negative | The agent MUST answer with HTTP 405 and Allow: GET, before items 1 to 5, a request for a protected resource whose method its server recognises and implements but the resource does not allow, whatever the credentials and whether or not the operation exists | — | INV-365 |
+| CORE-§6.7-02 | 6.7 | MUST | sdk | behavioural_negative | The agent MUST answer with HTTP 405 and Allow: GET, before items 1 to 5, a request for a protected resource whose method its server recognises and implements but the resource does not allow, whatever the credentials and whether or not the operation exists | — | INV-365, INV-381 |
 | CORE-§6.7-03 | 6.7 | MUST | sdk | behavioural_negative | The agent MUST refuse a token that it knows to be revoked | — | INV-349 |
 | CORE-§6.7-04 | 6.7 | MUST | sdk | behavioural_negative | The aud of the token MUST equal the identifier of the agent that serves the resource; sub identifies the requesting agent | — | INV-348 |
 | CORE-§6.7-05 | 6.7 | MUST | sdk | behavioural_negative | The agent MUST refuse the request unless the token meets the row of the resource: for a status or result URL, sub is the from of the original request and the scope satisfies every capability of its capabilities; for the audit trail, one of the two audit capabilities; for a restricted action registry, the operator's policy | — | ITV-778, ITV-785, ITV-790, INV-351, INV-352, INV-353, INV-357, INV-359, INV-360 |
@@ -303,8 +303,9 @@
 | CORE-§6.7-08 | 6.7 | MUST | sdk | behavioural_negative | An operation that does not exist and an operation of another requester MUST receive the same answer, HTTP 404: the same status, header fields and body, with no value that depends on whether the operation exists | — | ITV-790, INV-353, INV-354 |
 | CORE-§6.7-09 | 6.7 | MUST_NOT | sdk | behavioural_negative | For the audit trail and the action registry, HTTP 404 means that the agent does not serve the endpoint, and MUST NOT be used to refuse a request | — | INV-357, INV-359, INV-360 |
 | CORE-§6.7-10 | 6.7 | MUST | sdk | behavioural_positive | A 401, a 403 and the 404 for an operation that does not exist or of another requester MUST carry WWW-Authenticate with a challenge for each scheme that the agent accepts (a requirement of this protocol, beyond those of RFC 9110, RFC 6750 and RFC 9449) | — | ITV-780, INV-341, INV-344, INV-347, INV-351, INV-353, INV-356, INV-357, INV-360 |
-| CORE-§6.7-11 | 6.7 | MUST_NOT | sdk | behavioural_negative | A refusal is a transport-level response and MUST NOT be an ARSIA envelope | — | INV-347, INV-351, INV-353, INV-354, INV-357, INV-360, INV-365 |
-| CORE-§6.7-12 | 6.7 | MUST | sdk | behavioural_positive | Every response to a GET request for a protected resource, a refusal included, and the 405 for another method MUST carry Cache-Control: no-store | — | ITV-777, ITV-779, ITV-782, ITV-785, INV-347, INV-351, INV-353, INV-354, INV-357, INV-360, INV-365 |
+| CORE-§6.7-11 | 6.7 | MUST_NOT | sdk | behavioural_negative | A refusal is a transport-level response and MUST NOT be an ARSIA envelope | — | INV-347, INV-351, INV-353, INV-354, INV-357, INV-360, INV-365, INV-371 |
+| CORE-§6.7-12 | 6.7 | MUST | sdk | behavioural_positive | Every response to a GET request for a protected resource, a refusal included, and the 405 for another method MUST carry Cache-Control: no-store | — | ITV-777, ITV-779, ITV-782, ITV-785, INV-347, INV-351, INV-353, INV-354, INV-357, INV-360, INV-365, INV-371 |
+| CORE-§6.7-13 | 6.7 | MUST | sdk | behavioural_negative | Audit trail: a chain that the request may not read whole and, for a request without unrestricted general access, a chain that does not exist MUST receive the same 403; the error of its challenge follows from the token and the policy, never from the chain | — | INV-383, INV-384 |
 | CORE-§7.1-01 | 7.1 | MUST | sdk | behavioural_positive | Every ARSIA agent MUST expose a discovery endpoint at GET /.well-known/arsia | arsia-discovery-response | ITV-45, ITV-46 |
 | CORE-§7.1-02 | 7.1 | SHOULD | sdk | behavioural_positive | Discovery endpoint SHOULD set Cache-Control, ETag, Content-Type, and CORS headers | — | — |
 | CORE-§7.1-03 | 7.1 | SHOULD | sdk | behavioural_positive | Discovery Cache-Control SHOULD use a max-age appropriate for metadata change rate | — | — |
@@ -500,9 +501,9 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 486 |
+| Total requirements | 487 |
 | Schema ≠ — | 199 |
-| Vector ≠ — | 217 |
+| Vector ≠ — | 218 |
 | Both ≠ — | 104 |
 | Both = — (gaps) | 174 |
 
@@ -515,7 +516,7 @@ Generated: 2026-07-22
 | 3 | 12 | 7 | 3 | 3 | 5 |
 | 4 | 151 | 87 | 92 | 54 | 26 |
 | 5 | 47 | 11 | 34 | 8 | 10 |
-| 6 | 78 | 29 | 39 | 14 | 24 |
+| 6 | 79 | 29 | 40 | 14 | 24 |
 | 7 | 46 | 25 | 10 | 7 | 18 |
 | 8 | 53 | 9 | 19 | 7 | 32 |
 | 9 | 21 | 4 | 1 | 1 | 17 |
@@ -558,3 +559,4 @@ Generated: 2026-07-22
 | NEW §8.4 outbound requests: destination, connection address, no redirects, outcome | §8.4, §13.1 | — | ITV-754..775, INV-287..313, INV-318, INV-324..328, INV-331..337 |
 | status endpoint: envelope form and object form with the same guarantees; terminal envelope defined | §8.1, §8.3, §10.3 | arsia-message long-running-status | ITV-749..751, ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, ITV-775, INV-280, INV-281, INV-302..304, INV-318..323, INV-330, INV-334, INV-336, INV-337 |
 | NEW §6.7 requests without an envelope: token, authorization, proof, tolerance, order of the refusals and caching for status and result URLs, the audit trail and a restricted action registry | §6.7, §6.3, §8.1, §8.3, §8.4, §11.1.1 | arsia-dpop-proof htm | ITV-776..797, INV-339..370 |
+| order of the refusals of an audit query: 400 for a query that is not valid, before the chain; one 403 for a chain that may not be read whole and for one that does not exist | §6.7 | — | INV-371..385 |

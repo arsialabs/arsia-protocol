@@ -377,7 +377,7 @@
 | STATE-§7.2-15 | 7.2 | MUST | sdk | structural | Chain entries MUST be ordered by chain_seq alone, consecutive from 1, with no gaps or duplicates (part of the chaining MUST) | arsia-audit-record, arsia-audit-chain-tombstone | ITV-592, ITV-593, ITV-594, ITV-595, ITV-596 |
 | STATE-§7.2-16 | 7.2 | MUST | deployment | behavioural_positive | Permanent deletion under §7.3 MUST be performed only through an operator-controlled maintenance path separate from application roles | — | — |
 | STATE-§7.2-17 | 7.2 | MUST | deployment | behavioural_positive | The maintenance path MUST write the tombstone for a deleted chained record: exactly chain_id, chain_seq, chain_format, hash_chain and previous_chain_value, no field of the deleted record | arsia-audit-chain-tombstone | ITV-595, INV-52 |
-| STATE-§7.2-18 | 7.2 | MUST | sdk | behavioural_negative | A verifier holding an independent head MUST reject the chain on missing or duplicate positions, foreign chain_id or format, recomputed value mismatch, tombstone previous-value mismatch, or head mismatch | arsia-audit-record, arsia-audit-chain-tombstone | ITV-597, ITV-598, ITV-599 |
+| STATE-§7.2-18 | 7.2 | MUST | sdk | behavioural_negative | A verifier holding an independent head MUST reject the chain on missing or duplicate positions, foreign chain_id (compared by value) or format, recomputed value mismatch, tombstone previous-value mismatch, or head mismatch | arsia-audit-record, arsia-audit-chain-tombstone | ITV-597, ITV-598, ITV-599 |
 | STATE-§7.2-19 | 7.2 | MUST_NOT | operational_policy | behavioural_negative | Implementations MUST NOT claim stronger tamper-evidence properties than those stated in §7.2 | — | — |
 | STATE-§7.2-20 | 7.2 | MUST | operational_policy | procedural | When external anchoring is deployed, its scope and cadence MUST be documented in the operator's audit policy | — | — |
 | STATE-§7.2-21 | 7.2 | MUST | sdk | structural | The four chain fields (hash_chain, chain_id, chain_seq, chain_format) MUST be present together or not at all | arsia-audit-record | INV-51, ITV-95, ITV-592, ITV-593, ITV-594, ITV-596 |
@@ -394,11 +394,21 @@
 | STATE-§7.4-03 | 7.4 | MUST | sdk | behavioural_positive | The receiving agent MUST verify that the token of the requesting agent grants one of the two audit capabilities, under Core §6.7 | — | ITV-782, ITV-783, ITV-784, INV-357, INV-359 |
 | STATE-§7.4-04 | 7.4 | SHOULD | sdk_enabled | behavioural_positive | Access tokens with one of the two audit capabilities SHOULD have a short lifetime | — | — |
 | STATE-§7.4-05 | 7.4 | RECOMMENDED | sdk_enabled | behavioural_positive | A maximum lifetime of 300 seconds for tokens with one of the two audit capabilities is RECOMMENDED | — | — |
-| STATE-§7.4-06 | 7.4 | MUST | sdk | behavioural_positive | The receiving agent MUST enforce the record-level restrictions that policy sets for the requesting agent: time range, compliance profile, agent-ids or payment references | — | INV-356 |
+| STATE-§7.4-06 | 7.4 | MUST | sdk | behavioural_positive | The receiving agent MUST enforce the record-level restrictions that policy sets for the requesting agent: time range, compliance profile, agent-ids or payment references | — | INV-356, ITV-831 |
 | STATE-§7.4-07 | 7.4 | MUST | deployment | behavioural_positive | Tombstones are returned only by queries with chain_id: in a response containing a tombstone every entry MUST carry chain_id and chain_seq, and next_cursor, when present, MUST be a chain_seq, which the schema enforces; its correspondence with the query parameters is a runtime obligation | arsia-audit-query-response | ITV-739, ITV-740, INV-235, INV-236 |
-| STATE-§7.4-08 | 7.4 | MUST | sdk | behavioural_negative | The receiving agent MUST determine the records that the request is authorised to read before it applies the filters, the count and the pagination, and records, total, has_more and next_cursor MUST depend on those records alone | — | ITV-783, ITV-793, INV-356 |
-| STATE-§7.4-09 | 7.4 | MUST | sdk | behavioural_negative | The receiving agent MUST refuse a query with chain_id with HTTP 403 unless the request is authorised to read every entry of the chain, tombstones included, whatever the page requested | — | ITV-782, INV-355, INV-356 |
-| STATE-§7.4-10 | 7.4 | MUST_NOT | sdk | behavioural_negative | The receiving agent MUST NOT leave out of a chain the entries that the request may not read; a chain that it may read whole is returned in pages | — | INV-355, INV-356 |
+| STATE-§7.4-08 | 7.4 | MUST | sdk | behavioural_negative | The receiving agent MUST determine the records that the request is authorised to read before it applies the filters, the count and the pagination, and records, total, has_more and next_cursor MUST depend on those records alone | — | ITV-783, ITV-793, INV-356, INV-380, ITV-831 |
+| STATE-§7.4-09 | 7.4 | MUST | sdk | behavioural_negative | The receiving agent MUST refuse a query with chain_id with HTTP 403 unless the request is authorised to read every entry of the chain, tombstones included, whatever the page requested | — | ITV-782, INV-355, INV-356, ITV-805, INV-383, INV-384 |
+| STATE-§7.4-10 | 7.4 | MUST_NOT | sdk | behavioural_negative | The receiving agent MUST NOT leave out of a chain the entries that the request may not read; a chain that it may read whole is returned in pages | — | INV-355, INV-356, ITV-805, INV-383 |
+| STATE-§7.4-11 | 7.4 | MUST | sdk | behavioural_positive | An agent that serves the audit endpoint MUST support every parameter of the table; a record is returned only when it satisfies every filter; instants are compared with every digit of their fraction and with a leap second between the second 59 and midnight | — | ITV-783, ITV-792, ITV-798, ITV-830 |
+| STATE-§7.4-12 | 7.4 | MUST | sdk | behavioural_positive | The agent MUST read the query in this order: the grammar of RFC 3986 without a literal +, separation at & and at the first =, one percent-decoding to valid UTF-8, names compared after it and with case | — | ITV-799, INV-372, INV-376, INV-377 |
+| STATE-§7.4-13 | 7.4 | MUST | sdk | behavioural_negative | The agent MUST refuse with HTTP 400 a query with an unknown, repeated or empty parameter, a value out of the type and domain of its parameter, an after later than before, or parameters that cannot go together | — | INV-371, INV-372, INV-373, INV-374, INV-375, INV-378, INV-379, INV-381, INV-382, INV-385, INV-411 |
+| STATE-§7.4-14 | 7.4 | MUST_NOT | sdk | behavioural_negative | The agent MUST NOT ignore, correct or complete a part of a query that is not valid; the reduction of limit is the only adjustment | — | INV-371, INV-372, INV-373, INV-374, INV-375, INV-378, INV-379 |
+| STATE-§7.4-15 | 7.4 | MUST | sdk | behavioural_positive | A limit above 1000, however large, MUST be reduced to 1000 | — | ITV-800 |
+| STATE-§7.4-16 | 7.4 | REQUIRED | sdk | behavioural_positive | next_cursor is REQUIRED while has_more is true, and the page then has at least one entry | arsia-audit-query-response | ITV-55, ITV-782, ITV-801, ITV-805, INV-412, INV-413 |
+| STATE-§7.4-17 | 7.4 | MUST | sdk | behavioural_positive | The agent MUST use, in every page, the total order of processed_at and then of the value of the UUID in record_id, whatever its case | — | ITV-801 |
+| STATE-§7.4-18 | 7.4 | MUST | sdk | behavioural_negative | The agent MUST refuse with HTTP 400 an after_record_id that identifies no record that the request is authorised to read; the record need not satisfy the filters | — | ITV-802, INV-380 |
+| STATE-§7.4-19 | 7.4 | MUST | sdk | behavioural_negative | The answer to a cursor MUST be the same — status, header fields and body — whether its record never existed, was deleted or is not accessible to the request | — | INV-380 |
+| STATE-§7.4-20 | 7.4 | MUST | sdk | behavioural_negative | A request without unrestricted general access MUST receive, for a chain that does not exist, the 403 of a chain that it may not read whole, without a value that depends on the chain; with unrestricted general access the answer is 200 with no entries and total 0 | — | ITV-804, INV-383, INV-384 |
 | STATE-§8.1-01 | 8.1 | MUST_NOT | sdk | behavioural_negative | Custom state operations MUST NOT use the reserved arsiaprotocol.state/ payload type prefix | arsia-state-operations, arsia-message | ITV-265, ITV-266 |
 | STATE-§8.1-02 | 8.1 | MUST | sdk | behavioural_positive | State extensions MUST use a non-reserved prefix (e.g., com.example.state/custom-operation) | arsia-state-operations, arsia-message | ITV-265, ITV-266 |
 | STATE-§8.2.1-01 | 8.2.1 | MUST | sdk | behavioural_positive | arsiaprotocol.state.purge and .snapshot MUST be explicitly granted; wildcards do not include them (non-delegable per Actions §1.2 condition 3) | — | ITV-267, INV-23, INV-24 |
@@ -469,10 +479,10 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 457 |
-| Schema ≠ — | 187 |
-| Vector ≠ — | 253 |
-| Both ≠ — | 134 |
+| Total requirements | 467 |
+| Schema ≠ — | 188 |
+| Vector ≠ — | 263 |
+| Both ≠ — | 135 |
 | Both = — (gaps) | 151 |
 
 ### Per-section breakdown
@@ -485,7 +495,7 @@ Generated: 2026-07-22
 | 4 | 36 | 5 | 8 | 1 | 24 |
 | 5 | 34 | 9 | 14 | 8 | 19 |
 | 6 | 19 | 14 | 6 | 6 | 5 |
-| 7 | 72 | 46 | 37 | 29 | 18 |
+| 7 | 82 | 47 | 47 | 30 | 18 |
 | 8 | 21 | 10 | 19 | 9 | 1 |
 | 9 | 3 | 2 | 2 | 2 | 1 |
 | 10 | 26 | 4 | 5 | 2 | 19 |
@@ -512,3 +522,4 @@ Generated: 2026-07-22
 | PURGE within retention needs a recorded retention_override, evaluated from stored state over every generation; state_purge records within_retention / entry_retained_until; erasure-vs-retention guidance no longer adjudicates; MIFID-II floor re-grounded as profile_floor | §3.2.2, §4.1.1, §4.1.2, §5.3.2, §6.3, §7.1, §8.4 | common, state-operations, audit-record, message, catalog | ITV-682..687, INV-92..100 |
 | decision_rejected event type with rejection_code; verified_kid ↔ jwks_fetched_at present together (the jwks_fetched_at exception row replaced) | §7.1 | audit-record | ITV-697, ITV-698, INV-141..144 |
 | access to the audit trail: two capabilities, the authorised records before the filters, the count and the pages, and whole chains only | §7.4 | — | ITV-782, ITV-783, ITV-792, ITV-793, INV-355..358 |
+| audit queries: reading, valid values, refusals, order, cursors and consistency between pages | §7.4, §7.2 | audit-query-response | ITV-798..805, ITV-830..832, INV-371..385, INV-411..413 |

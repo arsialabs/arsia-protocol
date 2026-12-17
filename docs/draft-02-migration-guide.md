@@ -664,12 +664,52 @@ catalog edition via the new discovery field `iso4217_edition`.
   beforehand (Core §6.5).
 - **Not covered.** The content of the DPoP proof in the WebSocket `auth` frame is not defined yet.
   How a sender reads a result directly from the recipient of a message with a data residency zone
-  is not changed (§17). State §7.4 does not say how an agent answers an audit query whose
-  parameters are not valid, are repeated or cannot go together, nor that a requester with
-  restricted access receives one answer for a chain that it may not read and for one that does not
-  exist.
+  is not changed (§17). The queries of the audit trail are in §19.
 
-## 19. What did NOT change
+## 19. Queries of the audit trail (BREAKING behaviour)
+
+- **What changes (State §7.4, Core §6.7).** An agent refuses an audit query that is not valid with
+  HTTP 400. An agent that ignored an unknown or repeated parameter, corrected a value or answered
+  with an empty page does not conform.
+- **Reading the query.** Verify the query before your framework decodes it: many decoders read a
+  literal `+` as a space, keep one of two repeated parameters and accept an invalid `%`. Refuse a
+  literal `+`, separate the parameters at `&` and `=`, decode each name and value once, as UTF-8,
+  and look for repeated names after the decoding: `limit` and `%6Cimit` are the same name.
+- **Values.** Refuse an unknown name, a parameter without a value, a value out of the domain of
+  its parameter, an `after` later than `before`, and `chain_id` with a filter or with
+  `after_record_id`. A valid value that no record has is different: it receives 200, no records
+  and a `total` of 0.
+- **Identifiers.** `chain_id` and `after_record_id` are UUID v4, compared by value: their case does
+  not count. Compare the `chain_id` of the entries in the same way when you retrieve and verify a
+  chain, and compute each chain value over the text that the record has (State §7.2).
+- **Instants.** Compare instants, with every digit of the fraction. A leap second is later than the
+  second before it and earlier than the next midnight. Many date libraries move `23:59:60` to
+  midnight or refuse it, and cut a long fraction.
+- **`limit`.** 100 by default. Reduce a value above 1000 to 1000. Refuse 0, a sign, a fraction and
+  leading zeros.
+- **Clients.** Write `+` as `%2B`, also in the offset of a timestamp, and a space as `%20`.
+  Encoders of HTML forms, such as `urlencode` of Python or `URLSearchParams` of JavaScript, write
+  a space as `+`: replace it by `%20`. Send no parameter that is not in the table.
+- **Order and cursor.** Order the records by `processed_at` and then by the value of the UUID in
+  `record_id`, in every page. Refuse with 400 an `after_record_id` that identifies no record that
+  the request may read, with one answer whether it never existed, was deleted or is not
+  accessible. A client that receives it starts the query again, or continues with `after`, one
+  millisecond before the last `processed_at` that it has, and discards what it already obtained.
+- **More pages.** A response with `has_more` `true` has at least one entry and a `next_cursor`. The
+  response schema now requires both.
+- **Positions in a chain.** `after_chain_seq` accepts 0, which gives the chain from its first
+  entry. The last position, or a greater value, gives no entries and the same `total`.
+- **Chains that do not exist.** An agent without unrestricted general access receives the 403 of a
+  chain that it may not read whole: same status, header fields and body. With
+  `arsiaprotocol.audit.read` and no restriction of policy, it receives 200, no entries and a
+  `total` of 0.
+- **Order of the answers.** 405 for another method, 401 for the token and the proof, with the
+  nonce challenge, 403 for the agent, the capability and the policy, 400 for the query, and then
+  403 for the chain. A 400 carries no `WWW-Authenticate`, and carries `Cache-Control: no-store`.
+- **No snapshot.** Each page is evaluated on its own. Between two pages the trail and the
+  authorization can change, and `total` with them (State §7.4, Consistency between pages).
+
+## 20. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary

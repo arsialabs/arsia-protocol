@@ -3646,7 +3646,10 @@ chain fields MUST be present together or not at all.
   (§7.4) and MUST reject the chain if any of the following holds:
   1. positions 1 to h are not each present exactly once, consecutively;
   2. an entry carries a `chain_id` other than the head's, or a `chain_format` that
-     differs from the other entries or that the verifier does not support;
+     differs from the other entries or that the verifier does not support. The
+     identifiers are compared by value: the case of the hexadecimal digits does not
+     count. The chain value is computed over the text that the record has, which the
+     comparison does not change;
   3. the recomputed chain value of a record differs from its stored `hash_chain`;
   4. a tombstone's `previous_chain_value` differs from the chain value of the entry
      at the preceding position, or is not `null` at position 1;
@@ -3776,16 +3779,72 @@ fields of §7.2.
 |------------------------|---------|------------------------------------------------------|
 | `from_agent`           | string  | Filter by sender agent-id (exact match).             |
 | `to_agent`             | string  | Filter by recipient agent-id (exact match).          |
-| `after`                | string  | RFC 3339 timestamp — return records after this time. |
-| `before`               | string  | RFC 3339 timestamp — return records before this time.|
+| `after`                | string  | RFC 3339 timestamp — return records whose `processed_at` is later than this instant (exclusive). |
+| `before`               | string  | RFC 3339 timestamp — return records whose `processed_at` is earlier than this instant (exclusive). |
 | `event_type`           | string  | Filter by event type (exact match).                  |
 | `compliance_profile`   | string  | Filter by compliance profile (exact match on `compliance_profile_resolved`, §7.1). |
 | `human_oversight_status` | string | Filter by oversight status (exact match).           |
 | `payment_reference`    | string  | Filter by payment reference (for asset audit — ARSIA-Assets.md §6.1.4). |
 | `limit`                | integer | Maximum records to return. Default: 100. Maximum: 1000. |
-| `after_record_id`      | string  | Cursor-based pagination — return records created after this `record_id`. |
+| `after_record_id`      | string  | Cursor for queries without `chain_id` — return the records that follow this `record_id` in the order stated below. |
 | `chain_id`             | string  | Return the entries of this chain — records and tombstones (§7.2) — ordered by `chain_seq` ascending. |
-| `after_chain_seq`      | integer | Cursor for queries with `chain_id` — return entries after this `chain_seq`. |
+| `after_chain_seq`      | integer | Cursor for queries with `chain_id` — return entries whose `chain_seq` is greater than this value. |
+
+An agent that serves this endpoint MUST support every parameter of the table. A record is
+returned only when it satisfies every filter of the query. A record without the member
+that a filter names does not satisfy that filter.
+
+**Reading the query.** The agent MUST read the query component of the URL in this order:
+
+1. The component matches the `query` grammar of [RFC 3986] §3.4 and has no literal `+`. A
+   plus sign is written `%2B`, and a space `%20`. [RFC 3986] gives `+` no meaning of its
+   own, while the decoding of HTML forms, which many servers apply, reads it as a space:
+   without a literal `+`, the two read the query in the same way.
+2. The component is separated at each `&` into parameters, and each parameter at its first
+   `=` into a name and a value. An empty part, such as the one between two consecutive
+   `&`, is not a parameter.
+3. Each name and each value is percent-decoded once, after the separation, and the result
+   is valid UTF-8. A `%26` or a `%3D` is therefore a character of a name or a value, never
+   a separator, and `%2531` is the text `%31`.
+4. Names are compared after the decoding, and their case counts: `limit` and `%6Cimit` are
+   one name, and `Limit` is another.
+
+**Valid queries.** The agent MUST refuse with HTTP 400 (ARSIA-Core.md §6.7 item 5) a query
+that does not meet all of these rules. It MUST NOT ignore, correct or complete a part of
+such a query:
+
+- The query can be read as stated above.
+- Every name is in the table of parameters, and none is given more than once, in whatever
+  encoding.
+- Every parameter has a value: neither the `=` nor the text after it is missing.
+- Every value is of the type and in the domain of its parameter, as the next table states.
+- `after` is not later than `before`. When the two are the same instant, the query is
+  valid and selects no record, because both limits are exclusive.
+- `chain_id` is accompanied only by `after_chain_seq` and `limit`, and `after_chain_seq`
+  is given only with `chain_id`. A filter would return a chain in part, which this section
+  forbids (Access to a chain, below).
+- `after_record_id` identifies a record that the request is authorised to read (Order and
+  cursor, below).
+
+| Parameters                             | Valid values                                                    |
+|----------------------------------------|-----------------------------------------------------------------|
+| `from_agent`, `to_agent`               | An agent-id (ARSIA-Core.md §3).                                 |
+| `after`, `before`                      | An [RFC 3339] `date-time`, with any offset and any number of digits in its fraction. Instants are compared, not texts, and every digit counts. A leap second (`23:59:60` in UTC) is later than the second 59 before it and earlier than the midnight that follows it. |
+| `event_type`, `human_oversight_status` | One of the values that §7.1 lists for the member.               |
+| `compliance_profile`                   | A text of 1 character or more. The agent need not know the profile. |
+| `payment_reference`                    | A text of 1 to 128 characters.                                  |
+| `after_record_id`, `chain_id`          | A UUID v4. UUIDs are compared by value: the case of the hexadecimal digits does not count. |
+| `limit`                                | An integer of 1 or more.                                        |
+| `after_chain_seq`                      | An integer of 0 or more.                                        |
+
+An integer is written in ASCII decimal digits, without a sign, a fraction, an exponent or
+leading zeros.
+
+A valid value that no record has is not an error: the agent answers with HTTP 200, an
+empty `records` and a `total` of 0.
+
+A `limit` above 1000, however large, is valid, and the agent MUST reduce it to 1000;
+`has_more` shows that there is more. This is the only adjustment of a query.
 
 **Response format:**
 
@@ -3798,25 +3857,66 @@ fields of §7.2.
 }
 ```
 
-The `records` array contains `ArsiaAuditRecord` objects ordered by `processed_at`
-ascending. For a query with `chain_id`, it instead contains that chain's entries —
-records and tombstones — ordered by `chain_seq` ascending, and `next_cursor` holds the
-`chain_seq` of the last returned entry, to be passed as `after_chain_seq`. Tombstones
-are returned only by queries with `chain_id`. A response that contains a tombstone is
-therefore a chain response: every entry in it MUST carry `chain_id` and `chain_seq`, and
-`next_cursor`, when present, MUST be a `chain_seq`. The response schema enforces this
-structural coherence. Whether a response matches the query parameters — no tombstone in
-the response to a query without `chain_id`, and only the entries of the queried chain —
-is an obligation of the serving implementation that the response alone cannot show.
-Chained records are not limited to chain queries: at the Compliance and Full conformance
-levels every served record carries the chain fields. The `total` field contains the
-total number of records matching the query filters (regardless of `limit`), among those
-that the request is authorised to read (Access control, below). For a query with
-`chain_id`, it counts the entries of the chain, tombstones included. The `has_more`
-field indicates whether additional records exist beyond the current page. For a query
-without `chain_id`, the `next_cursor` field, when present, contains the `record_id` of
-the last record in the current page and can be passed as `after_record_id` in the next
-request for cursor-based pagination.
+The `records` array contains `ArsiaAuditRecord` objects, ordered by `processed_at`
+ascending and then by `record_id` (Order and cursor, below). For a query with `chain_id`,
+it instead contains that chain's entries — records and tombstones — ordered by `chain_seq`
+ascending, and `next_cursor` holds the `chain_seq` of the last returned entry, to be
+passed as `after_chain_seq`. Tombstones are returned only by queries with `chain_id`. A
+response that contains a tombstone is therefore a chain response: every entry in it MUST
+carry `chain_id` and `chain_seq`, and `next_cursor`, when present, MUST be a `chain_seq`.
+The response schema enforces this structural coherence. Whether a response matches the
+query parameters — no tombstone in the response to a query without `chain_id`, and only
+the entries of the queried chain — is an obligation of the serving implementation that the
+response alone cannot show. Chained records are not limited to chain queries: at the
+Compliance and Full conformance levels every served record carries the chain fields. The
+`total` field contains the total number of records matching the query filters (regardless
+of `limit` and of the cursor), among those that the request is authorised to read (Access
+control, below). For a query with `chain_id`, it counts the entries of the chain,
+tombstones included. The `has_more` field indicates whether additional records exist
+beyond the current page. `next_cursor` is REQUIRED while `has_more` is `true`. For a query
+without `chain_id`, it contains the `record_id` of the last record in the current page, to
+be passed as `after_record_id` in the next request. A page whose `has_more` is `true` has
+at least one entry, because `limit` is never below 1. The response schema enforces both
+rules.
+
+**Order and cursor.** The records of a query without `chain_id` are ordered by
+`processed_at`, ascending. Records with the same `processed_at` are ordered by the value
+of the UUID in their `record_id`, ascending, which is the order of its hexadecimal digits
+whatever their case. The agent MUST use this total order in every page.
+
+`after_record_id` names a position in that order, not a stored query. The page contains
+the records that follow that position and satisfy the filters of the same request. The
+record that the cursor identifies need not satisfy them. The agent MUST refuse with HTTP
+400 an `after_record_id` that identifies no record that the request is authorised to read.
+It MUST give the same answer — the same status, header fields and body — whether the
+record never existed, was deleted or is not accessible to the request. An empty page would
+instead tell the client that the trail ends there.
+
+`after_chain_seq` names a position of the chain. `0` precedes the first entry, and gives
+the same answer as the absence of the parameter. A value equal to the last position of the
+chain, or greater, is valid: no entry follows it, `has_more` is `false`, and `total` is,
+as always, the number of entries of the chain. A client that has obtained n entries and
+receives a `total` lower than n knows that the chain has lost entries (§7.2).
+
+**Consistency between pages.** Each page is a request of its own. The agent keeps no
+snapshot of a query: it evaluates the authorization, the filters, the cursor and `total`
+over the audit trail as it stands when it processes the request. Pages are consistent with
+each other only while the trail and the authorization do not change:
+
+- A record created between two pages is returned when it follows the cursor, and not when
+  it precedes it. Records can be created in another order than that of their
+  `processed_at`, for example by several instances of one agent.
+- `total` can differ from one page to the next.
+- When the authorization is reduced between two pages, the next page contains only records
+  that the request can still read. When it is extended, the records that precede the
+  cursor are not returned.
+- When the record of the cursor is deleted or stops being accessible, the query is refused
+  with HTTP 400. The client starts the query again. It can also continue from the last
+  `processed_at` that it obtained, with an `after` one millisecond earlier, because that
+  limit is exclusive, and discard the records that it already has.
+
+The pages of a query without `chain_id` do not show that no record is missing. Within the
+limits of §7.2, the retrieval and the verification of the chains show it.
 
 **Access control.** Each request is authenticated and authorised as ARSIA-Core.md §6.7
 requires: the receiving agent MUST verify that the token of the requesting agent grants one
@@ -3829,12 +3929,14 @@ of the two capabilities. The records that the request is authorised to read are:
 Policy can restrict a requesting agent further, to the records within a time range, a
 compliance profile, a set of agent-ids or a range of payment references, and the receiving
 agent MUST enforce the restrictions that apply to the request (ARSIA-Actions.md §1.4,
-ARSIA-Assets.md §5.1.7).
+ARSIA-Assets.md §5.1.7). The instants of a time range are compared as those of the filters
+(Valid queries, above).
 
 The receiving agent MUST determine the authorised records before it applies the filters,
 the count and the pagination. `records`, `total`, `has_more` and `next_cursor` MUST depend
-on the authorised records alone: a filter or a cursor that points to other records returns
-none of them and does not show that they exist.
+on the authorised records alone. A filter that points to other records returns none of them,
+and a cursor that points to one is refused like a cursor that points to no record: neither
+shows that they exist.
 
 Access tokens with one of these capabilities SHOULD have a short lifetime (RECOMMENDED
 maximum: 300 seconds) to limit exposure of sensitive audit data.
@@ -3848,6 +3950,15 @@ query. A tombstone carries no field of the record that it replaced, so only
 `arsiaprotocol.audit.read` without further restriction authorises it. The records
 returned by a query without `chain_id` are not a chain, although they carry the chain
 fields, and do not show its integrity.
+
+A request has **unrestricted general access** when its token grants
+`arsiaprotocol.audit.read` and policy sets no restriction on the requesting agent. To such
+a request the agent answers a query for a chain that does not exist with HTTP 200, an
+empty `records` and a `total` of 0. To any other request the agent MUST answer that query
+as it answers one for a chain that the request may not read whole: with the same HTTP 403,
+the same header fields and the same body, without a value that depends on whether the
+chain exists or on what it contains (ARSIA-Core.md §6.7 item 5). The requesting agent can
+still know of a chain from the `chain_id` of the records that it is authorised to read.
 
 ---
 
@@ -4275,6 +4386,16 @@ all tests at the applicable conformance level.
 | **action**        | (a) Query without filters and with `limit=2`, with G, and the following pages. (b) The same with F. (c) Query with `event_type=request`, with F. (d) Query with the `chain_id` of the chain, with G and with F. (e) Any query with N, and without a token. |
 | **expected**      | (a) `total` is 5 and the pages contain the 5 records. (b) `total` is 3, the pages contain the 3 asset transfer records, and `has_more` and `next_cursor` concern only them. (c) `total` is 0 and `records` is empty. (d) With G, the 6 entries; with F, HTTP 403. (e) HTTP 403 with N and HTTP 401 without a token. No refusal is an ARSIA envelope, and no refusal is HTTP 404. |
 
+### STATE-20: Queries of the audit trail
+
+| Field             | Value                                                               |
+|-------------------|---------------------------------------------------------------------|
+| **test_id**       | `STATE-20`                                                          |
+| **description**   | Verify how the audit query endpoint reads a query, which queries it refuses, and how it continues a query from a cursor (§7.4) |
+| **preconditions** | The audit trail of STATE-19, in which two of the records have the same `processed_at`. The value of one `payment_reference` is `A+B`. Tokens G and F are those of STATE-19. For (c), a trail with more than 1000 records that G can read, 1001 for example: over a shorter one, an agent that does not reduce the limit gives the same answer. |
+| **action**        | (a) Queries with an unknown parameter, a repeated one (also as `limit` and `%6Cimit`), one without a value, `limit=0`, an `event_type` that §7.1 does not list, a literal `+`, an invalid percent-encoding, an `after` later than `before`, and `chain_id` together with a filter. (b) `payment_reference=A%2BB`, a valid `payment_reference` that no record has, and `after` equal to `before`. (c) `limit=5000`, over the longer trail. (d) With G, every page of a query with `limit=1`. (e) With F, an `after_record_id` that identifies a record of another type, and one that identifies no record. (f) With G, the `chain_id` of the chain with `after_chain_seq` `0`, equal to its last position, and greater. (g) The `chain_id` of a chain that does not exist, with G and with F, and, with F, that of the chain of the preconditions. (h) A query of (a) without a token, with a token that grants neither capability, and, with F, with the `chain_id` of the chain of the preconditions and with that of a chain that does not exist. |
+| **expected**      | (a) HTTP 400 for each. (b) The record; HTTP 200 without records and with `total` 0; the same. (c) HTTP 200 with exactly 1000 records, `has_more` `true`, the `record_id` of the last one in `next_cursor`, and the number of all the records of the trail in `total`. (d) Each record once, the two of the same instant in the order of their `record_id`. (e) HTTP 400, one answer for the two. (f) The 6 entries; HTTP 200 without entries, with `total` 6 and `has_more` `false`, for the other two. (g) With G, HTTP 200 without entries and with `total` 0. With F, HTTP 403, one answer for the two chains. (h) HTTP 401, HTTP 403, and HTTP 400, one answer for the two chains. |
+
 ---
 
 ## 10. Security Considerations
@@ -4464,7 +4585,7 @@ verification; external anchoring of chain heads remains optional (§7.2).
   §4.2.2 (Expiration), §4.3.6 (Compliance Field Definition),
   §4.3.7 (Field Inheritance), §4.3.8 (Validation Rules),
   §5 (Message Security), §6.4 (Capability Enforcement),
-  §8.1 (HTTP/2 Transport), §8.3 (Timing),
+  §6.7 (Requests without an Envelope), §8.1 (HTTP/2 Transport), §8.3 (Timing),
   §9.2 (Brokered Routing — Data Residency), §11.2 (Error Codes).
 
 - **ARSIA-Identity.md** — ARSIA Identity Primitive, Draft-02.
@@ -4479,6 +4600,9 @@ verification; external anchoring of chain heads remains optional (§7.2).
 
 - **RFC 3339** — Date and Time on the Internet: Timestamps.
   Klyne, G. and C. Newman. July 2002.
+
+- **RFC 3986** — Uniform Resource Identifier (URI): Generic Syntax.
+  Berners-Lee, T., Fielding, R., and L. Masinter. January 2005. STD 66.
 
 - **RFC 8174** — Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words.
   Leiba, B. May 2017. BCP 14.

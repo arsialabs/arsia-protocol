@@ -183,7 +183,7 @@ validator.validate(signed)  # raises on error
 
 ## 5. Run the Validation Script
 
-The spec repo includes a validation script for the 1205 test vectors. It checks the 526 schema-valid and 320 expected-invalid vectors against the JSON Schemas, checks the structure of the 336 runtime-only vectors, runs the 23 raw vectors through the parsing steps of Core §5.2 and, on request, verifies the signatures. It does not evaluate the runtime expectation of a runtime-only vector: that is for your implementation to exercise.
+The spec repo includes a validation script for the 1234 test vectors. It checks the 526 schema-valid and 322 expected-invalid vectors against the JSON Schemas, checks the structure of the 363 runtime-only vectors, runs the 23 raw vectors through the parsing steps of Core §5.2 and, on request, verifies the signatures. It does not evaluate the runtime expectation of a runtime-only vector: that is for your implementation to exercise.
 
 ```bash
 cd scripts/
@@ -192,7 +192,7 @@ python validate_vectors.py               # schema validation only
 python validate_vectors.py --check-crypto # + signature verification
 ```
 
-The test vectors in [`test-vectors/`](../test-vectors/) include 526 schema-valid, 320 expected-invalid, 336 runtime-only and 23 raw parse cases; their signatures are real Ed25519, ES256 and RS256 signatures, and each verifies unless its vector declares a signature negative. Use them to verify your own implementation produces and accepts correct envelopes.
+The test vectors in [`test-vectors/`](../test-vectors/) include 526 schema-valid, 322 expected-invalid, 363 runtime-only and 23 raw parse cases; their signatures are real Ed25519, ES256 and RS256 signatures, and each verifies unless its vector declares a signature negative. Use them to verify your own implementation produces and accepts correct envelopes.
 
 ---
 
@@ -227,7 +227,7 @@ ARSIA defines three conformance levels so you can adopt progressively (Core §12
 
 - [Compliance profiles](../profiles/) — 7 profiles mapping EU regulation to protocol fields
 - [Security model](../SECURITY.md) — threat model, cryptographic foundation, data protection
-- [RTMs](rtm/) — 6 Requirements Traceability Matrices (2,196 rows)
+- [RTMs](rtm/) — 6 Requirements Traceability Matrices (2,207 rows)
 
 ---
 
