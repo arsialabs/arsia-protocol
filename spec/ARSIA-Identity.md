@@ -2041,19 +2041,22 @@ follows the requirements in §9.1. The gateway records an `approval_decision` au
 per §9.3.
 
 **Phase 6 — Audit access.** The auditor agent presents the token to the target agent's
-audit endpoint (ARSIA-State.md §7.4). A token that carries no `cnf` is a Bearer token:
+audit endpoint (ARSIA-State.md §7.4). The query covers the whole of April 2026: both limits are
+exclusive and records have millisecond precision, so `after` is the last millisecond of March
+and `before` the first instant of May. A token that carries no `cnf` is a Bearer token:
 
 ```
-GET /.well-known/arsia/audit?event_type=approval_decision&after=2026-04-01T00:00:00Z&before=2026-04-30T23:59:59Z&limit=100
+GET /.well-known/arsia/audit?event_type=approval_decision&after=2026-03-31T23:59:59.999Z&before=2026-05-01T00:00:00Z&limit=100
 Authorization: Bearer <scoped-jwt>
 ```
 
 A token bound to the auditor's key (`cnf.jkt`) is presented with a proof made for this
 request, whose `htm` is `GET` and whose `htu` is the URI of the endpoint without the query.
-The next page of the query needs another proof:
+The next page, which adds `after_record_id` to the query, needs another proof. The request for
+the first page is:
 
 ```
-GET /.well-known/arsia/audit?event_type=approval_decision&after=2026-04-01T00:00:00Z&before=2026-04-30T23:59:59Z&limit=100
+GET /.well-known/arsia/audit?event_type=approval_decision&after=2026-03-31T23:59:59.999Z&before=2026-05-01T00:00:00Z&limit=100
 Authorization: DPoP <scoped-jwt>
 DPoP: <proof-jwt>
 ```

@@ -2746,14 +2746,23 @@ does not authorise another.
    | 2   | The proof that the token requires is missing, or fails a check of ARSIA-Identity.md §3.3 that does not concern the nonce | 401    |
    | 3   | Every other check of the proof passes, and the required nonce is missing or not accepted | 401 with the nonce challenge (ARSIA-Identity.md §3.3) |
    | 4   | Status or result URL: the operation does not exist, or `sub` is not its requester     | 404    |
-   | 5   | The scope, or the operator's policy, does not permit the request                      | 403    |
+   | 5   | The scope, or the operator's policy, does not permit the request (for a chain, row 8) | 403    |
    | 6   | Status or result URL: the resource has expired                                        | 410    |
+   | 7   | Audit trail: the query is not valid (ARSIA-State.md §7.4)                             | 400    |
+   | 8   | Audit trail: the query names a chain that the request is not authorised to read whole, or that does not exist when the request has no unrestricted general access (ARSIA-State.md §7.4) | 403    |
 
    The two cases of row 4 MUST receive the same answer: the same status, the same header
    fields and the same body, with no value that depends on whether the operation exists.
    An agent that no longer knows who requested an expired operation answers 404. For the
    audit trail and the action registry, 404 means that the agent does not serve the
    endpoint, and MUST NOT be used to refuse a request.
+
+   The two cases of row 8 MUST receive the same answer, as those of row 4. Row 7 comes
+   before row 8: a query that is not valid receives the same answer whether or not the
+   chain that it names exists. Among the cases of row 7, only a cursor depends on the
+   content of the audit trail, and ARSIA-State.md §7.4 gives one answer for a record that
+   does not exist and one that the request may not read. The 400 concerns the query and
+   not the credentials, which the preceding rows accepted: it carries no challenge.
 
    A 401, a 403 and the 404 of row 4 MUST carry `WWW-Authenticate` with a challenge for
    each scheme that the agent accepts. This uniform rule is a requirement of this protocol,
@@ -2774,8 +2783,11 @@ does not authorise another.
    [RFC 6750] §3.1 or [RFC 9449] §7.1 defines: in a 401, `invalid_token`,
    `invalid_dpop_proof` or `use_dpop_nonce`; in a 403 that a token of the same agent with
    another scope would avoid, `insufficient_scope`. Any other 403, and a 404, carry no
-   `error`. A `Bearer` challenge has at least one parameter ([RFC 6750] §3): one without
-   `error` carries another, such as `realm`.
+   `error`. In row 8 the `error` follows from the token and the policy, never from the
+   chain: it is `insufficient_scope` when policy sets no restriction on the agent, because
+   a token with `arsiaprotocol.audit.read` would then give unrestricted general access. A
+   `Bearer` challenge has at least one parameter ([RFC 6750] §3): one without `error`
+   carries another, such as `realm`.
 
    A refusal is a transport-level response (§11.1.1) and MUST NOT be an ARSIA envelope,
    and carries no ARSIA error code: the codes `unauthorized` and `forbidden` of §6.3,
