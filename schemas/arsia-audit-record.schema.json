@@ -152,7 +152,7 @@
           "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
         },
         {
-          "description": "RFC 3339 timestamp with millisecond precision and UTC designator. The date until which this audit record MUST be retained, computed as retention_anchor + effective_retention using calendar arithmetic (ARSIA-Core.md §4.3.6.4.1). After this date, the record MAY be archived or deleted subject to §7.3 archival rules. Per ARSIA-State.md §7.1."
+          "description": "RFC 3339 timestamp with millisecond precision and UTC designator. The date until which this audit record MUST be retained, computed as retention_anchor + effective_retention using calendar arithmetic (ARSIA-Core.md §4.3.6.4.1). A MiFID II audit record has at least processed_at + P1827D, the later of the two instants (ARSIA-Assets.md §6.1.2); that rule is enforced at runtime. After this date, the record MAY be archived or deleted subject to §7.3 archival rules. Per ARSIA-State.md §7.1."
         }
       ]
     },
@@ -217,7 +217,7 @@
       "description": "Payment reference of the transfer the asset_transfer record belongs to: a plain transfer's own reference, the escrow transfer's reference on escrow records (ARSIA-Assets.md §4.3), and the original transfer's reference on a reversal record (ARSIA-Assets.md §3.3.2), whose receipt carries the reversal's new reference instead. REQUIRED on every asset_transfer record (ARSIA-State.md §7.1). A query by this reference can return several records of one chain; the receipt's audit_id identifies a single record."
     },
     "amount": {
-      "description": "The escrowed or transferred amount. Present in escrow_created audit records. Per ARSIA-Assets.md §4.3.1.",
+      "description": "The requested amount of the transfer — canonical decimal string. On an escrow_created record, the escrowed amount; on a reversal record, the amount whose reversal was requested. Per ARSIA-Assets.md §4.3.1, §6.1.1.",
       "type": "string",
       "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,8})?$",
       "maxLength": 36
@@ -226,7 +226,8 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 32,
-      "description": "Currency code or unit identifier from the transfer. Present in escrow_created audit records. Per ARSIA-Assets.md §4.3.1."
+      "description": "Currency code or unit identifier of the transfer, with one of the two patterns of ARSIA-Assets.md §3.1.1; when the record has asset_type, the one of that type. Per ARSIA-Assets.md §4.3.1, §6.1.1.",
+      "pattern": "^([A-Z]{3}|[a-z0-9][a-z0-9-]{0,30}[a-z0-9])$"
     },
     "release_agent": {
       "allOf": [
@@ -242,7 +243,7 @@
           "$ref": "arsia-common.schema.json#/$defs/agent-id"
         },
         {
-          "description": "The payer of the escrowed transfer: the AssetTransferRequest's payload.args.from_agent (ARSIA-Assets.md §3.1.1). Present in escrow_created audit records; it MAY differ from from_agent, the envelope sender. Per ARSIA-Assets.md §4.3.1."
+          "description": "The payer of the transfer: the AssetTransferRequest's payload.args.from_agent (ARSIA-Assets.md §3.1.1); on a reversal record, the payer of the original transfer. REQUIRED on escrow_created records (§4.3.1) and where ARSIA-Assets.md §6.1 applies. It MAY differ from from_agent, the envelope sender."
         }
       ]
     },
@@ -252,9 +253,92 @@
           "$ref": "arsia-common.schema.json#/$defs/agent-id"
         },
         {
-          "description": "The payee of the escrowed transfer: the AssetTransferRequest's payload.args.to_agent (ARSIA-Assets.md §3.1.1). Present in escrow_created audit records; it MAY differ from to_agent, the envelope recipient. Per ARSIA-Assets.md §4.3.1."
+          "description": "The payee of the transfer: the AssetTransferRequest's payload.args.to_agent (ARSIA-Assets.md §3.1.1); on a reversal record, the payee of the original transfer. REQUIRED on escrow_created records (§4.3.1) and where ARSIA-Assets.md §6.1 applies. It MAY differ from to_agent, the envelope recipient."
         }
       ]
+    },
+    "transfer_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "completed",
+        "failed",
+        "escrowed"
+      ],
+      "description": "The status of the receipt that reports this stage of the transfer. Absent when no receipt reports it: a transfer that is held for approval, denied or expired has none. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
+    },
+    "asset_type": {
+      "type": "string",
+      "enum": [
+        "currency",
+        "token",
+        "entitlement",
+        "service_unit"
+      ],
+      "description": "The asset type of the transfer (ARSIA-Assets.md §2). Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
+    },
+    "actual_amount": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,8})?$",
+      "maxLength": 36,
+      "not": {
+        "pattern": "^0(\\.0+)?$"
+      },
+      "description": "The amount that the provider processed — canonical decimal string. It differs from amount in a partial execution. Absent unless transfer_status is 'completed'. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
+    },
+    "receipt_message_id": {
+      "allOf": [
+        {
+          "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
+        }
+      ],
+      "description": "The id of the AssetTransferReceipt that reports this stage, when it is known as the record is written. Absent without transfer_status. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
+    },
+    "error_message_id": {
+      "allOf": [
+        {
+          "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
+        }
+      ],
+      "description": "The id of the error with which the agent refused the transfer or its reversal, without a receipt: it tells a transfer that was approved and then refused from one that was approved and waits. The audit record of that error has it as message_id. Absent with transfer_status and while the approval is pending. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
+    },
+    "provider_reference": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "The external provider's transaction ID, when the receipt has it. Absent without transfer_status. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
+    },
+    "initiated_at": {
+      "allOf": [
+        {
+          "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+        }
+      ],
+      "description": "When the transfer was initiated at the provider, as the receipt states it. Absent without transfer_status. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
+    },
+    "settled_at": {
+      "allOf": [
+        {
+          "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+        }
+      ],
+      "description": "When the transfer was settled, when the receipt has it. Absent unless transfer_status is 'completed'. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
+    },
+    "failure_reason": {
+      "type": "string",
+      "maxLength": 512,
+      "description": "The reason for the failure. REQUIRED when transfer_status is 'failed' and absent otherwise. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
+    },
+    "approval_timestamp": {
+      "allOf": [
+        {
+          "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
+        }
+      ],
+      "description": "When the approval was granted: the ts of the approval_decision. Present only when human_oversight_status is 'approved'. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
+    },
+    "exemption_reason": {
+      "type": "string",
+      "description": "SCA exemption justification, when the transfer was exempt from Strong Customer Authentication per ARSIA-Assets.md §6.3. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
     },
     "timeout_at": {
       "allOf": [
@@ -284,7 +368,7 @@
           "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
         },
         {
-          "description": "UUID v4: the record_id of the record this asset_transfer record links to: the escrow creation record (ARSIA-Assets.md §4.3.2–§4.3.4), or, on a reversal record, the original transfer's record, which the original receipt's audit_id references (ARSIA-Assets.md §3.3.2). REQUIRED on a reversal record (ARSIA-State.md §7.1)."
+          "description": "UUID v4: the record_id of the record to which this asset_transfer record is linked. For an escrow release, return or dispute, the escrow creation record (ARSIA-Assets.md §4.3.2–§4.3.4); on a reversal record, the original transfer's record, which the original receipt's audit_id references (ARSIA-Assets.md §3.3.2), where it is REQUIRED (ARSIA-State.md §7.1); on any other later record of a transfer, its first record; on a correction, the record corrected (ARSIA-Assets.md §3.2.1)."
         }
       ]
     },
@@ -1042,7 +1126,23 @@
       "then": {
         "required": [
           "payment_reference"
-        ]
+        ],
+        "$ref": "#/$defs/transfer-stage"
+      },
+      "else": {
+        "properties": {
+          "transfer_status": false,
+          "asset_type": false,
+          "actual_amount": false,
+          "receipt_message_id": false,
+          "provider_reference": false,
+          "initiated_at": false,
+          "settled_at": false,
+          "failure_reason": false,
+          "approval_timestamp": false,
+          "exemption_reason": false,
+          "error_message_id": false
+        }
       }
     },
     {
@@ -1617,6 +1717,26 @@
         "required": [
           "event_type"
         ]
+      }
+    },
+    {
+      "$comment": "ARSIA-Assets.md §6.1.1: the applied profile shows that §6.1 applies; its other conditions are not visible in the record",
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "asset_transfer"
+          },
+          "compliance_profile_resolved": {
+            "const": "MIFID-II"
+          }
+        },
+        "required": [
+          "event_type",
+          "compliance_profile_resolved"
+        ]
+      },
+      "then": {
+        "$ref": "#/$defs/mifid-transfer"
       }
     }
   ],
@@ -2660,6 +2780,836 @@
               }
             }
           }
+        }
+      ]
+    },
+    "transfer-stage": {
+      "$comment": "ARSIA-Assets.md §6.1.1: the members that a stage of a transfer admits, on any asset_transfer record",
+      "allOf": [
+        {
+          "$comment": "no receipt reports the stage: no member of an execution",
+          "if": {
+            "not": {
+              "required": [
+                "transfer_status"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "initiated_at": false,
+              "settled_at": false,
+              "actual_amount": false,
+              "provider_reference": false,
+              "receipt_message_id": false,
+              "failure_reason": false
+            }
+          }
+        },
+        {
+          "$comment": "before or without an approval the transfer is not executed",
+          "if": {
+            "properties": {
+              "human_oversight_status": {
+                "enum": [
+                  "pending",
+                  "denied",
+                  "expired"
+                ]
+              }
+            },
+            "required": [
+              "human_oversight_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "transfer_status": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "transfer_status": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "transfer_status"
+            ]
+          },
+          "then": {
+            "required": [
+              "failure_reason"
+            ],
+            "properties": {
+              "settled_at": false,
+              "actual_amount": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "transfer_status": {
+                "const": "completed"
+              }
+            },
+            "required": [
+              "transfer_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "failure_reason": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "transfer_status": {
+                "enum": [
+                  "pending",
+                  "escrowed"
+                ]
+              }
+            },
+            "required": [
+              "transfer_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "failure_reason": false,
+              "settled_at": false,
+              "actual_amount": false
+            }
+          }
+        },
+        {
+          "$comment": "an approver exists only when a decision was made",
+          "if": {
+            "not": {
+              "properties": {
+                "human_oversight_status": {
+                  "enum": [
+                    "approved",
+                    "denied"
+                  ]
+                }
+              },
+              "required": [
+                "human_oversight_status"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "approver_id": false
+            }
+          }
+        },
+        {
+          "$comment": "only an approval has the instant at which it was granted",
+          "if": {
+            "not": {
+              "properties": {
+                "human_oversight_status": {
+                  "const": "approved"
+                }
+              },
+              "required": [
+                "human_oversight_status"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "approval_timestamp": false
+            }
+          }
+        },
+        {
+          "$comment": "ARSIA-Assets.md §4.3: the status of the receipt of each escrow transition",
+          "if": {
+            "properties": {
+              "sub_type": {
+                "enum": [
+                  "escrow_created",
+                  "escrow_disputed"
+                ]
+              }
+            },
+            "required": [
+              "sub_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "transfer_status": {
+                "const": "escrowed"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "sub_type": {
+                "const": "escrow_released"
+              }
+            },
+            "required": [
+              "sub_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "transfer_status": {
+                "const": "completed"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "sub_type": {
+                "const": "escrow_returned"
+              }
+            },
+            "required": [
+              "sub_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "transfer_status": {
+                "const": "failed"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "transfer_status": {
+                "const": "escrowed"
+              }
+            },
+            "required": [
+              "transfer_status"
+            ]
+          },
+          "then": {
+            "required": [
+              "sub_type"
+            ]
+          }
+        },
+        {
+          "$comment": "ARSIA-Assets.md §3.3.2: a reversal receipt is completed or failed",
+          "if": {
+            "properties": {
+              "payload_type": {
+                "const": "arsiaprotocol.assets/transfer-reversal"
+              }
+            },
+            "required": [
+              "payload_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "transfer_status": {
+                "enum": [
+                  "completed",
+                  "failed"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "$comment": "a receipt or an error answers the request, never both; each escrow transition has a receipt",
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "transfer_status"
+                ]
+              },
+              {
+                "required": [
+                  "sub_type"
+                ]
+              },
+              {
+                "properties": {
+                  "human_oversight_status": {
+                    "const": "pending"
+                  }
+                },
+                "required": [
+                  "human_oversight_status"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "error_message_id": false
+            }
+          }
+        },
+        {
+          "$comment": "ARSIA-Assets.md §3.1.1: the pattern of the unit of each asset type",
+          "if": {
+            "properties": {
+              "asset_type": {
+                "const": "currency"
+              }
+            },
+            "required": [
+              "asset_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "currency_or_unit": {
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "asset_type": {
+                "enum": [
+                  "token",
+                  "entitlement",
+                  "service_unit"
+                ]
+              }
+            },
+            "required": [
+              "asset_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "currency_or_unit": {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "mifid-transfer": {
+      "$comment": "ARSIA-Assets.md §6.1.1: the members that a MiFID II audit record requires; used here for the records whose applied profile is MIFID-II and by arsia-mifid-audit-record.schema.json for every one",
+      "required": [
+        "amount",
+        "currency_or_unit",
+        "asset_type",
+        "payer_agent",
+        "payee_agent",
+        "human_oversight_status"
+      ],
+      "properties": {
+        "amount": {
+          "not": {
+            "pattern": "^0(\\.0+)?$"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "each escrow transition has a receipt",
+          "if": {
+            "required": [
+              "sub_type"
+            ]
+          },
+          "then": {
+            "required": [
+              "transfer_status"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "transfer_status"
+            ]
+          },
+          "then": {
+            "required": [
+              "initiated_at"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "transfer_status": {
+                "const": "completed"
+              }
+            },
+            "required": [
+              "transfer_status"
+            ]
+          },
+          "then": {
+            "required": [
+              "actual_amount"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "human_oversight_status": {
+                "const": "approved"
+              }
+            },
+            "required": [
+              "human_oversight_status"
+            ]
+          },
+          "then": {
+            "required": [
+              "approval_timestamp"
+            ]
+          }
+        },
+        {
+          "$comment": "without a receipt and without an approval to wait for, an error refused the transfer",
+          "if": {
+            "properties": {
+              "human_oversight_status": {
+                "const": "not_required"
+              }
+            },
+            "required": [
+              "human_oversight_status"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "transfer_status"
+                  ]
+                },
+                {
+                  "required": [
+                    "sub_type"
+                  ]
+                }
+              ]
+            }
+          },
+          "then": {
+            "required": [
+              "error_message_id"
+            ]
+          }
+        }
+      ]
+    },
+    "former-transfer": {
+      "$comment": "ARSIA-State.md §7.1: the form of an asset_transfer record that was written before the migration to the members of ARSIA-Assets.md §6.1.1. It is for reading alone, in a response that shows the origin of the record (§7.4). No agent writes it, and the form does not show when a record was written",
+      "type": "object",
+      "required": [
+        "record_id",
+        "message_id",
+        "event_type",
+        "from_agent",
+        "to_agent",
+        "intent",
+        "payload_type",
+        "payload_hash",
+        "processed_at",
+        "retained_until",
+        "operator_id",
+        "compliance_profile_declared",
+        "compliance_profile_resolved",
+        "declared_retention",
+        "retention_source",
+        "payment_reference"
+      ],
+      "additionalProperties": false,
+      "dependentRequired": {
+        "hash_chain": [
+          "chain_id",
+          "chain_seq",
+          "chain_format"
+        ],
+        "chain_id": [
+          "hash_chain",
+          "chain_seq",
+          "chain_format"
+        ],
+        "chain_seq": [
+          "hash_chain",
+          "chain_id",
+          "chain_format"
+        ],
+        "chain_format": [
+          "hash_chain",
+          "chain_id",
+          "chain_seq"
+        ],
+        "verified_kid": [
+          "jwks_fetched_at"
+        ],
+        "jwks_fetched_at": [
+          "verified_kid"
+        ]
+      },
+      "properties": {
+        "record_id": {
+          "$ref": "#/properties/record_id"
+        },
+        "message_id": {
+          "$ref": "#/properties/message_id"
+        },
+        "event_type": {
+          "const": "asset_transfer"
+        },
+        "from_agent": {
+          "$ref": "#/properties/from_agent"
+        },
+        "to_agent": {
+          "$ref": "#/properties/to_agent"
+        },
+        "intent": {
+          "$ref": "#/properties/intent"
+        },
+        "payload_type": {
+          "$ref": "#/properties/payload_type"
+        },
+        "payload_hash": {
+          "$ref": "#/properties/payload_hash"
+        },
+        "plaintext_hash": {
+          "$ref": "#/properties/plaintext_hash"
+        },
+        "human_oversight_status": {
+          "$ref": "#/properties/human_oversight_status"
+        },
+        "approver_id": {
+          "$ref": "#/properties/approver_id"
+        },
+        "processed_at": {
+          "$ref": "#/properties/processed_at"
+        },
+        "retained_until": {
+          "$ref": "#/properties/retained_until"
+        },
+        "data_residency": {
+          "$ref": "#/properties/data_residency"
+        },
+        "operator_id": {
+          "$ref": "#/properties/operator_id"
+        },
+        "hash_chain": {
+          "$ref": "#/properties/hash_chain"
+        },
+        "chain_id": {
+          "$ref": "#/properties/chain_id"
+        },
+        "chain_seq": {
+          "$ref": "#/properties/chain_seq"
+        },
+        "chain_format": {
+          "$ref": "#/properties/chain_format"
+        },
+        "sub_type": {
+          "$ref": "#/properties/sub_type"
+        },
+        "payment_reference": {
+          "$ref": "#/properties/payment_reference"
+        },
+        "amount": {
+          "$ref": "#/properties/amount"
+        },
+        "currency_or_unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "release_agent": {
+          "$ref": "#/properties/release_agent"
+        },
+        "payer_agent": {
+          "$ref": "#/properties/payer_agent"
+        },
+        "payee_agent": {
+          "$ref": "#/properties/payee_agent"
+        },
+        "timeout_at": {
+          "$ref": "#/properties/timeout_at"
+        },
+        "released_by": {
+          "$ref": "#/properties/released_by"
+        },
+        "release_trigger": {
+          "$ref": "#/properties/release_trigger"
+        },
+        "original_audit_id": {
+          "$ref": "#/properties/original_audit_id"
+        },
+        "actual_timeout": {
+          "$ref": "#/properties/actual_timeout"
+        },
+        "cancellation_reason": {
+          "$ref": "#/properties/cancellation_reason"
+        },
+        "disputed_by": {
+          "$ref": "#/properties/disputed_by"
+        },
+        "dispute_reason": {
+          "$ref": "#/properties/dispute_reason"
+        },
+        "arbitration_agent": {
+          "$ref": "#/properties/arbitration_agent"
+        },
+        "risk_level": {
+          "$ref": "#/properties/risk_level"
+        },
+        "correlation_id": {
+          "$ref": "#/properties/correlation_id"
+        },
+        "root_request_id": {
+          "$ref": "#/properties/root_request_id"
+        },
+        "approval_deadline": {
+          "$ref": "#/properties/approval_deadline"
+        },
+        "reason": {
+          "$ref": "#/properties/reason"
+        },
+        "decision": {
+          "$ref": "#/properties/decision"
+        },
+        "outcome": {
+          "$ref": "#/properties/outcome"
+        },
+        "original_message_id": {
+          "$ref": "#/properties/original_message_id"
+        },
+        "action_id": {
+          "$ref": "#/properties/action_id"
+        },
+        "partial_rollback": {
+          "$ref": "#/properties/partial_rollback"
+        },
+        "key": {
+          "$ref": "#/properties/key"
+        },
+        "owner_agent_id": {
+          "$ref": "#/properties/owner_agent_id"
+        },
+        "actor_agent_id": {
+          "$ref": "#/properties/actor_agent_id"
+        },
+        "initiator_agent_id": {
+          "$ref": "#/properties/initiator_agent_id"
+        },
+        "generation": {
+          "$ref": "#/properties/generation"
+        },
+        "version": {
+          "$ref": "#/properties/version"
+        },
+        "pii_classification": {
+          "$ref": "#/properties/pii_classification"
+        },
+        "pii_special_categories": {
+          "$ref": "#/properties/pii_special_categories"
+        },
+        "legal_basis": {
+          "$ref": "#/properties/legal_basis"
+        },
+        "timestamp": {
+          "$ref": "#/properties/timestamp"
+        },
+        "purged_at": {
+          "$ref": "#/properties/purged_at"
+        },
+        "within_retention": {
+          "$ref": "#/properties/within_retention"
+        },
+        "entry_retained_until": {
+          "$ref": "#/properties/entry_retained_until"
+        },
+        "retention_override": {
+          "$ref": "#/properties/retention_override"
+        },
+        "grant_id": {
+          "$ref": "#/properties/grant_id"
+        },
+        "key_pattern": {
+          "$ref": "#/properties/key_pattern"
+        },
+        "grantor_agent_id": {
+          "$ref": "#/properties/grantor_agent_id"
+        },
+        "grantee_agent_id": {
+          "$ref": "#/properties/grantee_agent_id"
+        },
+        "access_level": {
+          "$ref": "#/properties/access_level"
+        },
+        "valid_until": {
+          "$ref": "#/properties/valid_until"
+        },
+        "compliance_profile_declared": {
+          "$ref": "#/properties/compliance_profile_declared"
+        },
+        "compliance_profile_resolved": {
+          "$ref": "#/properties/compliance_profile_resolved"
+        },
+        "declared_retention": {
+          "$ref": "#/properties/declared_retention"
+        },
+        "effective_retention": {
+          "$ref": "#/properties/effective_retention"
+        },
+        "retention_anchor": {
+          "$ref": "#/properties/retention_anchor"
+        },
+        "retention_source": {
+          "$ref": "#/properties/retention_source"
+        },
+        "counterparty_owner_id": {
+          "$ref": "#/properties/counterparty_owner_id"
+        },
+        "deployer_id": {
+          "$ref": "#/properties/deployer_id"
+        },
+        "jwks_fetched_at": {
+          "$ref": "#/properties/jwks_fetched_at"
+        },
+        "verified_kid": {
+          "$ref": "#/properties/verified_kid"
+        },
+        "rejection_code": {
+          "$ref": "#/properties/rejection_code"
+        },
+        "attestation_id": {
+          "$ref": "#/properties/attestation_id"
+        },
+        "broker_agent_id": {
+          "$ref": "#/properties/broker_agent_id"
+        },
+        "message_ts": {
+          "$ref": "#/properties/message_ts"
+        },
+        "residency_zone": {
+          "$ref": "#/properties/residency_zone"
+        },
+        "received_at": {
+          "$ref": "#/properties/received_at"
+        },
+        "forwarded_at": {
+          "$ref": "#/properties/forwarded_at"
+        },
+        "relay_latency_ms": {
+          "$ref": "#/properties/relay_latency_ms"
+        },
+        "forwarding_result": {
+          "$ref": "#/properties/forwarding_result"
+        },
+        "rejection_cause": {
+          "$ref": "#/properties/rejection_cause"
+        },
+        "obligation_resolution": {
+          "$ref": "#/properties/obligation_resolution"
+        },
+        "execution_message_id": {
+          "$ref": "#/properties/execution_message_id"
+        },
+        "result_hash": {
+          "$ref": "#/properties/result_hash"
+        },
+        "review_deadline": {
+          "$ref": "#/properties/review_deadline"
+        },
+        "review_mode": {
+          "$ref": "#/properties/review_mode"
+        },
+        "escalation_result": {
+          "$ref": "#/properties/escalation_result"
+        },
+        "escalation_attempts": {
+          "$ref": "#/properties/escalation_attempts"
+        },
+        "review_outcome": {
+          "$ref": "#/properties/review_outcome"
+        },
+        "reviewer_id": {
+          "$ref": "#/properties/reviewer_id"
+        },
+        "late": {
+          "$ref": "#/properties/late"
+        },
+        "incident_type": {
+          "$ref": "#/properties/incident_type"
+        },
+        "affected_service": {
+          "$ref": "#/properties/affected_service"
+        },
+        "started_at": {
+          "$ref": "#/properties/started_at"
+        },
+        "resolved_at": {
+          "$ref": "#/properties/resolved_at"
+        },
+        "estimated_impact": {
+          "$ref": "#/properties/estimated_impact"
+        },
+        "severity": {
+          "$ref": "#/properties/severity"
+        },
+        "original_payment_reference": {
+          "$ref": "#/properties/original_payment_reference"
+        }
+      },
+      "allOf": [
+        {
+          "$ref": "#/allOf/0"
+        },
+        {
+          "$ref": "#/allOf/1"
+        },
+        {
+          "$ref": "#/allOf/2"
+        },
+        {
+          "$ref": "#/allOf/3"
+        },
+        {
+          "$ref": "#/allOf/4"
+        },
+        {
+          "$ref": "#/allOf/6"
+        },
+        {
+          "$ref": "#/allOf/21"
+        },
+        {
+          "$ref": "#/allOf/22"
+        },
+        {
+          "$ref": "#/allOf/23"
+        },
+        {
+          "$ref": "#/allOf/29"
         }
       ]
     }

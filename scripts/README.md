@@ -21,13 +21,13 @@ python3 scripts/validate_vectors.py
 
 Expected output: pass/skip/fail counts, with 0 failures. The CI workflow (`.github/workflows/validate-vectors.yml`) runs this on every push.
 
-What the command checks, by kind of vector (1234 in all):
+What the command checks, by kind of vector (1329 in all):
 
 | Vectors | Count | Checked |
 |---|---:|---|
-| Schema-valid | 526 | Accepted by the schema |
-| Expected-invalid | 322 | Rejected by the schema; with `--check-errors`, through the expected error path |
-| Runtime-only (`skip_schema: true`) | 363 | Structurally valid against the schema. The runtime expectation is not evaluated: it is for an implementation to exercise |
+| Schema-valid | 537 | Accepted by the schema |
+| Expected-invalid | 354 | Rejected by the schema; with `--check-errors`, through the expected error path |
+| Runtime-only (`skip_schema: true`) | 415 | Structurally valid against the schema. The runtime expectation is not evaluated: it is for an implementation to exercise |
 | Raw (`raw_hex`) | 23 | Accepted or rejected by the parsing steps of Core §5.2, as `expected_parse` states |
 
 - **Runtime-only vectors** (`skip_schema: true`): the skip exempts only the runtime

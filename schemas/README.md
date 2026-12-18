@@ -29,13 +29,13 @@ JSON Schema Draft 2020-12 validation schemas for all ARSIA Protocol data structu
 | [arsia-asset-transfer-reversal.schema.json](arsia-asset-transfer-reversal.schema.json) | Assets §3.3.1 | Transfer reversal payload |
 | [arsia-escrow-conditions.schema.json](arsia-escrow-conditions.schema.json) | Assets §4.1 | Escrow conditions |
 | [arsia-dora-incident.schema.json](arsia-dora-incident.schema.json) | Assets §6.2.2 | DORA incident event payload |
-| [arsia-mifid-audit-record.schema.json](arsia-mifid-audit-record.schema.json) | Assets §6.1 | MiFID II audit record for asset transfers |
+| [arsia-mifid-audit-record.schema.json](arsia-mifid-audit-record.schema.json) | Assets §6.1 | MiFID II audit record: the audit record of a stage of an asset transfer, with the members of Assets §6.1.1 |
 | [arsia-state-entry.schema.json](arsia-state-entry.schema.json) | State §2.1 | State entry |
 | [arsia-audit-record.schema.json](arsia-audit-record.schema.json) | State §7.1 | Audit trail record, including the post-execution review records (Actions §3.9.5), rejected decisions (`decision_rejected`) and the verifying key (`verified_kid`, `jwks_fetched_at`) |
 | [arsia-audit-chain-tombstone.schema.json](arsia-audit-chain-tombstone.schema.json) | State §7.2 | Tombstone replacing a permanently deleted chained audit record |
 | [arsia-obligation-rules.schema.json](arsia-obligation-rules.schema.json) | Core §4.3.10 | Declarative obligation rules artifact (`profiles/arsia-obligation-rules.json`) |
 | [arsia-state-operations.schema.json](arsia-state-operations.schema.json) | State §3 | Payload args/result for all 8 state operations |
-| [arsia-audit-query-response.schema.json](arsia-audit-query-response.schema.json) | State §7.4 | Paginated response from audit trail query endpoint |
+| [arsia-audit-query-response.schema.json](arsia-audit-query-response.schema.json) | State §7.4 | Paginated response from audit trail query endpoint. It admits the `asset_transfer` records written before the migration to the members of Assets §6.1.1 when the response shows their origin; the schemas of the records do not |
 | [arsia-broker-entry.schema.json](arsia-broker-entry.schema.json) | Routing §7.2 | Compliance broker entry |
 | [arsia-broker-discovery-request.schema.json](arsia-broker-discovery-request.schema.json) | Routing §7.2 | Broker discovery query parameters |
 | [arsia-breach-notification.schema.json](arsia-breach-notification.schema.json) | State §5.7 | GDPR breach notification payload (Art. 33/34) |

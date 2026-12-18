@@ -2703,8 +2703,8 @@ contract between the financial institution and its client.
 
 **MIFID-II profile interaction with ARSIA-Assets.md:** When this profile is active, all
 `AssetTransferRequest` messages (ARSIA-Assets.md §3.1) MUST generate MiFID II audit
-records per ARSIA-Assets.md §6.1. The audit record MUST contain all fields specified in
-ARSIA-Assets.md §6.1.1.
+records per ARSIA-Assets.md §6.1. The audit record MUST contain the members that
+ARSIA-Assets.md §6.1.1 requires for its stage.
 
 ### 6.4 PAC-AGRICULTURE
 
@@ -3360,10 +3360,11 @@ that resolution (ARSIA-Core.md §4.3.10.7) and MUST NOT diverge from it:
 #### `approver_id`
 
 - **Type:** string (agent-id)
-- **OPTIONAL.**
-- **Description:** The agent-id of the agent that issued the `approval_decision`, when
-  `human_oversight_status` is `"approved"` or `"denied"`. This field provides
-  accountability for oversight decisions.
+- **Condition:** REQUIRED when `human_oversight_status` is `"approved"` or `"denied"`, and
+  on every `approval_decision` record (ARSIA-Actions.md §3.5). Absent on any other
+  `asset_transfer` record (ARSIA-Assets.md §6.1.1).
+- **Description:** The agent-id of the agent that issued the `approval_decision`. This
+  field provides accountability for oversight decisions.
 
 #### `processed_at`
 
@@ -3376,10 +3377,12 @@ that resolution (ARSIA-Core.md §4.3.10.7) and MUST NOT diverge from it:
 
 - **Type:** string (RFC 3339 with millisecond precision and UTC timezone designator)
 - **REQUIRED.**
-- **Description:** The date until which this audit record MUST be retained. Computed
-  as `retention_anchor + effective_retention` using calendar arithmetic
-  (ARSIA-Core.md §4.3.6.4.1). After this date, the record MAY be archived (§7.3) or
-  deleted, subject to the archival rules.
+- **Description:** The date until which this audit record MUST be retained. Computed as
+  `retention_anchor + effective_retention` using calendar arithmetic (ARSIA-Core.md
+  §4.3.6.4.1). A record that has a longer minimum of its own — a MiFID II audit record,
+  ARSIA-Assets.md §6.1.2 — has the later of the two instants, and its other retention
+  fields keep the result of the resolution. After this date, the record MAY be archived
+  (§7.3) or deleted, subject to the archival rules.
 
 #### `data_residency`
 
@@ -3501,7 +3504,8 @@ that equality; every row is enforced by the schema.
 | `event_type` = `state_purge` | `key`, `owner_agent_id`, `initiator_agent_id`, `generation`, `purged_at`, `pii_classification`, `within_retention`, `entry_retained_until` | `reason`; `retention_override` (REQUIRED when `within_retention` is `true`, §3.2.2) | §3.2.2 |
 | `event_type` = `state_grant` | `grant_id`, `key_pattern`, `grantor_agent_id`, `grantee_agent_id`, `access_level`, `valid_until`, `timestamp` | — | §3.3.1 |
 | `event_type` = `state_revoke` | `grant_id`, `grantor_agent_id`, `grantee_agent_id`, `timestamp` | — | §3.3.2 |
-| `event_type` = `asset_transfer` | `payment_reference` | `original_audit_id` (escrow transitions after creation; REQUIRED for a reversal, row below) | ARSIA-Assets.md §3.2.1, §3.3.2, §4.3 |
+| `event_type` = `asset_transfer` | `payment_reference` | `original_audit_id` (as ARSIA-Assets.md §3.2.1 states; REQUIRED for a reversal, row below); OPTIONAL: `amount`, `currency_or_unit`, `asset_type`, `payer_agent`, `payee_agent`, `human_oversight_status`, `exemption_reason`, `transfer_status` and, only with it, `receipt_message_id`, `initiated_at`, `provider_reference`, `settled_at`, `actual_amount`, `failure_reason` (REQUIRED when `transfer_status` is `failed`); `error_message_id` (only without `transfer_status`); `approver_id` (only when the oversight status is `approved` or `denied`), `approval_timestamp` (only when it is `approved`) | ARSIA-Assets.md §3.2.1, §3.3.2, §4.3, §6.1.1 |
+| `event_type` = `asset_transfer` and `compliance_profile_resolved` = `MIFID-II` | `amount`, `currency_or_unit`, `asset_type`, `payer_agent`, `payee_agent`, `human_oversight_status` | `transfer_status` (REQUIRED with `sub_type`); `initiated_at` (REQUIRED with `transfer_status`); `actual_amount` (REQUIRED when it is `completed`); `approval_timestamp` (REQUIRED when the oversight status is `approved`); `error_message_id` (REQUIRED without `transfer_status` when the oversight status is `not_required`) | ARSIA-Assets.md §6.1.1 |
 | `event_type` = `asset_transfer` and `payload_type` = `arsiaprotocol.assets/transfer-reversal` | `payment_reference`, `original_audit_id` | — | ARSIA-Assets.md §3.3.2 |
 | `sub_type` = `escrow_created` | `payment_reference`, `amount`, `currency_or_unit`, `release_agent`, `timeout_at`, `payer_agent`, `payee_agent` | — | ARSIA-Assets.md §4.3.1 |
 | `sub_type` = `escrow_released` | `payment_reference`, `released_by`, `release_trigger`, `original_audit_id` | — | ARSIA-Assets.md §4.3.2 |
@@ -3538,9 +3542,56 @@ original transfer's reference on a reversal record. A record whose `payload_type
 `"arsiaprotocol.assets/transfer-reversal"` is the reversal record of ARSIA-Assets.md
 §3.3.2. `original_audit_id` is the `record_id` of the record it links to: the escrow
 creation record (ARSIA-Assets.md §4.3.2–§4.3.4), or, on a reversal record, the
-original transfer's record, which the original receipt's `audit_id` references. A
-query by `payment_reference` can return several records of one chain; it does not by
-itself identify a single record, which the receipt's `audit_id` does.
+original transfer's record, which the original receipt's `audit_id` references
+(ARSIA-Assets.md §3.2.1 states the link of every other record). A query by
+`payment_reference` can return several records of one transfer, one for each stage; it does
+not by itself identify a single record, which the receipt's `audit_id` does.
+
+The financial members of an `asset_transfer` record — the parties, the requested and the
+processed amounts, the status, the instants and the references of the transfer, and the
+`error` that refused it — are defined in ARSIA-Assets.md §6.1.1. Any `asset_transfer`
+record MAY carry them, and the members of an execution are absent when no receipt reports
+one. Where ARSIA-Assets.md §6.1 applies they are REQUIRED as that section states. The
+schema verifies it when the applied profile is `MIFID-II`; the other conditions of that
+section are not visible in the record. `arsia-mifid-audit-record.schema.json`, a
+specialisation of the schema of this record, states the rules for every record to which
+the section applies. Like every other member, they are part of the content that the chain
+value commits to (§7.2).
+
+**Asset transfer records written before the migration.** The members of ARSIA-Assets.md
+§6.1.1 were added to the `asset_transfer` records when agents had already written records
+without them. The *migration* of an agent is the moment from which it writes every
+`asset_transfer` record under that section. A *former record* is an `asset_transfer`
+record that the agent wrote before its migration, whatever the transfer that it documents.
+It keeps its content, its position and its chain value: the agent MUST NOT change it, add a
+member to it or replace its chain value (§7.2). A verifier computes that value again in
+order to compare it, as for any record. The three conditions of ARSIA-Assets.md §6.1
+decide, as for a new record, whether a former record is the audit record of that section,
+and so whether §7.4 counts it when a filter cannot evaluate it.
+
+Whether a record is a former one follows from its origin, and MUST NOT be concluded from
+its members. A new record can have none of the added members: that of a transfer to which
+ARSIA-Assets.md §6.1 does not apply needs none. A new record that lacks a required member
+is a defect, whatever else it lacks. At its migration the agent MUST fix the evidence of
+the origin, which does not change afterwards:
+
+- for each chain (§7.2), its *migration position*: the `chain_seq` that its last entry had
+  at that moment. The `asset_transfer` records up to that position are the former ones of
+  the chain. A chain that begins later has no migration position;
+- for the `asset_transfer` records without chain fields, the list of their `record_id`s.
+
+The operator's audit policy MUST state the migration positions, with the chains of the log
+(§7.2).
+
+The agent MUST verify every `asset_transfer` record that it writes with the schema of this
+record and, where ARSIA-Assets.md §6.1 applies by any of its three conditions, with
+`arsia-mifid-audit-record.schema.json`. The form of a former record is an exception for
+reading alone: `arsia-audit-query-response.schema.json` admits it in a response that shows
+the origin of the record (§7.4). A record that the agent writes never benefits from that
+exception. The two forms can have the same members, as the record of a transfer to which
+ARSIA-Assets.md §6.1 does not apply and that has only `payment_reference`: the schemas
+accept it when it is written because it meets the present contract, not because of its
+form.
 
 On an escrow record (`sub_type` present), the base fields `message_id`, `from_agent`,
 `to_agent`, `intent`, `payload_type` and `payload_hash` document the message of the
@@ -3785,6 +3836,16 @@ fields of §7.2.
 | `compliance_profile`   | string  | Filter by compliance profile (exact match on `compliance_profile_resolved`, §7.1). |
 | `human_oversight_status` | string | Filter by oversight status (exact match).           |
 | `payment_reference`    | string  | Filter by payment reference (for asset audit — ARSIA-Assets.md §6.1.4). |
+| `payer_agent`          | string  | Filter by the payer of the transfer (exact match).   |
+| `payer_agent_prefix`   | string  | Filter by a prefix of the payer's agent-id, by segments (Financial filters, below). |
+| `payee_agent`          | string  | Filter by the payee of the transfer (exact match).   |
+| `payee_agent_prefix`   | string  | Filter by a prefix of the payee's agent-id, by segments (Financial filters, below). |
+| `transfer_status`      | string  | Filter by the status of the transfer in the record (exact match). |
+| `initiated_after`      | string  | RFC 3339 timestamp — return records whose `initiated_at` is later than this instant (exclusive). |
+| `initiated_before`     | string  | RFC 3339 timestamp — return records whose `initiated_at` is earlier than this instant (exclusive). |
+| `currency_or_unit`     | string  | Filter by currency code or unit identifier (exact match). |
+| `amount_min`           | string  | Return records whose `amount` is this value or more (inclusive). Requires `currency_or_unit`. |
+| `amount_max`           | string  | Return records whose `amount` is this value or less (inclusive). Requires `currency_or_unit`. |
 | `limit`                | integer | Maximum records to return. Default: 100. Maximum: 1000. |
 | `after_record_id`      | string  | Cursor for queries without `chain_id` — return the records that follow this `record_id` in the order stated below. |
 | `chain_id`             | string  | Return the entries of this chain — records and tombstones (§7.2) — ordered by `chain_seq` ascending. |
@@ -3818,8 +3879,13 @@ such a query:
   encoding.
 - Every parameter has a value: neither the `=` nor the text after it is missing.
 - Every value is of the type and in the domain of its parameter, as the next table states.
-- `after` is not later than `before`. When the two are the same instant, the query is
-  valid and selects no record, because both limits are exclusive.
+- `after` is not later than `before`, nor `initiated_after` than `initiated_before`. When
+  the two are the same instant, the query is valid and selects no record, because both
+  limits are exclusive.
+- `amount_min` is not greater than `amount_max`. When the two are equal, the query is valid
+  and selects the records with that amount, because both limits are inclusive. Neither is
+  given without `currency_or_unit`: amounts of different currencies or units cannot be
+  compared.
 - `chain_id` is accompanied only by `after_chain_seq` and `limit`, and `after_chain_seq`
   is given only with `chain_id`. A filter would return a chain in part, which this section
   forbids (Access to a chain, below).
@@ -3828,9 +3894,13 @@ such a query:
 
 | Parameters                             | Valid values                                                    |
 |----------------------------------------|-----------------------------------------------------------------|
-| `from_agent`, `to_agent`               | An agent-id (ARSIA-Core.md §3).                                 |
-| `after`, `before`                      | An [RFC 3339] `date-time`, with any offset and any number of digits in its fraction. Instants are compared, not texts, and every digit counts. A leap second (`23:59:60` in UTC) is later than the second 59 before it and earlier than the midnight that follows it. |
+| `from_agent`, `to_agent`, `payer_agent`, `payee_agent` | An agent-id (ARSIA-Core.md §3).                 |
+| `payer_agent_prefix`, `payee_agent_prefix` | An agent-id, or `agent:` followed by an `org-segment` alone (ARSIA-Core.md §3.1). |
+| `after`, `before`, `initiated_after`, `initiated_before` | An [RFC 3339] `date-time`, with any offset and any number of digits in its fraction. Instants are compared, not texts, and every digit counts. A leap second (`23:59:60` in UTC) is later than the second 59 before it and earlier than the midnight that follows it. |
 | `event_type`, `human_oversight_status` | One of the values that §7.1 lists for the member.               |
+| `transfer_status`                      | `pending`, `completed`, `failed` or `escrowed` (ARSIA-Assets.md §3.2.1). |
+| `currency_or_unit`                     | A text that matches one of the two patterns of ARSIA-Assets.md §3.1.1. |
+| `amount_min`, `amount_max`             | A decimal that follows the grammar of ARSIA-Assets.md §3.1.1, with at most 16 digits in its integer part and 8 in its fraction. It can be zero. |
 | `compliance_profile`                   | A text of 1 character or more. The agent need not know the profile. |
 | `payment_reference`                    | A text of 1 to 128 characters.                                  |
 | `after_record_id`, `chain_id`          | A UUID v4. UUIDs are compared by value: the case of the hexadecimal digits does not count. |
@@ -3845,6 +3915,25 @@ empty `records` and a `total` of 0.
 
 A `limit` above 1000, however large, is valid, and the agent MUST reduce it to 1000;
 `has_more` shows that there is more. This is the only adjustment of a query.
+
+**Financial filters.** `from_agent` and `to_agent` concern the envelope of the message
+that the record documents. The parties of a transfer are `payer_agent` and `payee_agent`,
+which can be other agents (ARSIA-Assets.md §3.1.1).
+
+- A prefix is compared by segments, and the case counts. It selects an agent-id that is
+  equal to it, or that continues it with a `.` or a `/`. `agent:acme` selects
+  `agent:acme.billing` and `agent:acme.billing/invoices`, but not `agent:acmecorp.billing`
+  or `agent:Acme.billing`. A prefix that has a resource segment selects only itself.
+- The exact filter and the prefix filter of one party can be given together. As for any
+  other filters, a record is returned when it satisfies the two.
+- `amount_min` and `amount_max` are compared with `amount`, the requested amount, and not
+  with `actual_amount`. The comparison is of decimal values and exact, without binary
+  floating point: `1500` and `1500.00` are the same limit. The scale that a currency
+  requires of an amount is not required of a limit.
+- The filters select records, and records are historical: each one shows the stage of the
+  transfer at which it was written (ARSIA-Assets.md §6.1.1). `transfer_status=pending` can
+  return the record of a transfer that was completed later. `payment_reference` gives the
+  others.
 
 **Response format:**
 
@@ -3878,6 +3967,82 @@ without `chain_id`, it contains the `record_id` of the last record in the curren
 be passed as `after_record_id` in the next request. A page whose `has_more` is `true` has
 at least one entry, because `limit` is never below 1. The response schema enforces both
 rules.
+
+**Former records in a response.** The agent MUST serve the former records (§7.1) like any
+other, as they were written. They can lack members that the present contract requires, so
+the response shows their origin:
+
+- In the response to a query with `chain_id`, `migration_chain_seq` is the migration
+  position of the chain. It is REQUIRED in every page when the chain has a former record,
+  and absent otherwise. A tombstone is not a record: a chain whose former records were all
+  deleted has none. The position stays that of an entry of the chain, also when that entry
+  was deleted afterwards, because a tombstone keeps its position (§7.2).
+- In the response to any other query, `migration_record_ids` contains the `record_id` of
+  each former record of the page, once. It is REQUIRED when the page has one, and absent
+  otherwise. It gives no position: that would tell an agent with restricted access how
+  many entries a chain had.
+
+A client MUST NOT take a record for a former one because of its members. A client SHOULD
+verify what the response states about the origin of the records:
+
+- in the pages of a chain that it retrieves whole, that `migration_chain_seq` is the same
+  in every page, that it is the position of an entry of the chain, a tombstone included,
+  and not greater than `total`, and that the chain has an `asset_transfer` record up to
+  that position; that no `asset_transfer` record up to that position has a member that was
+  added later; and that every later one meets the present contract;
+- in the pages of another query, that `migration_record_ids` names only `asset_transfer`
+  records of the page, each once, its identifiers compared as UUIDs, and that every
+  `asset_transfer` record that it does not name meets the present contract;
+- in every page, that each member belongs to its kind of query — `migration_chain_seq` to
+  a query with `chain_id`, `migration_record_ids` and `former_records` to any other — and
+  has the type that the response schema gives it. A member of another type shows nothing.
+
+The response schema requires one of the two members when a record has only the former
+form, but it cannot compare positions and identifiers. These checks concern the content of
+the records, and the chain values their integrity (§7.2): one does not replace the other.
+What the response states about the origin is, like the records, a statement of the owner
+of the log.
+
+**Former records and filters.** A filter can name a member that a former record lacks only
+because it was written before the migration. The agent does not return that record, and
+MUST NOT leave it out without saying so. `former_records` is the number of former records
+that meet all of these conditions:
+
+- The request is authorised to read them. The authorization and the restrictions of policy
+  apply before the count.
+- They are of transfers to which ARSIA-Assets.md §6.1 applies, by any of its three
+  conditions. A record does not show the second and the third: the agent determines them
+  as for a new transfer, and counts the record when it can no longer determine them. The
+  count is then conservative: it can include records of transfers to which the section
+  did not apply, and never leaves out one to which it applied.
+- They lack a member that a filter of the query names and that ARSIA-Assets.md §6.1.1
+  gives to their stage. The record of a transfer that is held for approval, denied or
+  expired has no `transfer_status` and no `initiated_at` in the present contract either:
+  it does not satisfy a filter by them, and is not counted.
+- The filters that name the members that they lack could select them together: with values
+  of those members in the form of the present contract and admitted for their stage, they
+  would satisfy each of those filters. Filters that no record satisfies together count
+  none: an `initiated_after` and an `initiated_before` without a millisecond between them,
+  which is the precision of the instants of a record (ARSIA-Core.md §4.1.3); an exact party
+  that does not begin with the prefix of the same party; a `currency_or_unit` and amounts
+  that no transfer has together (ARSIA-Assets.md §3.1.1): a unit of another kind than the
+  `asset_type` of the record, an amount of the record without the scale of that currency
+  or unit, or an `amount_min` and an `amount_max` without an amount of that scale between
+  them that is greater than zero. The scale is the one that the agent applies to a new
+  transfer: the exponent of the currency, or at most the fraction digits of the asset type.
+  A record without `asset_type` can be of any type, and the agent counts the record when it
+  cannot determine the exponent of a currency. The stage bounds the values too: the receipt
+  of an escrow transition has the status of that transition (ARSIA-Assets.md §4.3), only an
+  escrow transition is `"escrowed"`, a reversal is `"completed"` or `"failed"`
+  (ARSIA-Assets.md §3.3.2), and a stage with a receipt, which each escrow transition has,
+  has the oversight `"not_required"` or `"approved"` (ARSIA-Assets.md §6.1.1).
+- They satisfy every filter that can be evaluated for them.
+
+Each record counts once, also when several filters cannot be evaluated. The number is of
+the whole query, like `total`: neither the cursor nor `limit` changes it. These records
+are not in `records`, `total` or `has_more`. `former_records` is REQUIRED when there is
+one, and absent otherwise. The response to a query with `chain_id`, which has no filters,
+never has it.
 
 **Order and cursor.** The records of a query without `chain_id` are ordered by
 `processed_at`, ascending. Records with the same `processed_at` are ordered by the value
@@ -3927,19 +4092,30 @@ of the two capabilities. The records that the request is authorised to read are:
   records whose `event_type` is `"asset_transfer"`.
 
 Policy can restrict a requesting agent further, to the records within a time range, a
-compliance profile, a set of agent-ids or a range of payment references, and the receiving
-agent MUST enforce the restrictions that apply to the request (ARSIA-Actions.md §1.4,
-ARSIA-Assets.md §5.1.7). The instants of a time range are compared as those of the filters
-(Valid queries, above).
+compliance profile, a set of event types, a set of agent-ids or a range of payment
+references, and the receiving agent MUST enforce the restrictions that apply to the
+request (ARSIA-Actions.md §1.4, ARSIA-Assets.md §5.1.7). The instants of a time range are
+compared as those of the filters (Valid queries, above).
 
 The receiving agent MUST determine the authorised records before it applies the filters,
-the count and the pagination. `records`, `total`, `has_more` and `next_cursor` MUST depend
-on the authorised records alone. A filter that points to other records returns none of them,
-and a cursor that points to one is refused like a cursor that points to no record: neither
-shows that they exist.
+the count and the pagination. `records`, `total`, `has_more`, `next_cursor`,
+`migration_record_ids` and `former_records` MUST depend on the authorised records alone. A
+filter that points to other records returns none of them, and a cursor that points to one
+is refused like a cursor that points to no record: neither shows that they exist.
 
 Access tokens with one of these capabilities SHOULD have a short lifetime (RECOMMENDED
 maximum: 300 seconds) to limit exposure of sensitive audit data.
+
+**Financial data in the records.** `arsiaprotocol.audit.read` gives access to every
+record, and those of asset transfers carry the parties, the amounts and the references of
+each transfer (ARSIA-Assets.md §6.1.1). An operator that grants it, also to an onboarding
+gateway (ARSIA-Identity.md §7.3), grants access to these data unless policy restricts the
+agent. The agent MUST NOT serve a record without some of its members, or with other
+values, in order to withhold them: the chain value of that record would not verify (§7.2),
+and the response would present it as complete. What an agent may not read is withheld by
+restricting the records. An operator can keep the records of asset transfers in chains of
+their own (§7.2), so that an agent that may not read them can still retrieve every other
+chain whole.
 
 **Access to a chain.** A query with `chain_id` returns a chain for its verification
 (§7.2), which needs every entry. The receiving agent MUST refuse the query with HTTP 403

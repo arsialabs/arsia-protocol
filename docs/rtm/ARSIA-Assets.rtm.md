@@ -56,9 +56,9 @@
 | ASSETS-§3.1.1-07 | 3.1.1 | MUST | sdk | behavioural_negative | Requests with amount ≤ 0 must be rejected with error code invalid_request | arsia-asset-transfer-request | ITV-521 |
 | ASSETS-§3.1.1-08 | 3.1.1 | MUST | sdk | behavioural_negative | Requests exceeding asset_type decimal precision limit must be rejected with invalid_request | arsia-asset-transfer-request | INV-09, ITV-70, ITV-71, ITV-119 |
 | ASSETS-§3.1.1-09 | 3.1.1 | REQUIRED | sdk | structural | currency_or_unit field is required in AssetTransferRequest payload.args | arsia-asset-transfer-request | — |
-| ASSETS-§3.1.1-10 | 3.1.1 | MUST | sdk | structural | currency_or_unit for currency type must be a valid ISO 4217 code (three uppercase ASCII letters) | arsia-asset-transfer-request | ITV-72, ITV-349 |
+| ASSETS-§3.1.1-10 | 3.1.1 | MUST | sdk | structural | currency_or_unit for currency type must be a valid ISO 4217 code (three uppercase ASCII letters) | arsia-asset-transfer-request, arsia-audit-record | ITV-72, ITV-349, INV-418 |
 | ASSETS-§3.1.1-11 | 3.1.1 | SHOULD | sdk | behavioural_positive | currency_or_unit should be validated against the ISO 4217 code list | arsia-asset-transfer-request | ITV-349 |
-| ASSETS-§3.1.1-12 | 3.1.1 | MUST | sdk | structural | Application-defined currency_or_unit identifiers must be lowercase ASCII, digits, and hyphens only | arsia-asset-transfer-request | ITV-350 |
+| ASSETS-§3.1.1-12 | 3.1.1 | MUST | sdk | structural | Application-defined currency_or_unit identifiers must be lowercase ASCII, digits, and hyphens only | arsia-asset-transfer-request, arsia-audit-record, arsia-asset-transfer-receipt | ITV-350, INV-417, INV-419, INV-420 |
 | ASSETS-§3.1.1-13 | 3.1.1 | MUST_NOT | sdk | behavioural_negative | Application-defined identifiers must not match any ISO 4217 code under case-insensitive comparison | arsia-asset-transfer-request | ITV-351 |
 | ASSETS-§3.1.1-14 | 3.1.1 | REQUIRED | sdk | structural | asset_type field is required in AssetTransferRequest payload.args | arsia-asset-transfer-request | — |
 | ASSETS-§3.1.1-15 | 3.1.1 | REQUIRED | sdk | structural | from_agent field is required in AssetTransferRequest payload.args | arsia-asset-transfer-request | — |
@@ -116,13 +116,16 @@
 | ASSETS-§3.2.1-21 | 3.2.1 | MUST | sdk | behavioural_positive | failure_reason must be present when receipt status is failed | arsia-asset-transfer-receipt | ATV-02 |
 | ASSETS-§3.2.1-22 | 3.2.1 | MUST | sdk | behavioural_negative | failure_reason must be absent when status is completed, pending, or escrowed | arsia-asset-transfer-receipt | ATV-03, ITV-120, ITV-171 |
 | ASSETS-§3.2.1-23 | 3.2.1 | SHOULD | sdk_enabled | behavioural_positive | failure_reason should enable operator diagnosis without consulting provider logs | — | — |
-| ASSETS-§3.2.1-24 | 3.2.1 | REQUIRED | sdk | structural | audit_id field is required in AssetTransferReceipt payload.result | arsia-asset-transfer-receipt | ATV-01 |
+| ASSETS-§3.2.1-24 | 3.2.1 | REQUIRED | sdk | structural | audit_id is required in AssetTransferReceipt payload.result: the record_id of the audit record of the stage that the receipt reports | arsia-asset-transfer-receipt | ATV-01 |
 | ASSETS-§3.2.1-25 | 3.2.1 | MUST | sdk | behavioural_positive | The requester must verify the signature of a subsequent receipt retrieved from the status URL and its binding to the transfer: from and to the processor and the requester, original_request_id equal to the id of the original request and payment_reference equal to that of the request | — | ITV-762, INV-305 |
 | ASSETS-§3.2.1-26 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | The requester must not reject a retrieved subsequent receipt only because its ts is outside the clock-skew tolerance or its expires_at has passed | — | ITV-762 |
 | ASSETS-§3.2.1-27 | 3.2.1 | OPTIONAL | sdk | structural | status_url is optional in AssetTransferReceipt payload.result: the status URL of a transfer that has not ended | arsia-asset-transfer-receipt | ITV-753 |
 | ASSETS-§3.2.1-28 | 3.2.1 | MUST | sdk | behavioural_positive | status_url must be present when status is pending or escrowed and the receipt answers the request over a transport without HTTP status semantics | arsia-asset-transfer-receipt | ITV-753 |
 | ASSETS-§3.2.1-29 | 3.2.1 | MUST | sdk | structural | status_url must be absent when status is completed or failed | arsia-asset-transfer-receipt | INV-286 |
 | ASSETS-§3.2.1-30 | 3.2.1 | MUST | sdk | behavioural_positive | When the receipt is sent with a Location header, status_url and Location must be identical | — | — |
+| ASSETS-§3.2.1-31 | 3.2.1 | MUST | sdk | behavioural_positive | Two receipts of one transfer MUST reference two records in audit_id: each receipt references the record of the stage that it reports | — | ITV-814, ITV-818, ITV-819, ITV-836 |
+| ASSETS-§3.2.1-32 | 3.2.1 | MUST | sdk | behavioural_positive | The agent MUST set original_audit_id: none in the first asset_transfer record of a transfer, the creation record in an escrow release, return or dispute, the record of the completed receipt in a reversal, the first record in any other later one, the corrected record in a correction; it references a record that already exists, never the record that has it, and every record has a record_id of its own | arsia-audit-record | ITV-814, ITV-818, ITV-819, ITV-820, ITV-833, ITV-834, ITV-835, ITV-838 |
+| ASSETS-§3.2.1-33 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | The agent MUST NOT write another record for a receipt that is delivered again, in the same message or in a later one with the same idempotency.key: the receipt keeps its audit_id; keys are compared exactly and within their scope (Core §10.1) | — | ITV-836 |
 | ASSETS-§3.3-01 | 3.3 | MUST | sdk | structural | AssetTransferReversal capabilities must include arsiaprotocol.assets.transfer.reverse | arsia-message | ATV-04 |
 | ASSETS-§3.3-02 | 3.3 | REQUIRED | sdk | structural | AssetTransferReversal envelope must include expires_at per ARSIA-Core §4.2.2 | arsia-message | — |
 | ASSETS-§3.3-03 | 3.3 | REQUIRED | sdk_enabled | behavioural_positive | AssetTransferReversal must include idempotency field | arsia-message | ITV-361, ITV-369 |
@@ -147,7 +150,7 @@
 | ASSETS-§3.3.2-05 | 3.3.2 | MUST | sdk | behavioural_positive | Cumulative reversals per payment_reference must not exceed the original transfer amount | — | ITV-375 |
 | ASSETS-§3.3.2-06 | 3.3.2 | MUST_NOT | sdk | behavioural_negative | Full reversal must not be issued after any partial reversal has been processed | — | ITV-376 |
 | ASSETS-§3.3.2-07 | 3.3.2 | MUST | sdk | behavioural_positive | Reversal receipt correlation_id must equal the AssetTransferReversal message id | — | ITV-377 |
-| ASSETS-§3.3.2-08 | 3.3.2 | MUST | sdk | behavioural_positive | The reversal audit record (asset_transfer, payload_type arsiaprotocol.assets/transfer-reversal) MUST reference the original transfer: payment_reference is the original's reference and original_audit_id the record_id of the original record; the reversal receipt keeps its new reference and its audit_id references the reversal record | arsia-audit-record | ITV-725, INV-214, INV-215 |
+| ASSETS-§3.3.2-08 | 3.3.2 | MUST | sdk | behavioural_positive | The reversal audit record (asset_transfer, payload_type arsiaprotocol.assets/transfer-reversal) MUST reference the original transfer: payment_reference is the original's reference and original_audit_id the record_id of the original record; the reversal receipt keeps its new reference and its audit_id references the reversal record | arsia-audit-record | ITV-725, INV-214, INV-215, ITV-818, ITV-834, ITV-835, ITV-838 |
 | ASSETS-§3.3.2-09 | 3.3.2 | RECOMMENDED | sdk | structural | Reversal payment_reference recommended format: {original_reference}-REV-{sequence} | — | — |
 | ASSETS-§4.1-01 | 4.1 | MUST | sdk | structural | EscrowConditions object MUST contain all specified fields | arsia-escrow-conditions | INV-13, ITV-121 |
 | ASSETS-§4.1-02 | 4.1 | REQUIRED | sdk | structural | All EscrowConditions fields are required unless explicitly marked OPTIONAL | arsia-escrow-conditions | INV-13, ITV-121 |
@@ -195,7 +198,7 @@
 | ASSETS-§4.2.4-01 | 4.2.4 | MUST | sdk | behavioural_positive | Escrow holder MUST verify cancellation sender matches from_agent of original AssetTransferRequest (or the arbitration_agent while DISPUTED) | — | — |
 | ASSETS-§4.2.4-02 | 4.2.4 | MUST | sdk | behavioural_negative | Cancellation requests from agents other than from_agent (or the arbitration_agent while DISPUTED) MUST be rejected with "forbidden" | — | — |
 | ASSETS-§4.2.4-03 | 4.2.4 | MUST | sdk | structural | Cancellation is only permitted while the escrow is ESCROWED (or DISPUTED, for the arbitration_agent) and not terminal | — | — |
-| ASSETS-§4.3-01 | 4.3 | MUST | sdk | behavioural_positive | Every escrow state transition MUST generate an audit record | arsia-audit-record | ATV-03, ATV-05, ATV-06, ITV-88, ITV-89, ITV-90, ITV-91, ITV-92 |
+| ASSETS-§4.3-01 | 4.3 | MUST | sdk | behavioural_positive | Every escrow state transition MUST generate an audit record | arsia-audit-record | ATV-03, ATV-05, ATV-06, ITV-88, ITV-89, ITV-90, ITV-91, ITV-92, ITV-810, ITV-818, ITV-819 |
 | ASSETS-§4.3-02 | 4.3 | MUST | sdk | behavioural_positive | Each escrow record's base fields (message_id, from_agent, to_agent, intent, payload_type, payload_hash) MUST be those of the message named for its transition; a timeout record documents the AssetTransferRequest that created the escrow; payer and payee are recorded in payer_agent and payee_agent | arsia-audit-record | ITV-88, ITV-89, ITV-90, ITV-91, ITV-586, INV-239, INV-240, INV-241, INV-242, INV-243, INV-244 |
 | ASSETS-§4.3.3-01 | 4.3.3 | MUST | sdk | structural | An escrow_returned record MUST carry exactly one of actual_timeout and cancellation_reason | arsia-audit-record | ITV-90, ITV-586, INV-47, INV-245 |
 | ASSETS-§5.1.1-01 | 5.1.1 | MUST | sdk | behavioural_positive | arsiaprotocol.assets.transfer.initiate: every use MUST generate an audit record | — | ITV-96 |
@@ -211,7 +214,7 @@
 | ASSETS-§5.1.2-07 | 5.1.2 | MAY | sdk | informational | An agent MAY hold both transfer.approve and oversight.approve capabilities | — | — |
 | ASSETS-§5.1.3-01 | 5.1.3 | MUST | sdk | behavioural_positive | arsiaprotocol.assets.transfer.reverse: every use MUST generate an audit record | — | — |
 | ASSETS-§5.1.3-02 | 5.1.3 | MAY | operational_policy | informational | arsiaprotocol.assets.transfer.reverse: human oversight MAY be required | — | — |
-| ASSETS-§5.1.3-03 | 5.1.3 | MUST | sdk | behavioural_positive | Reversal requests MUST be logged as the reversal audit record of §3.3.2, carrying the original transfer's payment_reference and, in original_audit_id, the record the original receipt's audit_id references | arsia-audit-record | ITV-725, INV-214, INV-215 |
+| ASSETS-§5.1.3-03 | 5.1.3 | MUST | sdk | behavioural_positive | Reversal requests MUST be logged: the one of a completed transfer as the reversal audit record of §3.3.2, carrying the original transfer's payment_reference and, in original_audit_id, the record the original receipt's audit_id references; one that identifies no completed transfer without an asset_transfer record (§6.1.1) | arsia-audit-record | ITV-725, INV-214, INV-215, ITV-849 |
 | ASSETS-§5.1.4-01 | 5.1.4 | MUST | sdk | behavioural_positive | arsiaprotocol.assets.escrow.create: every use MUST generate an audit record | — | — |
 | ASSETS-§5.1.4-02 | 5.1.4 | MAY | operational_policy | informational | arsiaprotocol.assets.escrow.create: human oversight MAY be required | — | — |
 | ASSETS-§5.1.4-03 | 5.1.4 | MUST | sdk | behavioural_positive | Escrow creator MUST specify a valid release_agent and timeout_at in EscrowConditions | arsia-escrow-conditions | ITV-394, ITV-395 |
@@ -229,32 +232,42 @@
 | ASSETS-§5.1.7-04 | 5.1.7 | RECOMMENDED | deployment | informational | Recommended maximum lifetime for audit.read access tokens is 300 seconds | — | — |
 | ASSETS-§5.1.7-05 | 5.1.7 | MUST | deployment | behavioural_positive | Receiving agent MUST enforce record-level access controls for assets.audit.read, whose reach is the records with event_type asset_transfer | — | ITV-783 |
 | ASSETS-§5.1.7-06 | 5.1.7 | MAY | sdk_enabled | informational | audit.read access MAY be restricted by date range, payment_reference, or compliance profile | — | — |
+| ASSETS-§5.1.7-07 | 5.1.7 | SHOULD | operational_policy | procedural | An agent that needs no record other than those of asset transfers SHOULD receive arsiaprotocol.assets.audit.read and not arsiaprotocol.audit.read | — | — |
 | ASSETS-§5.2-02 | 5.2 | SHOULD | sdk_enabled | procedural | Risk assessment SHOULD consider amount, asset_type, compliance profile, and operator policies | — | — |
 | ASSETS-§5.2-03 | 5.2 | MUST | sdk | behavioural_positive | pending_approval payload.args uses the canonical Actions §3.2 field set; context MUST carry a human-readable description of the transfer | arsia-message | ITV-400, ITV-401 |
 | ASSETS-§5.2-04 | 5.2 | MUST | sdk | behavioural_positive | approval_decision message MUST be signed by the approver's Ed25519 key | arsia-message | ITV-402 |
 | ASSETS-§5.2-05 | 5.2 | MAY | sdk_enabled | informational | Implementations MAY add biometric verification as a third authentication factor | — | — |
-| ASSETS-§5.2-06 | 5.2 | MUST_NOT | sdk | behavioural_negative | Processor MUST NOT execute a denied transfer; it answers the Actions §3.4 Path 2 error on denial and the Path 3 error on expiry, with no AssetTransferReceipt | — | ITV-672, ITV-673 |
-| ASSETS-§6.1-01 | 6.1 | MUST | sdk | behavioural_positive | Qualifying AssetTransferRequests MUST generate a MiFID II audit record | — | ITV-39, ITV-122 |
-| ASSETS-§6.1-02 | 6.1 | REQUIRED | sdk | structural | All MiFID II audit record fields are required unless explicitly marked OPTIONAL | arsia-mifid-audit-record | ITV-39, ITV-122, ITV-144, ITV-145 |
-| ASSETS-§6.1-03 | 6.1 | OPTIONAL | sdk | structural | Only fields marked OPTIONAL may be omitted from MiFID II audit records | arsia-mifid-audit-record | ITV-122 |
-| ASSETS-§6.1.1-01 | 6.1.1 | OPTIONAL | sdk | structural | receipt_message_id is optional; absent when receipt has not yet been generated | arsia-mifid-audit-record | ITV-122 |
-| ASSETS-§6.1.1-02 | 6.1.1 | OPTIONAL | sdk | structural | actual_amount is optional; absent when transfer has not yet completed | arsia-mifid-audit-record | ITV-122 |
-| ASSETS-§6.1.1-03 | 6.1.1 | OPTIONAL | sdk | structural | provider_reference is optional; absent when provider has not yet responded | arsia-mifid-audit-record | ITV-122 |
-| ASSETS-§6.1.1-04 | 6.1.1 | OPTIONAL | sdk | structural | settled_at is optional in MiFID II audit record; absent when not yet settled | arsia-mifid-audit-record | ITV-39, ITV-122 |
-| ASSETS-§6.1.1-05 | 6.1.1 | OPTIONAL | sdk | structural | failure_reason is optional in MiFID II audit record; present only when status is failed | arsia-mifid-audit-record | ITV-40, ITV-123 |
+| ASSETS-§5.2-06 | 5.2 | MUST_NOT | sdk | behavioural_negative | Processor MUST NOT execute a denied transfer; it answers the Actions §3.4 Path 2 error on denial and the Path 3 error on expiry, with no AssetTransferReceipt, and its record has no member of an execution | — | ITV-672, ITV-673, ITV-815, ITV-816 |
+| ASSETS-§6.1-01 | 6.1 | MUST | sdk | behavioural_positive | A transfer that meets one of the three conditions of §6.1 MUST have a MiFID II audit record for each of its stages, whatever its profile: the ArsiaAuditRecord of the stage with the members of §6.1.1, and not a second record | arsia-mifid-audit-record | ITV-39, ITV-122, ITV-809, ITV-814, ITV-820, ITV-821, ITV-822 |
+| ASSETS-§6.1-02 | 6.1 | REQUIRED | sdk | structural | The members that §6.1.1 marks REQUIRED are required, always or under the condition that it states | arsia-mifid-audit-record | ITV-39, ITV-122, ITV-144, ITV-145, ITV-806, ITV-807, ITV-808, INV-394, INV-398 |
+| ASSETS-§6.1-03 | 6.1 | OPTIONAL | sdk | structural | Only the members that §6.1.1 marks OPTIONAL, or absent for the stage, may be missing from a MiFID II audit record | arsia-mifid-audit-record | ITV-122 |
+| ASSETS-§6.1.1-01 | 6.1.1 | OPTIONAL | sdk | structural | receipt_message_id is optional; absent without transfer_status | arsia-mifid-audit-record | ITV-39, ITV-122 |
+| ASSETS-§6.1.1-02 | 6.1.1 | REQUIRED | sdk | structural | actual_amount is REQUIRED when transfer_status is completed, where it can differ from amount, and absent otherwise | arsia-mifid-audit-record | ITV-39, ITV-122, ITV-808, INV-394, INV-395, ITV-838 |
+| ASSETS-§6.1.1-03 | 6.1.1 | OPTIONAL | sdk | structural | provider_reference is optional: present when the receipt has it, and absent without transfer_status | arsia-mifid-audit-record | ITV-39, ITV-807 |
+| ASSETS-§6.1.1-04 | 6.1.1 | OPTIONAL | sdk | structural | settled_at is optional in MiFID II audit record, as §3.2.1 recommends it for a completed transfer; absent unless transfer_status is completed | arsia-mifid-audit-record | ITV-39, ITV-122, ITV-808, INV-396 |
+| ASSETS-§6.1.1-05 | 6.1.1 | REQUIRED | sdk | structural | failure_reason is REQUIRED when transfer_status is failed, and absent otherwise | arsia-mifid-audit-record | ITV-40, ITV-807 |
 | ASSETS-§6.1.1-06 | 6.1.1 | OPTIONAL | sdk | structural | data_residency field is optional in MiFID II audit record | arsia-mifid-audit-record | ITV-144 |
-| ASSETS-§6.1.1-07 | 6.1.1 | OPTIONAL | sdk | structural | approver_id is optional; present only when oversight was required and approval granted | arsia-mifid-audit-record | ITV-39 |
-| ASSETS-§6.1.1-08 | 6.1.1 | OPTIONAL | sdk | structural | approval_timestamp is optional; present only when approver_id is present | arsia-mifid-audit-record | ITV-39 |
+| ASSETS-§6.1.1-07 | 6.1.1 | REQUIRED | sdk | structural | approver_id is the agent that issued the decision: REQUIRED when the transfer was approved or denied, absent when the approval is pending, expired or not required | arsia-mifid-audit-record | ITV-39, ITV-123, ITV-145, INV-389, INV-390 |
+| ASSETS-§6.1.1-08 | 6.1.1 | REQUIRED | sdk | structural | approval_timestamp is the instant of an approval that was granted: REQUIRED when the transfer was approved, absent otherwise | arsia-mifid-audit-record | ITV-39, ITV-123, INV-391, INV-392 |
 | ASSETS-§6.1.1-09 | 6.1.1 | OPTIONAL | sdk | structural | exemption_reason is optional; present when transfer was exempt from SCA per §6.3 | arsia-mifid-audit-record | — |
+| ASSETS-§6.1.1-10 | 6.1.1 | REQUIRED | sdk | structural | A MiFID II audit record requires amount, currency_or_unit, asset_type, payer_agent, payee_agent, payment_reference and human_oversight_status, whatever its profile; the general schema requires them when the applied profile is MIFID-II | arsia-mifid-audit-record, arsia-audit-record | ITV-809, INV-398, INV-400 |
+| ASSETS-§6.1.1-11 | 6.1.1 | REQUIRED | sdk | structural | approver_id is REQUIRED when human_oversight_status is approved or denied, and approval_timestamp when it is approved; each is absent otherwise | arsia-mifid-audit-record, arsia-audit-record | ITV-39, ITV-123, ITV-145, INV-389, INV-390, INV-391, INV-392 |
+| ASSETS-§6.1.1-12 | 6.1.1 | REQUIRED | sdk | structural | transfer_status is REQUIRED when a receipt reports the stage, initiated_at with it, actual_amount when it is completed and failure_reason when it is failed; each is absent otherwise | arsia-mifid-audit-record, arsia-audit-record | ITV-40, ITV-807, ITV-808, INV-394, INV-395, INV-396, INV-410 |
+| ASSETS-§6.1.1-13 | 6.1.1 | MUST_NOT | sdk | behavioural_negative | The record of a transfer that was denied, or whose approval expired or is pending, MUST NOT have transfer_status, initiated_at, settled_at, actual_amount, provider_reference, receipt_message_id or failure_reason | arsia-mifid-audit-record, arsia-audit-record | ITV-123, ITV-145, ITV-806, ITV-815, ITV-816, INV-386, INV-387, INV-388, INV-393 |
+| ASSETS-§6.1.1-14 | 6.1.1 | MUST | sdk | behavioural_positive | The agent MUST write a record for each stage of the table: denied, expired, refused with an error, in execution, completed, failed, each escrow transition and each reversal; it MAY write one while the approval is pending and once it is granted | — | ITV-814, ITV-815, ITV-816, ITV-817, ITV-818, ITV-819, ITV-829, ITV-833, ITV-834, ITV-835, ITV-838 |
+| ASSETS-§6.1.1-15 | 6.1.1 | MUST | sdk | behavioural_positive | When §6.1 applies by its second or third condition, which the record does not show, the agent that writes it MUST apply the rules of presence | arsia-mifid-audit-record | ITV-809, ITV-820, ITV-821 |
+| ASSETS-§6.1.1-16 | 6.1.1 | MUST | sdk | behavioural_positive | The record of a valid request that the agent refused with an error, without a receipt, MUST have error_message_id, the id of that error; it is absent with transfer_status and while the approval is pending, and it alone tells a transfer that was approved and refused from one that was approved and waits | arsia-mifid-audit-record, arsia-audit-record | ITV-829, ITV-833, ITV-834, ITV-835, ITV-839, INV-414, INV-415, INV-416 |
+| ASSETS-§6.1.1-17 | 6.1.1 | MUST_NOT | sdk | behavioural_negative | A reversal is linked only to the transfer whose payment_reference equals its original_payment_reference, character by character, and only when it was completed; an AssetTransferReversal that identifies no such transfer MUST NOT have an asset_transfer record | — | ITV-837, ITV-849 |
 | ASSETS-§6.1.2-01 | 6.1.2 | MUST | deployment | behavioural_positive | MiFID II audit records MUST be immutable once written | — | — |
 | ASSETS-§6.1.2-02 | 6.1.2 | MUST_NOT | deployment | behavioural_negative | MiFID II audit records MUST NOT be modified or deleted after creation | — | — |
-| ASSETS-§6.1.2-03 | 6.1.2 | MUST | deployment | procedural | Audit corrections MUST be appended as new records referencing the original | — | — |
+| ASSETS-§6.1.2-03 | 6.1.2 | MUST | deployment | procedural | Audit corrections MUST be appended as new records referencing the original in original_audit_id | arsia-audit-record | — |
 | ASSETS-§6.1.2-04 | 6.1.2 | MUST | deployment | behavioural_positive | Implementations MUST support extending retention beyond 1827 days when required by authority | — | — |
 | ASSETS-§6.1.2-05 | 6.1.2 | MAY | sdk_enabled | informational | compliance.retention MAY specify a retention period longer than 1827 days | — | — |
+| ASSETS-§6.1.2-06 | 6.1.2 | MUST_NOT | sdk | behavioural_negative | The retained_until of a MiFID II audit record MUST NOT be earlier than processed_at plus P1827D, also under another profile or none; the other retention fields keep the result of the resolution | — | ITV-809, ITV-820, ITV-821 |
 | ASSETS-§6.1.3-01 | 6.1.3 | SHOULD | sdk_enabled | behavioural_positive | EU-regulated agents SHOULD set compliance.data_residency to EU | — | — |
 | ASSETS-§6.1.3-02 | 6.1.3 | MUST | deployment | behavioural_positive | Messages with data_residency set MUST be routed through a Compliance Broker in that zone | — | — |
-| ASSETS-§6.1.4-01 | 6.1.4 | MUST | deployment | behavioural_positive | MiFID II audit records MUST be queryable by payment_reference, agents, dates, profile, status, and amount | — | — |
-| ASSETS-§6.1.4-02 | 6.1.4 | MUST | deployment | behavioural_positive | Implementations MUST support at minimum the seven specified MiFID II query fields | — | — |
+| ASSETS-§6.1.4-01 | 6.1.4 | MUST | sdk | behavioural_positive | MiFID II audit records MUST be queryable by payment reference, payer, payee, initiation, profile, transfer status and amount, with the parameters of State §7.4 | — | ITV-823, ITV-825, ITV-826, ITV-827 |
+| ASSETS-§6.1.4-02 | 6.1.4 | MUST | sdk | behavioural_positive | Implementations MUST support at minimum the seven specified MiFID II query fields | — | ITV-823, ITV-825, ITV-826, ITV-827 |
 | ASSETS-§6.2-01 | 6.2 | MUST | sdk_enabled | behavioural_positive | Infrastructure failures meeting the incident-candidate criteria MUST generate an ICT incident candidate event (ict_incident) | — | — |
 | ASSETS-§6.2.1-01 | 6.2.1 | MUST | sdk | behavioural_positive | Receiving agent MUST classify each failure as infrastructure or business logic | — | — |
 | ASSETS-§6.2.1-02 | 6.2.1 | MUST | sdk | behavioural_negative | DORA incident events MUST only be generated for infrastructure failures, not business logic | — | — |
@@ -285,7 +298,7 @@
 | ASSETS-§6.3.2-03 | 6.3.2 | MUST | deployment | behavioural_positive | Implementations without hardware-bound keys MUST use SCA Option A | — | — |
 | ASSETS-§6.3.3-01 | 6.3.3 | MAY | sdk_enabled | behavioural_positive | Transfers qualifying for SCA exemption MAY proceed without two-party authorisation | — | — |
 | ASSETS-§6.3.3-02 | 6.3.3 | MUST | sdk | behavioural_positive | SCA exemptions MUST be recorded in audit trail with human_oversight_status not_required | — | — |
-| ASSETS-§7-01 | 7 | MUST | sdk | behavioural_positive | Conformant implementations MUST pass all nine Assets conformance tests | — | — |
+| ASSETS-§7-01 | 7 | MUST | sdk | behavioural_positive | Conformant implementations MUST pass all ten Assets conformance tests | — | — |
 | ASSETS-§7-02 | 7 | MAY | sdk_enabled | informational | Rejected request MAY generate an audit record (successful transfer audit is not generated) | — | — |
 | ASSETS-§7-03 | 7 | MAY | sdk | informational | Duplicate response MAY have a different envelope id and ts than the original | — | ITV-403 |
 | ASSETS-§7-04 | 7 | MUST | sdk | behavioural_positive | Duplicate response payload.result content MUST be identical to the original response | — | ITV-403 |
@@ -298,11 +311,11 @@ Generated: 2026-07-29
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 286 |
-| Schema ≠ — | 141 |
-| Vector ≠ — | 157 |
-| Both ≠ — | 113 |
-| Both = — (gaps) | 101 |
+| Total requirements | 299 |
+| Schema ≠ — | 150 |
+| Vector ≠ — | 171 |
+| Both ≠ — | 121 |
+| Both = — (gaps) | 99 |
 
 ### Per-section breakdown
 
@@ -310,10 +323,10 @@ Generated: 2026-07-29
 |---|-------|-----------|-----------|---------|---------|
 | 1 | 9 | 5 | 3 | 3 | 4 |
 | 2 | 25 | 18 | 19 | 17 | 5 |
-| 3 | 111 | 74 | 72 | 50 | 15 |
+| 3 | 114 | 75 | 75 | 51 | 15 |
 | 4 | 49 | 16 | 27 | 16 | 22 |
-| 5 | 36 | 6 | 12 | 6 | 24 |
-| 6 | 51 | 22 | 22 | 21 | 28 |
+| 5 | 37 | 6 | 12 | 6 | 25 |
+| 6 | 60 | 30 | 33 | 28 | 25 |
 | 7 | 4 | 0 | 2 | 0 | 2 |
 | Abstract | 1 | 0 | 0 | 0 | 1 |
 
@@ -334,3 +347,4 @@ Generated: 2026-07-29
 | PSD2/SCA claims qualified | §5.2, §6.3 | — | — |
 | subsequent receipt retrievable from the status URL as the terminal envelope; status_url on pending and escrowed receipts | §3.2.1 | asset-transfer-receipt | ITV-753, ITV-762, INV-286, INV-305, INV-320 |
 | retrieval of a receipt authenticated under Core §6.7; assets.audit.read accepted at the audit endpoint for asset_transfer records | §3.2.1, §5.1.7 | — | ITV-783, INV-355 |
+| one audit record for each stage of a transfer: the MiFID II audit record is the asset_transfer record with the members of §6.1.1; stages, links between records, retention of 1827 days under any profile, queries | §3.2.1, §3.3.2, §4.3, §5.2, §6.1 | audit-record, mifid-audit-record | ITV-39, ITV-40, ITV-122, ITV-123, ITV-144, ITV-145, ITV-806..829, ITV-833..839, ITV-849, INV-386..410, INV-414..420 |
