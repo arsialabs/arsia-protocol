@@ -160,7 +160,8 @@ catalog edition via the new discovery field `iso4217_edition`.
 - Subsequent receipts (pending→completed/failed; escrow outcomes) are delivered
   as new `request` messages with payload `arsiaprotocol.assets/transfer-receipt`
   and idempotency `receipt:{payment_reference}:{status}` (Assets §3.2.1).
-- MiFID audit records are immutable: `updated_at` removed; corrections append.
+- MiFID audit records are immutable: `updated_at` removed; corrections append. They are no longer a
+  separate record (§20).
 - The DORA incident event is renamed `ict_incident`
   (`arsiaprotocol.ict/incident`) and fires on incident-candidate criteria, not on
   any single provider timeout.
@@ -709,7 +710,97 @@ catalog edition via the new discovery field `iso4217_edition`.
 - **No snapshot.** Each page is evaluated on its own. Between two pages the trail and the
   authorization can change, and `total` with them (State §7.4, Consistency between pages).
 
-## 20. What did NOT change
+## 20. Audit records of financial transfers (BREAKING shape)
+
+- **What changes (Assets §6.1; State §7.1).** The MiFID II audit record is no longer a separate
+  structure. It is the `ArsiaAuditRecord` with `event_type` `asset_transfer`, the record that the
+  receipt of the transfer references, with the financial members of Assets §6.1.1. The audit query
+  endpoint returns it, and the chain value commits to it. `arsia-mifid-audit-record.schema.json`
+  is now a specialisation of `arsia-audit-record.schema.json`.
+- **Names.** `audit_id` is `record_id`, `created_at` is `processed_at`, `status` is
+  `transfer_status`, and `compliance_profile` is `compliance_profile_resolved`, next to
+  `compliance_profile_declared`. The payer and the payee are `payer_agent` and `payee_agent`;
+  `from_agent` and `to_agent` are the sender and the recipient of the message. The other members
+  keep their names.
+- **When it applies.** The three conditions of Assets §6.1 do not change, and they do not depend
+  on the profile that the record shows. A currency transfer of an entity that declares itself
+  regulated needs these members under any profile, or without a `compliance` field.
+- **One record for each stage.** Write a record for every receipt, and reference it in the
+  `audit_id` of that receipt: a `pending` receipt and the `completed` one that follows reference
+  two records. Link the later records with `original_audit_id` (Assets §3.2.1). Never rewrite a
+  record. A receipt that you deliver again keeps its `audit_id` and adds no record, also when a
+  new message carries it with the same `idempotency.key`.
+- **An identifier for each record.** The creation and the timeout of an escrow document the same
+  request. Do not derive `record_id` from the message alone: the two records would have one
+  identifier, and the second would reference itself.
+- **Denied and expired transfers.** Their record has no `transfer_status`, `initiated_at`,
+  `provider_reference` or other member of an execution. Do not record them as `failed`: `failed`
+  is the status of a receipt. `approver_id` names the agent that approved or denied, and is absent
+  when the approval expired. `approval_timestamp` exists only for an approval.
+- **Refusals.** When you refuse a valid request with an `error`, write its record with
+  `error_message_id`, the `id` of that `error`. Without it, an auditor cannot tell a transfer that
+  was approved and refused from one that was approved and waits.
+- **Reversals.** A reversal that is held, denied, expired or refused has a record of its own, which
+  documents the AssetTransferReversal and references the completed record of the original transfer.
+  One that names no completed transfer has none.
+- **Amounts.** `amount` keeps the requested amount, also after a partial execution.
+  `actual_amount` is the processed one, and only the record of a completed transfer has it.
+- **Units.** `currency_or_unit` follows the pattern of its `asset_type` (Assets §3.1.1) in the
+  records, and one of the two patterns in the receipts. The schemas now verify it.
+- **Retention.** A MiFID II audit record is kept for at least 1827 days from its `processed_at`,
+  whatever its profile. Under another profile, or none, the retention fields keep the result of
+  the resolution and only `retained_until` is later.
+- **New filters (State §7.4).** `payer_agent`, `payee_agent`, `payer_agent_prefix`,
+  `payee_agent_prefix`, `transfer_status`, `initiated_after`, `initiated_before`,
+  `currency_or_unit`, `amount_min` and `amount_max`. Every agent that serves the endpoint supports
+  them; one without asset transfers returns no records. Compare amounts as decimals, never as
+  binary floating point, and prefixes by whole segments.
+- **Results are historical.** A filter selects records, not transfers. `transfer_status=pending`
+  also returns the first record of a transfer that was completed later. Use `payment_reference` to
+  obtain every stage.
+- **Who can read the financial data.** An agent that already holds `arsiaprotocol.audit.read` will
+  also read the parties, the amounts and the references of the transfers, and so will the probe
+  token of an onboarding gateway. Review these grants before the migration. Give
+  `arsiaprotocol.assets.audit.read` to the agents that need only the transfers, and restrict the
+  others by policy. Do not remove members from a record: its chain value would not verify. To let
+  an agent retrieve a chain whole without the financial data, keep the records of transfers in
+  chains of their own.
+- **Existing records (State §7.1, §7.4).** Do not change the records that were already written, do
+  not add members to them, and do not change or replace their chain values: compute a chain value
+  again only to verify it. When you start to write the
+  new shape, fix for each chain the `chain_seq` of its last entry, and write these positions in
+  the audit policy. For records without chain fields, fix the list of their `record_id`s. Do this
+  before you write the first new record: later, the members of a record do not tell when it was
+  written.
+- **Writing and reading.** Verify each record that you write with
+  `arsia-audit-record.schema.json`, and with `arsia-mifid-audit-record.schema.json` where Assets
+  §6.1 applies by any of its conditions. The former shape is an exception for reading alone:
+  `arsia-audit-query-response.schema.json` admits it in a response that shows the origin of the
+  record, `migration_chain_seq` in a query for a chain and `migration_record_ids` in any other. A
+  record that you write never benefits from it. The two shapes can have the same members, as the
+  record of a transfer outside Assets §6.1 with only `payment_reference`: the writing schemas
+  accept it because it meets the present contract.
+- **Filters over existing records.** The records written before the migration lack most of the
+  members that the new filters name. An answer states in `former_records` how many of them the
+  filters could not evaluate and could have selected: filters that no record satisfies together,
+  such as equal limits of initiation, or limits of amount without an amount of the scale of the
+  currency between them, count none. When you can no longer tell whether Assets §6.1
+  applied to the transfer of a record, count it: the number is conservative. A client that
+  receives it looks for those records by
+  `payment_reference`, `event_type`, `compliance_profile`, dates or chain.
+- **Clients of the audit endpoint.** The earlier response schema admits no other members, so a
+  client that validates with it refuses an answer with `migration_chain_seq`,
+  `migration_record_ids` or `former_records`. Update the clients, onboarding gateways included,
+  before the agents migrate. A client should check what an answer states about the origin (State
+  §7.4): a migration position that is an entry of the chain, a tombstone included, and not greater
+  than `total`; identifiers of `asset_transfer` records of the page, each once; and each member in
+  the answer to its kind of query. An agent without records from before its migration never sends these
+  members.
+- **Separate MiFID II records.** The records of the former `arsia-mifid-audit-record.schema.json`
+  were never returned by the endpoint. Keep them until the end of their retention of 1827 days.
+  They are not converted.
+
+## 21. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary

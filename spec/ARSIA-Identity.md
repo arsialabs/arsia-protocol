@@ -1553,10 +1553,15 @@ only the capabilities that the request needs:
 
 Taking part in the onboarding gives the gateway no permission over the audit trail of the
 external agent: a token with that scope is issued under the policy of the Authorization
-Server, as for any other agent, and the restrictions of ARSIA-State.md §7.4 apply to it. A
-probe token bound to a key is presented with a proof (§3.3). A nonce challenge is not a
-rejection: the gateway repeats the request with a new proof that carries the nonce before
-it concludes anything about the check.
+Server, as for any other agent, and the restrictions of ARSIA-State.md §7.4 apply to it.
+Without a restriction, the probe token of CHECK-04 and of Phase 4 reads every record, the
+financial data of asset transfers included. An external agent that does not want to show
+them to the gateway keeps those records in chains of their own and restricts the gateway
+to the others: CHECK-04 retrieves only the chains that the records returned to the gateway
+name. A restricted gateway cannot retrieve a chain that contains a tombstone
+(ARSIA-State.md §7.4). A probe token bound to a key is presented with a proof (§3.3). A
+nonce challenge is not a rejection: the gateway repeats the request with a new proof that
+carries the nonce before it concludes anything about the check.
 
 **CHECK-01 — Envelope validity.** The gateway sends a `request` message to the external
 agent, with a probe token and a known payload type (e.g., `"arsiaprotocol.echo"`, which

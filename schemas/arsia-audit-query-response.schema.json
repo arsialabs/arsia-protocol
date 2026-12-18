@@ -3,7 +3,7 @@
   "$id": "https://arsiaprotocol.org/schemas/v2.0/arsia-audit-query-response.schema.json",
   "$comment": "Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda). License terms: see LICENSE.md.",
   "title": "ARSIA Audit Query Response",
-  "description": "Cursor-paginated response from the audit trail query endpoint (GET /.well-known/arsia/audit). Contains ArsiaAuditRecord objects ordered by processed_at and then by record_id, ascending, with pagination metadata; for a query with chain_id, contains that chain's entries (records and tombstones) ordered by chain_seq ascending. Defined in ARSIA-State.md §7.4. Requires arsiaprotocol.audit.read, or arsiaprotocol.assets.audit.read, which gives access only to the records whose event_type is asset_transfer and to no chain that has another entry; records, total, has_more and next_cursor concern only the records that the request is authorised to read. A query that is not valid is refused with HTTP 400 and has no response of this form. The endpoint supports 12 query parameters: from_agent, to_agent, after (RFC 3339), before (RFC 3339), event_type, compliance_profile, human_oversight_status, payment_reference, limit (integer, default 100; a value above 1000 is reduced to 1000), after_record_id (cursor-based pagination), chain_id (chain retrieval, ARSIA-State.md §7.2), after_chain_seq (integer cursor for chain queries).",
+  "description": "Cursor-paginated response from the audit trail query endpoint (GET /.well-known/arsia/audit). Contains ArsiaAuditRecord objects ordered by processed_at and then by record_id, ascending, with pagination metadata; for a query with chain_id, contains that chain's entries (records and tombstones) ordered by chain_seq ascending. Defined in ARSIA-State.md §7.4. Requires arsiaprotocol.audit.read, or arsiaprotocol.assets.audit.read, which gives access only to the records whose event_type is asset_transfer and to no chain that has another entry; records, total, has_more and next_cursor concern only the records that the request is authorised to read. A query that is not valid is refused with HTTP 400 and has no response of this form. The endpoint supports 22 query parameters: from_agent, to_agent, after (RFC 3339), before (RFC 3339), event_type, compliance_profile, human_oversight_status, payment_reference, payer_agent, payer_agent_prefix, payee_agent, payee_agent_prefix, transfer_status, initiated_after (RFC 3339), initiated_before (RFC 3339), currency_or_unit, amount_min, amount_max, limit (integer, default 100; a value above 1000 is reduced to 1000), after_record_id (cursor-based pagination), chain_id (chain retrieval, ARSIA-State.md §7.2), after_chain_seq (integer cursor for chain queries).",
   "type": "object",
   "required": [
     "records",
@@ -15,6 +15,9 @@
     "AuditRecord": {
       "$ref": "arsia-audit-record.schema.json"
     },
+    "FormerTransferRecord": {
+      "$ref": "arsia-audit-record.schema.json#/$defs/former-transfer"
+    },
     "ChainTombstone": {
       "$ref": "arsia-audit-chain-tombstone.schema.json"
     }
@@ -25,14 +28,21 @@
       "items": {
         "oneOf": [
           {
-            "$ref": "#/$defs/AuditRecord"
+            "anyOf": [
+              {
+                "$ref": "#/$defs/AuditRecord"
+              },
+              {
+                "$ref": "#/$defs/FormerTransferRecord"
+              }
+            ]
           },
           {
             "$ref": "#/$defs/ChainTombstone"
           }
         ]
       },
-      "description": "Array of ArsiaAuditRecord objects ordered by processed_at and then by record_id, ascending; for a query with chain_id, the chain's entries — records and tombstones — ordered by chain_seq ascending. Per ARSIA-State.md §7.4. The schema enforces the structural coherence of a response that contains a tombstone (every entry carries chain_id and chain_seq; next_cursor, when present, is an integer chain_seq). Whether the response matches the query parameters — tombstones only for a query with chain_id, entries of the queried chain only — is a runtime obligation the response alone cannot show. Chained records are not limited to chain queries."
+      "description": "Array of ArsiaAuditRecord objects ordered by processed_at and then by record_id, ascending; for a query with chain_id, the chain's entries — records and tombstones — ordered by chain_seq ascending. Per ARSIA-State.md §7.4. The schema enforces the structural coherence of a response that contains a tombstone (every entry carries chain_id and chain_seq; next_cursor, when present, is an integer chain_seq). Whether the response matches the query parameters — tombstones only for a query with chain_id, entries of the queried chain only — is a runtime obligation the response alone cannot show. Chained records are not limited to chain queries. An asset_transfer record that was written before the migration (ARSIA-State.md §7.1) has the form that it was written with, and the response shows its origin: the schema requires migration_chain_seq or migration_record_ids when a record has that form alone. Whether they cover the record is for the client to check."
     },
     "total": {
       "type": "integer",
@@ -54,6 +64,25 @@
         }
       ],
       "description": "The record_id (UUID v4) of the last record in the current page, passed as after_record_id; for a query with chain_id, the chain_seq (integer) of the last returned entry, passed as after_chain_seq. REQUIRED when has_more is true. Per ARSIA-State.md §7.4."
+    },
+    "migration_chain_seq": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "In the response to a query with chain_id, the migration position of the chain: the chain_seq of its last entry that was written before the migration to the members of ARSIA-Assets.md §6.1.1. REQUIRED, in every page, when the chain has an asset_transfer record of that origin, and absent otherwise; a tombstone is not a record. The position can be that of a tombstone, which keeps the position of the deleted record. Per ARSIA-State.md §7.4."
+    },
+    "migration_record_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "arsia-common.schema.json#/$defs/uuid-v4"
+      },
+      "description": "In the response to a query without chain_id, the record_id of each asset_transfer record of this page that was written before the migration, once. REQUIRED when the page has one, and absent otherwise. Per ARSIA-State.md §7.4."
+    },
+    "former_records": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "In the response to a query with a filter, the number of authorised records written before the migration, of transfers to which ARSIA-Assets.md §6.1 applies, that the filters could not evaluate: they satisfy every other filter, lack a member that a filter names and that their stage has in the present contract, and could satisfy the filters that name those members together. A record whose transfer can no longer be classified counts. Each is counted once, over the whole query and not the page. They are not in records, total or has_more. Absent when there is none. Per ARSIA-State.md §7.4."
     }
   },
   "allOf": [
@@ -106,6 +135,69 @@
         "properties": {
           "records": {
             "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "$comment": "State §7.4: a record that has the former form alone is read with its origin",
+      "if": {
+        "properties": {
+          "records": {
+            "contains": {
+              "not": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AuditRecord"
+                  },
+                  {
+                    "$ref": "#/$defs/ChainTombstone"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "records"
+        ]
+      },
+      "then": {
+        "anyOf": [
+          {
+            "required": [
+              "migration_chain_seq"
+            ]
+          },
+          {
+            "required": [
+              "migration_record_ids"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "$comment": "State §7.4: the position is of a query for a chain, which has no filters; the identifiers and the number are of any other query",
+      "if": {
+        "required": [
+          "migration_chain_seq"
+        ]
+      },
+      "then": {
+        "properties": {
+          "migration_record_ids": false,
+          "former_records": false,
+          "records": {
+            "items": {
+              "required": [
+                "chain_id",
+                "chain_seq"
+              ]
+            }
+          },
+          "next_cursor": {
+            "type": "integer"
           }
         }
       }

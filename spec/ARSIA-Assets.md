@@ -1005,19 +1005,40 @@ every field is REQUIRED.
 - **Type:** string
 - **Format:** UUID version 4 per [RFC 9562].
 - **REQUIRED.**
-- **Constraints:** References the audit record for this transfer in the agent's audit
-  trail. **Every AssetTransferReceipt MUST have a corresponding audit record** — an
-  `ArsiaAuditRecord` with the applicable asset event type (ARSIA-State.md §7.1) —
-  regardless of asset type, compliance profile, or the `audit_required` flag:
-  because `audit_id` is REQUIRED on every receipt, the record it references must
-  exist for every transfer, not only for those meeting the §6.1 MiFID conditions
-  (which additionally require the richer MiFID record). The record carries
-  `payment_reference` as defined in ARSIA-State.md §7.1. For a reversal, it carries the
-  original transfer's reference, while the reversal receipt carries the new reference
-  (§3.3.2). For transfers outside any compliance profile, the record's retention
-  follows the platform default (`retention_source: "platform-default"`). The `audit_id` provides a direct link
-  from the receipt message to the audit storage, enabling auditors to retrieve the
-  full audit record without searching by payment_reference or date range.
+- **Constraints:** The `record_id` of the audit record that documents, in the agent's
+  audit trail, the stage of the transfer that this receipt reports. **Every
+  AssetTransferReceipt MUST have a corresponding audit record** — an `ArsiaAuditRecord`
+  with `event_type` `"asset_transfer"` (ARSIA-State.md §7.1) — regardless of asset type,
+  compliance profile, or the `audit_required` flag: because `audit_id` is REQUIRED on
+  every receipt, the record it references must exist for every transfer, not only for
+  those to which §6.1 applies. That section adds members to this record; it does not
+  create a second one. The record carries `payment_reference` as defined in ARSIA-State.md
+  §7.1. For a reversal, it carries the original transfer's reference, while the reversal
+  receipt carries the new reference (§3.3.2). For transfers outside any compliance
+  profile, the record's retention follows the platform default (`retention_source:
+  "platform-default"`), or the longer period of §6.1.2 when §6.1 applies. The `audit_id`
+  provides a direct link from the receipt message to the audit storage, enabling auditors
+  to retrieve the full audit record without searching by payment_reference or date range.
+
+  **One record for each receipt.** Two receipts of one transfer report two stages and MUST
+  reference two records. A receipt that is delivered again keeps its `audit_id`, and the
+  agent MUST NOT write another record for it. The receipt is the same when the message is
+  the same, or when a later message repeats its `idempotency.key` (Subsequent-receipt
+  delivery, above). Keys are compared exactly and within their scope (ARSIA-Core.md §10.1).
+
+  **Links between the records of a transfer.** Every record has a `record_id` of its own,
+  also when two records document the same message. `original_audit_id` references a record
+  that already exists, never the record that has it. The agent MUST set it in an
+  `asset_transfer` record as follows:
+
+  - the first `asset_transfer` record of a transfer has none;
+  - the record of an escrow release, return or dispute has the `record_id` of the escrow
+    creation record (§4.3);
+  - a reversal record has the `record_id` of the record that the `"completed"` receipt of
+    the original transfer references (§3.3.2), also when the reversal has no receipt;
+  - any other later record of the transfer has the `record_id` of its first
+    `asset_transfer` record;
+  - a correction (§6.1.2) has the `record_id` of the record that it corrects.
 
 #### 3.2.2 Complete AssetTransferReceipt Example
 
@@ -1229,7 +1250,9 @@ request; its `payload_type` is `"arsiaprotocol.assets/transfer-reversal"`
 (ARSIA-State.md §7.1). It MUST reference the original transfer: its
 `payment_reference` is the original transfer's `payment_reference`, and its
 `original_audit_id` is the `record_id` of the original transfer's audit record, the
-record that the original receipt's `audit_id` references. The reversal record has its
+record that the original receipt's `audit_id` references. When the transfer had more than
+one receipt, that is the receipt with `status` `"completed"`, the status that a reversal
+requires (§3.3.1). The reversal record has its
 own `record_id`, which the reversal receipt's `audit_id` references. The reversal
 receipt's `payment_reference` is the reversal's new reference, so it differs from the
 `payment_reference` of the record its `audit_id` references.
@@ -1653,6 +1676,10 @@ and remain distinct records (`record_id`, `sub_type`), the timeout record's
 envelope agents of that message; the payer and payee of the transfer, which MAY differ
 from them (§3.1.1), are recorded in `payer_agent` and `payee_agent` (§4.3.1).
 
+The members of §6.1.1 also apply to these records. When an escrow record carries
+`transfer_status`, it is the `status` of the receipt of its transition: `"escrowed"` for
+the creation and for a dispute, `"completed"` for a release and `"failed"` for a return.
+
 #### 4.3.1 Escrow Creation
 
 Generated when the initial AssetTransferReceipt with `status: "escrowed"` is produced.
@@ -1808,8 +1835,8 @@ transfer.
 
 **Risk level:** 6 (elevated).
 
-**Audit requirement:** MUST be true. Every reversal request generates an audit record
-that references the original transfer.
+**Audit requirement:** MUST be true. Every reversal request generates an audit record. The
+record of the reversal of a completed transfer references that transfer.
 
 **Human oversight requirement:** MAY be true. Oversight is recommended for reversals of
 large amounts or reversals initiated more than 24 hours after the original transfer.
@@ -1820,9 +1847,12 @@ agents, regulatory correction agents.
 **Constraints:**
 
 - Reversals are subject to the time-based constraints defined in §3.3.2.
-- Reversal requests MUST be logged in the audit trail as the reversal audit record of
-  §3.3.2, which carries the original transfer's `payment_reference` and, in
-  `original_audit_id`, the record that the original receipt's `audit_id` references.
+- Reversal requests MUST be logged in the audit trail. The request to reverse a completed
+  transfer is logged as the reversal audit record of §3.3.2, which carries the original
+  transfer's `payment_reference` and, in `original_audit_id`, the record that the original
+  receipt's `audit_id` references. A request whose `original_payment_reference` identifies
+  no completed transfer has nothing to reference, and is logged as §6.1.1 states, without
+  an `asset_transfer` record.
 - The `arsiaprotocol.assets.transfer.reverse` capability does NOT grant the ability to initiate
   new transfers — it is scoped exclusively to reversals.
 
@@ -1913,7 +1943,9 @@ authority agents.
 - This capability grants read access to audit records generated by the Assets primitive
   only: those whose `event_type` is `"asset_transfer"`, at the audit trail query endpoint
   (ARSIA-State.md §7.4). It does NOT grant access to the general ARSIA audit trail (which
-  requires `arsiaprotocol.audit.read` per ARSIA-Actions.md §1.4).
+  requires `arsiaprotocol.audit.read` per ARSIA-Actions.md §1.4). These records carry the
+  amounts, the parties and the provider references of §6.1.1. An agent that needs no other
+  record SHOULD receive this capability and not the general one.
 - Access tokens with this scope SHOULD have a short lifetime (RECOMMENDED maximum:
   300 seconds) to limit the window of exposure for sensitive financial audit data.
 - The receiving agent MUST enforce record-level access controls: an agent with
@@ -2044,8 +2076,8 @@ transfer.
 If no `approval_decision` is received before the `pending_approval`'s `expires_at`
 deadline, the processor responds with the `error` of ARSIA-Actions.md §3.4 Path 3
 (`forbidden`, `oversight_decision: "expired"`). No AssetTransferReceipt is issued for a
-transfer that never executed; the MiFID audit record (§6.1.1) records
-`human_oversight_status` `"denied"` or `"expired"`.
+transfer that never executed. Its `asset_transfer` record has `human_oversight_status`
+`"denied"` or `"expired"` and no member of an execution (§6.1.1).
 
 #### Two-Party Authorisation and PSD2 (qualified)
 
@@ -2106,36 +2138,122 @@ For ALL AssetTransferRequest messages where one or more of the following conditi
 - The `compliance.audit_required` field is `true` AND the transfer relates to
   investment services or activities as defined in MiFID II Annex I Section A
 
-the receiving agent MUST generate a MiFID II audit record with the following fields.
-All fields are REQUIRED unless marked OPTIONAL.
+the receiving agent MUST generate a MiFID II audit record for each stage of the transfer
+that §6.1.1 requires.
+
+A MiFID II audit record is the `ArsiaAuditRecord` with `event_type` `"asset_transfer"`
+(ARSIA-State.md §7.1) of that stage, with the members of §6.1.1. It is the record that the
+receipt of the stage references (§3.2.1), and not a second record.
+
+The obligation follows from the conditions above, not from the profile that the record
+shows. A transfer that meets only the second or the third condition has MiFID II audit
+records although their `compliance_profile_resolved` is another profile or `"none"`. The
+agent determines whether a condition holds when it accepts the request. The result applies
+to every `asset_transfer` record of that transfer, those of its escrow transitions (§4.3)
+and of its reversals (§3.3.2) included.
 
 #### 6.1.1 MiFID II Audit Record Fields
 
-| Field                    | Type       | Description                                                                                     | Source                                |
-|--------------------------|------------|-------------------------------------------------------------------------------------------------|---------------------------------------|
-| `audit_id`               | UUID v4    | Unique identifier for this audit record.                                                        | Generated                             |
-| `message_id`             | UUID v4    | The `id` of the AssetTransferRequest message.                                                   | Envelope `id`                         |
-| `receipt_message_id`     | UUID v4    | The `id` of the AssetTransferReceipt message. OPTIONAL — absent if the receipt has not yet been generated. | Receipt envelope `id`     |
-| `from_agent`             | string     | The payer's agent-id.                                                                           | `payload.args.from_agent`             |
-| `to_agent`               | string     | The payee's agent-id.                                                                           | `payload.args.to_agent`               |
-| `amount`                 | string     | The requested transfer amount (canonical decimal string, §3.1.1).                               | `payload.args.amount`                 |
-| `actual_amount`          | string     | The actual amount processed (canonical decimal string). OPTIONAL — absent if the transfer has not yet completed. | Receipt `payload.result.amount`       |
-| `currency_or_unit`       | string     | The currency code or unit identifier.                                                           | `payload.args.currency_or_unit`       |
-| `asset_type`             | string     | The asset type enum value.                                                                      | `payload.args.asset_type`             |
-| `payment_reference`      | string     | The unique payment reference.                                                                   | `payload.args.payment_reference`      |
-| `provider_reference`     | string     | The external provider's transaction ID. OPTIONAL — absent if the provider has not yet responded. | Receipt `payload.result.provider_reference` |
-| `initiated_at`           | RFC 3339   | When the transfer was initiated at the provider.                                                | Receipt `payload.result.initiated_at` |
-| `settled_at`             | RFC 3339   | When the transfer was settled. OPTIONAL — absent if not yet settled.                            | Receipt `payload.result.settled_at`   |
-| `status`                 | string     | The transfer status: `"pending"`, `"completed"`, `"failed"`, `"escrowed"`.                     | Receipt `payload.result.status`       |
-| `failure_reason`         | string     | The reason for failure. OPTIONAL — present only when status is `"failed"`.                      | Receipt `payload.result.failure_reason` |
-| `compliance_profile`     | string     | The compliance profile applied to this transfer.                                                | Envelope `compliance.profile`         |
-| `data_residency`         | string     | The data residency zone. OPTIONAL.                                                              | Envelope `compliance.data_residency`  |
-| `payload_hash`           | string     | SHA-256 hash of the RFC 8785 canonicalized payload. NOT the raw payload — the canonical form ensures deterministic hashing. | Computed                              |
-| `human_oversight_status` | string     | `"not_required"`, `"pending"`, `"approved"`, `"denied"`, or `"expired"`. Indicates whether human oversight was triggered and its outcome. Values align with the canonical oversight enums of ARSIA-Actions.md §3.3 and ARSIA-State.md §7.1. | Derived from oversight flow           |
-| `approver_id`            | string     | The agent-id of the agent that approved the transfer. OPTIONAL — present only when oversight was required and approval was granted. | `approval_decision` envelope `from`   |
-| `approval_timestamp`     | RFC 3339   | When the approval was granted. OPTIONAL — present only when `approver_id` is present.           | `approval_decision` envelope `ts`     |
-| `exemption_reason`       | string     | SCA exemption justification. OPTIONAL — present when the transfer was exempt from Strong Customer Authentication per §6.3. Records the reason the exemption was applied (e.g., `"low_value_transaction"`, `"trusted_beneficiary"`, `"recurring_transaction"`). | Compliance officer |
-| `created_at`             | RFC 3339   | When this audit record was created. MiFID audit records are immutable (§6.1.2): lifecycle progress (e.g. receipt arrival) is recorded by APPENDING a correction/completion record referencing the original via `original_audit_id`, never by updating in place. | Generated                             |
+A MiFID II audit record has the base fields of ARSIA-State.md §7.1 and the members below. Any other
+`asset_transfer` record MAY carry them, under the same rules of absence.
+
+| Member                        | Type     | Presence                                    | Description                                               | Source |
+|-------------------------------|----------|---------------------------------------------|-----------------------------------------------------------|--------|
+| `record_id`                   | UUID v4  | REQUIRED                                    | Identifier of this record: the `audit_id` of the receipt that reports the stage (§3.2.1). | Generated |
+| `message_id`                  | UUID v4  | REQUIRED                                    | The `id` of the message that the record documents: the AssetTransferRequest, the message that §4.3 names for an escrow transition, or the AssetTransferReversal. | Envelope `id` |
+| `from_agent`, `to_agent`      | agent-id | REQUIRED                                    | The sender and the recipient of that message. They are not the parties of the transfer, which can differ from them (§3.1.1). | Envelope `from`, `to` |
+| `payer_agent`, `payee_agent`  | agent-id | REQUIRED                                    | The payer and the payee. On a reversal record, those of the original transfer. | Request `payload.args.from_agent`, `payload.args.to_agent` |
+| `payment_reference`           | string   | REQUIRED                                    | The reference of the transfer, as ARSIA-State.md §7.1 defines it for each record. | Request `payload.args.payment_reference` |
+| `amount`                      | string   | REQUIRED                                    | The requested amount (canonical decimal string, §3.1.1), greater than zero. On a reversal record, the amount whose reversal was requested. | Request `payload.args.amount` |
+| `actual_amount`               | string   | REQUIRED when `transfer_status` is `"completed"`; absent otherwise | The amount that the provider processed (canonical decimal string). It differs from `amount` in a partial execution, which does not change `amount`. | Receipt `payload.result.amount` |
+| `currency_or_unit`            | string   | REQUIRED                                    | The currency code or unit identifier, with the pattern that §3.1.1 gives for the `asset_type`. | Request `payload.args.currency_or_unit` |
+| `asset_type`                  | string   | REQUIRED                                    | The asset type (§2).                                      | Request `payload.args.asset_type` |
+| `human_oversight_status`      | string   | REQUIRED                                    | `"not_required"`, `"pending"`, `"approved"`, `"denied"` or `"expired"` (ARSIA-State.md §7.1; ARSIA-Actions.md §3.3). | Oversight flow |
+| `approver_id`                 | agent-id | REQUIRED when `human_oversight_status` is `"approved"` or `"denied"`; absent otherwise | The agent that issued the decision. An expiry has no decision and no approver. | `approval_decision` envelope `from` |
+| `approval_timestamp`          | RFC 3339 | REQUIRED when `human_oversight_status` is `"approved"`; absent otherwise | When the approval was granted. A denial grants none. | `approval_decision` envelope `ts` |
+| `transfer_status`             | string   | REQUIRED when a receipt reports the stage; absent otherwise | `"pending"`, `"completed"`, `"failed"` or `"escrowed"` (§3.2.1). | Receipt `payload.result.status` |
+| `receipt_message_id`          | UUID v4  | OPTIONAL; absent without `transfer_status`  | The `id` of the receipt, when it is known as the record is written. | Receipt envelope `id` |
+| `error_message_id`            | UUID v4  | REQUIRED when the agent refused the request with an `error` (Refusal with an `error`, below); OPTIONAL when `human_oversight_status` is `"denied"` or `"expired"`; absent otherwise | The `id` of the `error` that answered the request in place of a receipt. | Error envelope `id` |
+| `initiated_at`                | RFC 3339 | REQUIRED with `transfer_status`; absent without it | When the transfer was initiated at the provider.   | Receipt `payload.result.initiated_at` |
+| `provider_reference`          | string   | OPTIONAL; absent without `transfer_status`  | The external provider's transaction ID. Present when the receipt has it. | Receipt `payload.result.provider_reference` |
+| `settled_at`                  | RFC 3339 | OPTIONAL; absent unless `transfer_status` is `"completed"` | When the transfer was settled. Present when the receipt has it, as §3.2.1 recommends for a completed transfer. | Receipt `payload.result.settled_at` |
+| `failure_reason`              | string   | REQUIRED when `transfer_status` is `"failed"`; absent otherwise | The reason for the failure.          | Receipt `payload.result.failure_reason` |
+| `original_audit_id`           | UUID v4  | As §3.2.1 states                            | The record to which this one is linked.                   | Generated |
+| `exemption_reason`            | string   | OPTIONAL                                    | The SCA exemption justification, when the transfer was exempt from Strong Customer Authentication per §6.3 (e.g., `"low_value_transaction"`, `"trusted_beneficiary"`, `"recurring_transaction"`). | Compliance officer |
+| `compliance_profile_declared`, `compliance_profile_resolved` | string | REQUIRED       | The profile that the message declared, and the one that was applied (ARSIA-State.md §7.1). Neither has to be `"MIFID-II"` (§6.1). | Envelope `compliance.profile`; ARSIA-Core.md §4.3.7 |
+| `data_residency`              | string   | OPTIONAL                                    | The data residency zone.                                  | Envelope `compliance.data_residency` |
+| `payload_hash`                | string   | REQUIRED                                    | The hash of the payload of the message that the record documents (ARSIA-State.md §7.1), NOT the raw payload. | Computed |
+| `processed_at`                | RFC 3339 | REQUIRED                                    | When the stage was processed and this record was created. | Generated |
+
+**Stages.** Each stage has a record of its own, which never changes (§6.1.2). The table
+states, for each one, the message that the record documents and the values that
+distinguish it:
+
+| Stage                          | Record | Documents                      | `human_oversight_status`         | `transfer_status`                                     | Other members of the stage                                                                       |
+|--------------------------------|--------|--------------------------------|----------------------------------|-------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| Held for approval              | MAY    | AssetTransferRequest           | `"pending"`                      | absent                                                | none                                                                                             |
+| Approved, before the execution | MAY    | AssetTransferRequest           | `"approved"`                     | absent                                                | none, and no `error_message_id`                                                                  |
+| Denied                         | MUST   | AssetTransferRequest           | `"denied"`                       | absent                                                | none; admits `error_message_id`                                                                  |
+| Expired without a decision     | MUST   | AssetTransferRequest           | `"expired"`                      | absent                                                | none; admits `error_message_id`                                                                  |
+| Refused with an `error`        | MUST   | AssetTransferRequest           | `"not_required"` or `"approved"` | absent                                                | `error_message_id`                                                                               |
+| In execution, not settled      | MUST   | AssetTransferRequest           | `"not_required"` or `"approved"` | `"pending"`                                           | `initiated_at`; admits `provider_reference`, `receipt_message_id`                                |
+| Completed, in whole or in part | MUST   | AssetTransferRequest           | `"not_required"` or `"approved"` | `"completed"`                                         | `initiated_at`, `actual_amount`; admits `settled_at`, `provider_reference`, `receipt_message_id` |
+| Failed                         | MUST   | AssetTransferRequest           | `"not_required"` or `"approved"` | `"failed"`                                            | `initiated_at`, `failure_reason`; admits `provider_reference`, `receipt_message_id`              |
+| Escrow created                 | MUST   | AssetTransferRequest (§4.3.1)  | `"not_required"` or `"approved"` | `"escrowed"`                                          | `initiated_at`; admits `provider_reference`, `receipt_message_id`                                |
+| Escrow disputed                | MUST   | Dispute notification (§4.3.4)  | `"not_required"` or `"approved"` | `"escrowed"`                                          | `initiated_at`; admits `provider_reference`, `receipt_message_id`                                |
+| Escrow released                | MUST   | Release message (§4.3.2)       | `"not_required"` or `"approved"` | `"completed"`                                         | `initiated_at`, `actual_amount`; admits `settled_at`, `provider_reference`, `receipt_message_id` |
+| Escrow returned                | MUST   | As §4.3.3 states               | `"not_required"` or `"approved"` | `"failed"`                                            | `initiated_at`, `failure_reason`; admits `provider_reference`, `receipt_message_id`              |
+| Reversal                       | MUST   | AssetTransferReversal (§3.3.2) | As for a transfer                | `"completed"` or `"failed"`; absent without a receipt | As for a transfer with that status, or as for one without a receipt                              |
+
+Each record also has the members that the first table requires always. `approver_id` and
+`approval_timestamp` follow `human_oversight_status`, as that table states. A member of an
+execution that the row does not name is absent: `initiated_at`, `settled_at`,
+`actual_amount`, `provider_reference`, `receipt_message_id` and `failure_reason`.
+
+The records that the agent MAY write are the first records of the transfer when they
+exist. ARSIA-Actions.md §3.5 documents the oversight flow in any case. A request that the
+agent rejects while it validates the message (ARSIA-Core.md §5.2) is not a transfer, and
+ARSIA-State.md §7.1 states its record.
+
+**Refusal with an `error`.** A valid request that the agent then refuses with an `error`,
+and not with a `"failed"` receipt, is a transfer, and its MiFID II audit record MUST have
+`error_message_id`. After an approval, this member tells a transfer that was refused from
+one that waits for its execution. A record with `human_oversight_status` `"approved"`,
+without `transfer_status` and without `error_message_id`, states that the transfer had
+been approved and not yet executed or refused when the record was written.
+
+The audit record of the `error` (ARSIA-State.md §7.1), when the agent writes one, has the
+same identifier as its `message_id`. After an approval that record always exists, and its
+`correlation_id` is the `message_id` of the record of the transfer (ARSIA-Actions.md §3.5,
+Record 4). An agent whose token grants only `arsiaprotocol.assets.audit.read` cannot read
+it, and recognises the refusal by `error_message_id` alone.
+
+**Reversals without a receipt.** A reversal can also be held for approval, be denied,
+expire, or be refused with an `error`. Its record then follows the row of the same stage
+of a transfer. It documents the AssetTransferReversal, has the `amount` whose reversal was
+requested, and references the completed record of the original transfer (§3.3.2). The
+agent links it only to the transfer whose `payment_reference` is equal to its
+`original_payment_reference`, character by character, and only when that transfer was
+completed. An AssetTransferReversal that identifies no such transfer (§3.3.1) has no
+record to reference, and MUST NOT have an `asset_transfer` record: the records of the
+request and of the `error` are those of ARSIA-State.md §7.1.
+
+A transfer that was denied, or whose approval expired, was never executed. Its record MUST
+NOT have `transfer_status`, `initiated_at`, `settled_at`, `actual_amount`,
+`provider_reference`, `receipt_message_id` or `failure_reason`. `"failed"` is the status
+of a receipt, not the refusal of an approver. While the approval is pending the same
+members are absent.
+
+When several approvals are required (ARSIA-Actions.md §3.6), `approver_id` and
+`approval_timestamp` are those of the decision that completed them, and `approver_id` is
+that of the first denial when there is one. Each decision has a record of its own.
+
+`arsia-mifid-audit-record.schema.json` specialises the schema of the `ArsiaAuditRecord`
+with these rules. The general schema applies the rules of absence to every
+`asset_transfer` record, and the rules of presence to those whose
+`compliance_profile_resolved` is `"MIFID-II"`. Whether the second or the third condition
+of §6.1 holds cannot be seen in a record: the agent that writes it MUST apply the rules of
+presence.
 
 #### 6.1.2 Retention
 
@@ -2160,9 +2278,21 @@ This retention period applies to:
 - The AssetTransferReversal message and its receipt, if applicable.
 - All `pending_approval` and `approval_decision` messages related to the transfer.
 
+The `retained_until` of a MiFID II audit record MUST NOT be earlier than its
+`processed_at` plus `P1827D`. When the applied profile is `MIFID-II`, the resolution of
+ARSIA-Core.md §4.3.10 contains this floor. When §6.1 applies by its second or third
+condition, under another profile or none, the resolution does not contain it, and this
+section does not change the resolution: `declared_retention`, `effective_retention`,
+`retention_anchor`, `retention_source` and `obligation_resolution` record its result, and
+`retained_until` is the later of `retention_anchor` plus `effective_retention` and
+`processed_at` plus `P1827D` (ARSIA-State.md §7.1), or the second when
+`effective_retention` is `null`.
+
 Implementations MUST ensure that retained audit records are immutable — once written,
 they MUST NOT be modified or deleted. Corrections MUST be implemented by appending a
-new audit record that references the original (similar to accounting journal entries).
+new audit record that references the original in `original_audit_id` (similar to accounting
+journal entries). The rules of §6.1.1 apply to the records that an agent writes from its
+migration to them. ARSIA-State.md §7.1 states how the earlier ones are kept and read.
 
 Implementations MUST support extending the retention period beyond 1827 days when
 required by national transposition of MiFID II or by the competent authority's specific
@@ -2182,17 +2312,26 @@ whose infrastructure resides within the declared zone (ARSIA-Core.md §9.2).
 
 #### 6.1.4 Query Requirements
 
-MiFID II audit records MUST be queryable by the following fields:
+MiFID II audit records MUST be queryable by the following fields, with the parameters of the
+audit query endpoint (ARSIA-State.md §7.4):
 
-| Query Field          | Type    | Description                                               |
-|----------------------|---------|-----------------------------------------------------------|
-| `payment_reference`  | string  | Exact match on the payment reference.                     |
-| `from_agent`         | string  | Exact match or prefix match on the payer's agent-id.      |
-| `to_agent`           | string  | Exact match or prefix match on the payee's agent-id.      |
-| `initiated_at`       | range   | Date range query on the transfer initiation timestamp.    |
-| `compliance_profile` | string  | Exact match on the compliance profile.                    |
-| `status`             | string  | Exact match on the transfer status.                       |
-| `amount`             | range   | Range query on the transfer amount.                       |
+| Query field            | Parameters                                   | Member                        | Match                             |
+|------------------------|----------------------------------------------|-------------------------------|-----------------------------------|
+| Payment reference      | `payment_reference`                          | `payment_reference`           | Exact                             |
+| Payer                  | `payer_agent`, `payer_agent_prefix`          | `payer_agent`                 | Exact, or prefix by segments      |
+| Payee                  | `payee_agent`, `payee_agent_prefix`          | `payee_agent`                 | Exact, or prefix by segments      |
+| Initiation             | `initiated_after`, `initiated_before`        | `initiated_at`                | Range of instants, exclusive      |
+| Compliance profile     | `compliance_profile`                         | `compliance_profile_resolved` | Exact                             |
+| Status of the transfer | `transfer_status`                            | `transfer_status`             | Exact                             |
+| Amount                 | `amount_min`, `amount_max`, with `currency_or_unit` | `amount`               | Decimal range, inclusive          |
+
+A query selects records, and each record shows one stage: a transfer that has been
+completed can still be found by `transfer_status=pending`, through the record of that
+stage. `payment_reference` returns the records of all the stages of a transfer, and of its
+reversals. `compliance_profile=MIFID-II` selects the records to which that profile was
+applied. It does not select the MiFID II audit records of a transfer that meets only the
+second or the third condition of §6.1: `event_type=asset_transfer` and the other filters
+do.
 
 These query capabilities ensure that competent authorities can retrieve records for
 supervisory purposes as required by MiFID II Article 16(6) and Commission Delegated
@@ -2200,9 +2339,8 @@ Regulation (EU) 2017/565, Article 72(1)(a) (records retained so that the compete
 authority is able to access them readily and to reconstitute each key stage of the
 processing of each transaction).
 
-The query interface format is defined in ARSIA-State.md §7.
-Implementations MUST support at minimum the query fields listed above for MiFID II
-audit records.
+The query interface is defined in ARSIA-State.md §7.4. Implementations MUST support at
+minimum the query fields listed above for MiFID II audit records.
 
 ### 6.2 DORA Incident Reporting Hooks
 
@@ -2557,8 +2695,8 @@ the audit record's metadata.
 
 ## 7. Assets Conformance Tests
 
-This section defines nine conformance tests for the Assets primitive. Implementations
-claiming conformance with this specification MUST pass all nine tests.
+This section defines ten conformance tests for the Assets primitive. Implementations
+claiming conformance with this specification MUST pass all ten tests.
 
 Each test specifies a unique identifier, a human-readable description, preconditions,
 the action to perform, and the expected result.
@@ -2808,26 +2946,30 @@ is retained and queryable.
 
 **Action:**
 
-Query the audit trail for the `payment_reference` of the completed transfer.
+1. Query the audit trail for the `payment_reference` of the completed transfer
+   (ARSIA-State.md §7.4), with a token that grants `arsiaprotocol.assets.audit.read`.
+2. Repeat the query with each of the other query fields of §6.1.4, with values of the
+   transfer.
 
 **Expected Result:**
 
-1. The audit record is present and retrievable.
-2. The audit record contains ALL required MiFID II fields (§6.1.1):
-   - `audit_id` (UUID v4)
+1. The audit record of the completed stage is present and retrievable, and its `record_id` is the
+   `audit_id` of the receipt.
+2. The audit record contains every member that §6.1.1 requires for the stage:
+   - `record_id` (UUID v4)
    - `message_id` (matches the request's `id`)
-   - `from_agent`, `to_agent`
-   - `amount`, `currency_or_unit`, `asset_type`
+   - `from_agent`, `to_agent` (those of the request's envelope)
+   - `payer_agent`, `payee_agent`
+   - `amount`, `actual_amount`, `currency_or_unit`, `asset_type`
    - `payment_reference`
-   - `initiated_at`, `settled_at`
-   - `status` = `"completed"`
-   - `compliance_profile` = `"MIFID-II"`
+   - `initiated_at`; `settled_at` when the receipt has it
+   - `transfer_status` = `"completed"`
+   - `compliance_profile_resolved` = `"MIFID-II"`
    - `payload_hash` (SHA-256 of canonicalized payload)
    - `human_oversight_status`
-   - `created_at`
+   - `processed_at`
 3. The effective retention satisfies the `"P1827D"` profile floor (ARSIA-State.md §6.3) per ARSIA-Core.md §4.3.6.4.1.
-4. The record is queryable by `payment_reference`, `from_agent`, `to_agent`,
-   `initiated_at` range, and `compliance_profile`.
+4. Each query of step 2 returns the record.
 
 ### Test ASSETS-08: DORA Incident Event on Infrastructure Failure
 
@@ -2894,6 +3036,54 @@ URL of the original response.
 3. Agent A verifies the signature, `payload.args.original_request_id` and
    `payment_reference`, and accepts the receipt although its `expires_at` has passed.
 4. If Agent B later delivers the same receipt, Agent A does not apply its transition again.
+
+### Test ASSETS-10: Stages and Queries of a Financial Transfer
+
+**Test ID:** `ASSETS-10`
+
+**Description.** Verifies that each stage of a transfer to which §6.1 applies has its own
+immutable audit record, with the members of that stage alone, and that the filters of
+§6.1.4 select those records.
+
+**Preconditions:**
+
+1. The payer's IdentityRecord declares `regulated_entity` with `regulated: true`.
+2. Agent A sends five AssetTransferRequests in EUR, with a `compliance` field that
+   declares no profile: T1, whose receipt is `"pending"` and later `"completed"` with a
+   lower `amount`; T2, which an approver denies; T3, whose approval expires; T4, which has
+   `escrow_conditions` and is released; and T5, which an approver approves and the
+   processor then refuses with an `error`.
+3. T1 is then reversed in part. A second reversal of T1, for more than the rest, is
+   refused with an `error`.
+4. The `"completed"` receipt of T1 is delivered again.
+
+**Action:**
+
+1. Retrieve the records of each transfer by `payment_reference`.
+2. Query by `transfer_status=pending`; by `payer_agent_prefix` with the organisation of
+   the payer; by `currency_or_unit=EUR` with `amount_min` and `amount_max` equal to the
+   amount of T1; and by `amount_min` without `currency_or_unit`.
+
+**Expected Result:**
+
+1. T1 has a `"pending"` record, a `"completed"` record and two reversal records, and no
+   other. The second keeps the requested `amount`, has the lower `actual_amount`, and
+   references the first in `original_audit_id`; both reversal records reference the
+   second. The record of the refused reversal has `error_message_id` and no member of an
+   execution. The `audit_id` of each receipt is the `record_id` of its own record, and the
+   receipt delivered again has the same one.
+2. The record of T2 has `human_oversight_status` `"denied"` and `approver_id`, and that of
+   T3 has `"expired"` and no `approver_id`. The record of T5 has `"approved"` and, in
+   `error_message_id`, the `id` of the `error`. None of them has `transfer_status`,
+   `initiated_at` or another member of an execution.
+3. T4 has a creation record with `"escrowed"` and a release record with `"completed"`,
+   which references the first.
+4. No record has the `MIFID-II` profile, and the `retained_until` of each one is not
+   earlier than its `processed_at` plus `P1827D`.
+5. `transfer_status=pending` returns the first record of T1, although the transfer was
+   completed. The prefix returns the records of the payer and of no organisation whose
+   name only begins in the same way. The range of amounts returns the records of T1 with
+   that `amount`. The query without a currency receives HTTP 400.
 
 ---
 

@@ -317,8 +317,8 @@
 | STATE-§6.2-03 | 6.2 | MUST_NOT | sdk | behavioural_negative | EU-AI-ACT-HIGH-RISK: when the effective oversight set includes required_before_execution, the action MUST NOT execute until human approval via the pending_approval flow | arsia-compliance-field, arsia-message | ITV-421, ITV-609 |
 | STATE-§6.2-05 | 6.2 | SHOULD | sdk_enabled | behavioural_positive | A receiving agent that receives EU-AI-ACT-HIGH-RISK from an agent not classified as high-risk SHOULD log a compliance warning | — | — |
 | STATE-§6.3-01 | 6.3 | MUST | external | behavioural_positive | MIFID-II: major ICT-related incidents MUST be reported to competent authorities | — | — |
-| STATE-§6.3-02 | 6.3 | MUST | sdk | procedural | MIFID-II: all AssetTransferRequest messages MUST generate MiFID II audit records | arsia-compliance-field | — |
-| STATE-§6.3-03 | 6.3 | MUST | sdk | procedural | MIFID-II: asset transfer audit records MUST contain all fields per ARSIA-Assets §6.1.1 | arsia-compliance-field | — |
+| STATE-§6.3-02 | 6.3 | MUST | sdk | procedural | MIFID-II: all AssetTransferRequest messages MUST generate MiFID II audit records | arsia-compliance-field, arsia-mifid-audit-record | ITV-39, ITV-814 |
+| STATE-§6.3-03 | 6.3 | MUST | sdk | procedural | MIFID-II: asset transfer audit records MUST contain the members that Assets §6.1.1 requires for their stage | arsia-compliance-field, arsia-audit-record | ITV-96, INV-400 |
 | STATE-§6.4-01 | 6.4 | MUST | sdk | behavioural_positive | PAC-AGRICULTURE profile name MUST be accepted without error (active profile) | arsia-compliance-profiles | ITV-262 |
 | STATE-§6.4-02 | 6.4 | MUST | sdk | behavioural_negative | PAC-AGRICULTURE: retention MUST NOT be less than 1096 (3-year CAP minimum) | arsia-compliance-field | — |
 | STATE-§6.5-01 | 6.5 | MUST | sdk | behavioural_positive | EU-AI-ACT-LIMITED-RISK profile name MUST be accepted without error (active profile) | arsia-compliance-profiles | ITV-558 |
@@ -334,7 +334,7 @@
 | STATE-§7.1-05 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.from_agent field is REQUIRED (string, agent-id of sender) | arsia-audit-record | — |
 | STATE-§7.1-06 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.message_id field is REQUIRED (links audit record to originating message) | arsia-audit-record | — |
 | STATE-§7.1-07 | 7.1 | OPTIONAL | sdk | structural | ArsiaAuditRecord.human_oversight_status field is OPTIONAL (enum: not_required, pending, approved, denied, expired) | arsia-audit-record | ITV-16, ITV-17, ITV-89, STV-07 |
-| STATE-§7.1-08 | 7.1 | OPTIONAL | sdk | structural | ArsiaAuditRecord.approver_id field is OPTIONAL (agent-id of the oversight decision maker) | arsia-audit-record | ITV-16, ITV-89, STV-07 |
+| STATE-§7.1-08 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.approver_id, the agent that issued the decision, is REQUIRED when human_oversight_status is approved or denied and on every approval_decision record; it is absent on any other asset_transfer record | arsia-audit-record | ITV-16, ITV-89, ITV-123, INV-389, INV-390, STV-07 |
 | STATE-§7.1-09 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.processed_at field is REQUIRED (RFC 3339, millisecond precision, UTC) | arsia-audit-record | — |
 | STATE-§7.1-10 | 7.1 | MUST | sdk | behavioural_positive | ArsiaAuditRecord.retained_until defines the date until which the record MUST be retained | arsia-audit-record | STV-06 |
 | STATE-§7.1-11 | 7.1 | MAY | sdk_enabled | behavioural_positive | After retained_until, the audit record MAY be archived or deleted per archival rules | — | — |
@@ -356,10 +356,17 @@
 | STATE-§7.1-27 | 7.1 | MUST | sdk | structural | review_pending, review_overdue, review_escalation and review_decision records MUST carry their extension fields (State §7.1 table) | arsia-audit-record | ITV-632, ITV-633, ITV-634, ITV-635, ITV-636, ITV-637, INV-72, INV-73, INV-74, INV-75 |
 | STATE-§7.1-28 | 7.1 | MUST | sdk | structural | A decision_rejected record carries correlation_id and root_request_id as received and rejection_code; rejection_code appears only on decision_rejected records | arsia-audit-record | ITV-698, INV-143, INV-144 |
 | STATE-§7.1-29 | 7.1 | MUST | sdk | structural | verified_kid and jwks_fetched_at are present together; verified_kid only for a successful verification; jwks_fetched_at is the instant of the fetch that supplied the key | arsia-audit-record | ITV-697, INV-141, INV-142 |
-| STATE-§7.1-30 | 7.1 | REQUIRED | sdk | structural | payment_reference is REQUIRED on every asset_transfer record: the reference of the transfer the record belongs to (a plain transfer's own, the escrow transfer's, the original's on a reversal) | arsia-audit-record | ITV-96, INV-213 |
+| STATE-§7.1-30 | 7.1 | REQUIRED | sdk | structural | payment_reference is REQUIRED on every asset_transfer record: the reference of the transfer the record belongs to (a plain transfer's own, the escrow transfer's, the original's on a reversal) | arsia-audit-record | ITV-96, INV-213, ITV-813 |
 | STATE-§7.1-31 | 7.1 | REQUIRED | sdk | structural | A reversal record (event_type asset_transfer and payload_type arsiaprotocol.assets/transfer-reversal) requires payment_reference and original_audit_id; the payload type alone does not (an error record of a reversal request carries neither) | arsia-audit-record | ITV-725, ITV-728, INV-214, INV-215 |
 | STATE-§7.1-32 | 7.1 | REQUIRED | sdk | structural | ict_incident records require incident_type, affected_service, started_at, estimated_impact, severity and original_payment_reference with the incident payload's types, enums, formats and limits; resolved_at is OPTIONAL (absent, null or a timestamp) | arsia-audit-record | ITV-102, ITV-726, ITV-727, INV-216, INV-217, INV-218, INV-219, INV-220, INV-221, INV-222, INV-223, INV-224, INV-225 |
 | STATE-§7.1-33 | 7.1 | REQUIRED | sdk | structural | An approval_expired record carries timestamp, the ts of the pending_approval it documents (State §7.1 table; Actions §3.5) | arsia-audit-record | ITV-94, ITV-584, INV-248 |
+| STATE-§7.1-34 | 7.1 | REQUIRED | sdk | structural | An asset_transfer record whose applied profile is MIFID-II requires amount, currency_or_unit, asset_type, payer_agent, payee_agent and human_oversight_status (State §7.1 table; Assets §6.1.1) | arsia-audit-record | ITV-88, ITV-96, ITV-725, INV-400 |
+| STATE-§7.1-35 | 7.1 | MAY | sdk | structural | Any asset_transfer record MAY carry the financial members of Assets §6.1.1, under its rules of absence; no other record carries them | arsia-audit-record | ITV-812, ITV-813, INV-401, INV-402, INV-403, INV-404 |
+| STATE-§7.1-36 | 7.1 | MUST_NOT | sdk | behavioural_negative | The agent MUST NOT change an asset_transfer record that it wrote before its migration to the members of Assets §6.1.1, add a member to it or replace its chain value | arsia-audit-record, arsia-audit-query-response | ITV-840, ITV-841, INV-424 |
+| STATE-§7.1-37 | 7.1 | MUST_NOT | sdk | behavioural_negative | That a record was written before the migration MUST NOT be concluded from its members: it follows from its position in the chain or, without chain fields, from the list fixed at the migration | — | ITV-842, ITV-847, INV-426, INV-427 |
+| STATE-§7.1-38 | 7.1 | MUST | sdk | behavioural_positive | At its migration the agent MUST fix the migration position of each chain, and the list of the record_ids of its asset_transfer records without chain fields, which do not change afterwards | — | ITV-846, ITV-847, INV-428 |
+| STATE-§7.1-39 | 7.1 | MUST | operational_policy | procedural | The operator's audit policy MUST state the migration positions, with the chains of the log | — | — |
+| STATE-§7.1-40 | 7.1 | MUST | sdk | structural | The agent MUST verify every asset_transfer record that it writes with the schema of the record and, where Assets §6.1 applies by any of its three conditions, with the MiFID schema; the form of a former record is an exception for reading alone, from which a record that is written never benefits, also when the two forms have the same members | arsia-audit-record, arsia-mifid-audit-record | INV-422, INV-423, INV-430, ITV-813 |
 | STATE-§7.2-01 | 7.2 | MUST | deployment | behavioural_positive | Audit records MUST be append-only. | — | STV-07 |
 | STATE-§7.2-02 | 7.2 | MUST_NOT | deployment | behavioural_negative | Once an ArsiaAuditRecord is written, it MUST NOT be modified. | — | — |
 | STATE-§7.2-03 | 7.2 | MUST | sdk | procedural | New audit records MUST be created for status changes; existing records MUST NOT be updated | — | STV-07 |
@@ -394,9 +401,9 @@
 | STATE-§7.4-03 | 7.4 | MUST | sdk | behavioural_positive | The receiving agent MUST verify that the token of the requesting agent grants one of the two audit capabilities, under Core §6.7 | — | ITV-782, ITV-783, ITV-784, INV-357, INV-359 |
 | STATE-§7.4-04 | 7.4 | SHOULD | sdk_enabled | behavioural_positive | Access tokens with one of the two audit capabilities SHOULD have a short lifetime | — | — |
 | STATE-§7.4-05 | 7.4 | RECOMMENDED | sdk_enabled | behavioural_positive | A maximum lifetime of 300 seconds for tokens with one of the two audit capabilities is RECOMMENDED | — | — |
-| STATE-§7.4-06 | 7.4 | MUST | sdk | behavioural_positive | The receiving agent MUST enforce the record-level restrictions that policy sets for the requesting agent: time range, compliance profile, agent-ids or payment references | — | INV-356, ITV-831 |
+| STATE-§7.4-06 | 7.4 | MUST | sdk | behavioural_positive | The receiving agent MUST enforce the record-level restrictions that policy sets for the requesting agent: time range, compliance profile, event types, agent-ids or payment references | — | INV-356, ITV-831, ITV-828, INV-384 |
 | STATE-§7.4-07 | 7.4 | MUST | deployment | behavioural_positive | Tombstones are returned only by queries with chain_id: in a response containing a tombstone every entry MUST carry chain_id and chain_seq, and next_cursor, when present, MUST be a chain_seq, which the schema enforces; its correspondence with the query parameters is a runtime obligation | arsia-audit-query-response | ITV-739, ITV-740, INV-235, INV-236 |
-| STATE-§7.4-08 | 7.4 | MUST | sdk | behavioural_negative | The receiving agent MUST determine the records that the request is authorised to read before it applies the filters, the count and the pagination, and records, total, has_more and next_cursor MUST depend on those records alone | — | ITV-783, ITV-793, INV-356, INV-380, ITV-831 |
+| STATE-§7.4-08 | 7.4 | MUST | sdk | behavioural_negative | The receiving agent MUST determine the records that the request is authorised to read before it applies the filters, the count and the pagination, and records, total, has_more, next_cursor, migration_record_ids and former_records MUST depend on those records alone | — | ITV-783, ITV-793, INV-356, INV-380, ITV-831, ITV-845 |
 | STATE-§7.4-09 | 7.4 | MUST | sdk | behavioural_negative | The receiving agent MUST refuse a query with chain_id with HTTP 403 unless the request is authorised to read every entry of the chain, tombstones included, whatever the page requested | — | ITV-782, INV-355, INV-356, ITV-805, INV-383, INV-384 |
 | STATE-§7.4-10 | 7.4 | MUST_NOT | sdk | behavioural_negative | The receiving agent MUST NOT leave out of a chain the entries that the request may not read; a chain that it may read whole is returned in pages | — | INV-355, INV-356, ITV-805, INV-383 |
 | STATE-§7.4-11 | 7.4 | MUST | sdk | behavioural_positive | An agent that serves the audit endpoint MUST support every parameter of the table; a record is returned only when it satisfies every filter; instants are compared with every digit of their fraction and with a leap second between the second 59 and midnight | — | ITV-783, ITV-792, ITV-798, ITV-830 |
@@ -409,6 +416,16 @@
 | STATE-§7.4-18 | 7.4 | MUST | sdk | behavioural_negative | The agent MUST refuse with HTTP 400 an after_record_id that identifies no record that the request is authorised to read; the record need not satisfy the filters | — | ITV-802, INV-380 |
 | STATE-§7.4-19 | 7.4 | MUST | sdk | behavioural_negative | The answer to a cursor MUST be the same — status, header fields and body — whether its record never existed, was deleted or is not accessible to the request | — | INV-380 |
 | STATE-§7.4-20 | 7.4 | MUST | sdk | behavioural_negative | A request without unrestricted general access MUST receive, for a chain that does not exist, the 403 of a chain that it may not read whole, without a value that depends on the chain; with unrestricted general access the answer is 200 with no entries and total 0 | — | ITV-804, INV-383, INV-384 |
+| STATE-§7.4-21 | 7.4 | MUST | sdk | behavioural_positive | The parties of a transfer are filtered by payer_agent and payee_agent, exact, and by a prefix compared by segments and with case; exact and prefix filters of one party are combined (an agent that serves the endpoint MUST support every parameter) | — | ITV-823, ITV-824, INV-408 |
+| STATE-§7.4-22 | 7.4 | MUST | sdk | behavioural_positive | The limits of amount are inclusive, are compared as exact decimals with the requested amount, and are refused without currency_or_unit, outside the grammar of Assets §3.1.1 or in the wrong order (a query that is not valid MUST be refused with 400) | — | ITV-827, INV-405, INV-406, INV-407 |
+| STATE-§7.4-23 | 7.4 | MUST | sdk | behavioural_positive | transfer_status selects historical records by their stage, and the limits of initiation are exclusive instants of initiated_at (an agent that serves the endpoint MUST support every parameter) | — | ITV-825, ITV-826, INV-407, INV-408 |
+| STATE-§7.4-24 | 7.4 | MUST_NOT | sdk | behavioural_negative | The agent MUST NOT serve a record without some of its members, or with other values, in order to withhold them; what an agent may not read is withheld by restricting the records | — | ITV-828 |
+| STATE-§7.4-25 | 7.4 | MUST | sdk | behavioural_positive | The agent MUST serve the records written before the migration like any other, as they were written | arsia-audit-query-response | ITV-840, ITV-841, ITV-842, ITV-846 |
+| STATE-§7.4-26 | 7.4 | REQUIRED | sdk | behavioural_positive | migration_chain_seq, the migration position of the chain, is REQUIRED in every page of a query for a chain that has a former record, and absent otherwise; a tombstone is not a record, and the position stays that of an entry, also of one deleted afterwards | arsia-audit-query-response | ITV-841, ITV-845, ITV-846, INV-421, INV-425, INV-431, INV-436, INV-437, ITV-852 |
+| STATE-§7.4-27 | 7.4 | REQUIRED | sdk | behavioural_positive | migration_record_ids, with the record_id of each former record of the page, once, is REQUIRED in the response to any other query when the page has one, and absent otherwise | arsia-audit-query-response | ITV-840, ITV-842, ITV-847, INV-421, INV-425, INV-432, INV-433, INV-435 |
+| STATE-§7.4-28 | 7.4 | MUST_NOT | sdk | behavioural_negative | A client MUST NOT take a record for a former one because of its members | arsia-audit-query-response | INV-421, INV-426, INV-427, INV-430 |
+| STATE-§7.4-29 | 7.4 | SHOULD | sdk | behavioural_positive | A client SHOULD verify what a response states about the origin: in a chain retrieved whole, that migration_chain_seq is the same in every page, is the position of an entry, a tombstone included, and not greater than total, that the chain has an asset_transfer record up to it, that none up to it has an added member and that every later one meets the present contract; in another answer, that migration_record_ids names only asset_transfer records of the page, each once as UUIDs, and that every other one meets the present contract; in every page, that each member belongs to its kind of query and has its type | arsia-audit-query-response | ITV-848, INV-426, INV-428, INV-429, INV-431, INV-432, INV-433, INV-434, INV-435, INV-436, INV-437, ITV-852 |
+| STATE-§7.4-30 | 7.4 | MUST_NOT | sdk | behavioural_negative | The agent MUST NOT leave out, without saying so, a former record that a filter cannot evaluate: former_records is the number of the authorised ones, of transfers to which Assets §6.1 applies — counted, conservatively, when that can no longer be determined — that lack a member of their stage that a filter names, that the filters naming those members could select together with values of the present contract admitted for their stage, and that satisfy every other filter; each once, over the whole query, apart from records, total and has_more, and absent when there is none, also in the response to a query with chain_id | arsia-audit-query-response | ITV-842, ITV-843, ITV-844, ITV-845, ITV-847, ITV-850, ITV-851, INV-434, ITV-853, ITV-854 |
 | STATE-§8.1-01 | 8.1 | MUST_NOT | sdk | behavioural_negative | Custom state operations MUST NOT use the reserved arsiaprotocol.state/ payload type prefix | arsia-state-operations, arsia-message | ITV-265, ITV-266 |
 | STATE-§8.1-02 | 8.1 | MUST | sdk | behavioural_positive | State extensions MUST use a non-reserved prefix (e.g., com.example.state/custom-operation) | arsia-state-operations, arsia-message | ITV-265, ITV-266 |
 | STATE-§8.2.1-01 | 8.2.1 | MUST | sdk | behavioural_positive | arsiaprotocol.state.purge and .snapshot MUST be explicitly granted; wildcards do not include them (non-delegable per Actions §1.2 condition 3) | — | ITV-267, INV-23, INV-24 |
@@ -479,11 +496,11 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 467 |
-| Schema ≠ — | 188 |
-| Vector ≠ — | 263 |
-| Both ≠ — | 135 |
-| Both = — (gaps) | 151 |
+| Total requirements | 484 |
+| Schema ≠ — | 198 |
+| Vector ≠ — | 281 |
+| Both ≠ — | 147 |
+| Both = — (gaps) | 152 |
 
 ### Per-section breakdown
 
@@ -494,8 +511,8 @@ Generated: 2026-07-22
 | 3 | 114 | 56 | 93 | 49 | 14 |
 | 4 | 36 | 5 | 8 | 1 | 24 |
 | 5 | 34 | 9 | 14 | 8 | 19 |
-| 6 | 19 | 14 | 6 | 6 | 5 |
-| 7 | 82 | 47 | 47 | 30 | 18 |
+| 6 | 19 | 14 | 8 | 8 | 5 |
+| 7 | 99 | 57 | 63 | 40 | 19 |
 | 8 | 21 | 10 | 19 | 9 | 1 |
 | 9 | 3 | 2 | 2 | 2 | 1 |
 | 10 | 26 | 4 | 5 | 2 | 19 |
@@ -523,3 +540,5 @@ Generated: 2026-07-22
 | decision_rejected event type with rejection_code; verified_kid ↔ jwks_fetched_at present together (the jwks_fetched_at exception row replaced) | §7.1 | audit-record | ITV-697, ITV-698, INV-141..144 |
 | access to the audit trail: two capabilities, the authorised records before the filters, the count and the pages, and whole chains only | §7.4 | — | ITV-782, ITV-783, ITV-792, ITV-793, INV-355..358 |
 | audit queries: reading, valid values, refusals, order, cursors and consistency between pages | §7.4, §7.2 | audit-query-response | ITV-798..805, ITV-830..832, INV-371..385, INV-411..413 |
+| financial members of asset_transfer records, retained_until of a MiFID II audit record, and the financial filters | §7.1, §7.4 | audit-record, audit-query-response | ITV-88..92, ITV-96, ITV-586, ITV-725, ITV-806..829, ITV-833..839, INV-386..410, INV-414..419 |
+| asset_transfer records written before the migration to the members of Assets §6.1.1: kept as they were written, told by their origin, read with it and never written again; former_records | §7.1, §7.4 | audit-record, audit-query-response | ITV-840..848, ITV-850..854, INV-421..437 |

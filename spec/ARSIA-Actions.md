@@ -422,8 +422,10 @@ interface are defined in ARSIA-State.md §7.
 - Access tokens with this scope SHOULD have a short lifetime (RECOMMENDED maximum:
   300 seconds) to limit the window of exposure for sensitive audit data.
 - The receiving agent MUST enforce record-level access controls: an agent with
-  `arsiaprotocol.audit.read` MAY be restricted to audit records within a specific time range
-  or compliance profile, depending on the Authorization Server's policy.
+  `arsiaprotocol.audit.read` MAY be restricted to audit records within a specific time range,
+  compliance profile or set of event types, depending on the Authorization Server's policy.
+  Without a restriction it also reads the financial data of asset transfers
+  (ARSIA-Assets.md §6.1.1).
   ARSIA-State.md §7.4 states how they apply to a query.
 
 #### `arsiaprotocol.identity.admin`
