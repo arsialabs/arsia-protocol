@@ -3,7 +3,7 @@
   "$id": "https://arsiaprotocol.org/schemas/v2.0/arsia-asset-transfer-receipt.schema.json",
   "$comment": "Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda). License terms: see LICENSE.md.",
   "title": "ARSIA Asset Transfer Receipt",
-  "description": "Validates the payload.result object of an AssetTransferReceipt message (ARSIA-Assets.md §3.2). Confirms or denies an AssetTransferRequest and links the ARSIA transaction to the external provider's transaction identifier. Defined in ARSIA-Assets.md §3.2.1. Note: payment_reference MUST match the originating request byte-for-byte, and currency_or_unit MUST match exactly — these cross-message invariants are enforced programmatically.",
+  "description": "Validates the payload.result object of an AssetTransferReceipt message (ARSIA-Assets.md §3.2). Confirms or denies an AssetTransferRequest and links the ARSIA transaction to the external provider's transaction identifier. Defined in ARSIA-Assets.md §3.2.1. Note: payment_reference MUST match the originating request byte-for-byte, except in the receipt of a reversal, whose new reference MUST differ from that of the transfer that it reverses (§3.3.2), and currency_or_unit MUST match exactly — these cross-message invariants are enforced programmatically.",
   "type": "object",
   "$defs": {
     "reversal-payment-reference": {
@@ -30,13 +30,13 @@
         "failed",
         "escrowed"
       ],
-      "description": "Terminal state of the transfer from the ARSIA protocol's perspective. 'pending': accepted and forwarded to the provider, not yet settled. 'completed': executed and settled — funds credited to to_agent. 'failed': rejected or failed during execution — failure_reason MUST be present. 'escrowed': accepted and held in escrow pending release conditions (§4). Per ARSIA-Assets.md §3.2.1 'status'."
+      "description": "The stage of the transfer that the receipt reports, from the ARSIA protocol's perspective. 'completed' and 'failed' end the transfer; 'pending' and 'escrowed' do not. 'pending': submitted to the provider, with an outcome that the agent has not yet confirmed — the provider may already have executed it. 'completed': executed and settled — funds credited to to_agent. 'failed': the provider confirmed that the submitted transfer was rejected or could not be executed, or the escrow holder returned the value — failure_reason MUST be present. A request that the agent does not submit is answered with an error, never with a receipt, and a timeout or a lost answer leaves the transfer pending, never failed. 'escrowed': accepted and held in escrow pending release conditions (§4). Per ARSIA-Assets.md §3.2.1 'status'."
     },
     "payment_reference": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
-      "description": "Echoed from the AssetTransferRequest. MUST match exactly (byte-for-byte string comparison). Provides the stable identifier that links the receipt to the request across the audit trail. Per ARSIA-Assets.md §3.2.1 'payment_reference'."
+      "description": "In the receipt of an AssetTransferRequest, echoed from it: MUST match exactly (byte-for-byte string comparison), and provides the stable identifier that links the receipt to the request across the audit trail. In the receipt of an AssetTransferReversal, the new reference of the reversal: MUST differ from that of the transfer that it reverses and from those of its other reversals, and stays the same in every delivery (§3.3.2). Both are cross-message rules, enforced at runtime. Per ARSIA-Assets.md §3.2.1 'payment_reference'."
     },
     "provider_reference": {
       "type": "string",
@@ -44,7 +44,7 @@
       "description": "The external payment provider's transaction identifier (e.g. SEPA end-to-end identification, SWIFT UETR). Links the ARSIA audit record to the provider's records for reconciliation. Format is provider-specific. Per ARSIA-Assets.md §3.2.1 'provider_reference'."
     },
     "amount": {
-      "description": "Actual amount processed — canonical decimal string, same grammar and scale rules as the request amount (ARSIA-Assets.md §3.2.1/§3.1.1).",
+      "description": "In a completed receipt, the amount actually processed; in any other, the amount submitted to the provider — for a reversal, the amount whose reversal was requested. Canonical decimal string, same grammar and scale rules as the request amount (ARSIA-Assets.md §3.2.1/§3.1.1).",
       "type": "string",
       "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,8})?$",
       "maxLength": 36,
@@ -65,7 +65,7 @@
           "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
         },
         {
-          "description": "RFC 3339 timestamp with millisecond precision and UTC designator. The provider's timestamp recording when the provider began processing the transfer. For MiFID II audit purposes (§6.1), this is the transaction timestamp. Per ARSIA-Assets.md §3.2.1 'initiated_at'."
+          "description": "RFC 3339 timestamp with millisecond precision and UTC designator. The instant at which the agent submitted the operation — the transfer, or the reversal — to the provider; never invented, and never taken from another operation. For MiFID II audit purposes (§6.1), this is the transaction timestamp. Per ARSIA-Assets.md §3.2.1 'initiated_at'."
         }
       ]
     },
@@ -75,14 +75,14 @@
           "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
         },
         {
-          "description": "RFC 3339 timestamp with millisecond precision and UTC designator. When the transfer was settled — value definitively credited to to_agent's account. SHOULD be present when status='completed'; absent when status='pending' or 'escrowed' (not yet settled); MUST be absent when status='failed'. Cross-field rule enforced at runtime, not by this schema. Per ARSIA-Assets.md §3.2.1 'settled_at'."
+          "description": "RFC 3339 timestamp with millisecond precision and UTC designator. When the transfer was settled — value definitively credited to to_agent's account — as the provider states it; omitted when the provider does not state it, and never the instant at which the agent received the confirmation. SHOULD be present when status='completed'; absent when status='pending' or 'escrowed' (no settlement confirmed); MUST be absent when status='failed'. Cross-field rule enforced at runtime, not by this schema. Per ARSIA-Assets.md §3.2.1 'settled_at'."
         }
       ]
     },
     "failure_reason": {
       "type": "string",
       "maxLength": 512,
-      "description": "Human-readable explanation of why the transfer failed. REQUIRED when status='failed'. MUST be absent when status='completed', 'pending', or 'escrowed'. Logged in the audit trail and visible to compliance officers. Per ARSIA-Assets.md §3.2.1 'failure_reason'."
+      "description": "Human-readable explanation of why the transfer failed, as the provider confirmed it, or of an escrow return. REQUIRED when status='failed'. MUST be absent when status='completed', 'pending', or 'escrowed'. Logged in the audit trail and visible to compliance officers. Per ARSIA-Assets.md §3.2.1 'failure_reason'."
     },
     "status_url": {
       "allOf": [

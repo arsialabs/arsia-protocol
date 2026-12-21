@@ -136,7 +136,8 @@ cross-framework audit trail reconstruction impossible.
 
 #### 1.1.2 AssetTransferReceipt Message Type
 
-Confirms or denies a transfer request.
+Reports the outcome of a transfer that the agent submitted to the provider. A request
+that the agent does not submit is answered with an `error` (§3.2.1).
 
 **Rationale.** The receipt provides the auditable proof that a transfer was attempted,
 succeeded, or failed. Receipts are the cornerstone of the MiFID II audit trail (§6.1):
@@ -684,7 +685,10 @@ every field is REQUIRED.
 - **Constraints:** When present, the transfer is held in escrow until the conditions
   defined in the EscrowConditions object are met. The escrow mechanism is defined in
   §4. When `escrow_conditions` is present, the initial AssetTransferReceipt MUST have
-  `status: "escrowed"` (not `"completed"` or `"pending"`).
+  `status: "escrowed"` (not `"completed"` or `"pending"`), or `"failed"` when the
+  provider confirms that the value could not be held. While the outcome of the creation
+  is undetermined, the agent answers with the acknowledgment of §3.2.1 (Undetermined
+  outcome), and the initial receipt follows the provider's confirmation.
 
 ##### `idempotency_key`
 
@@ -816,11 +820,19 @@ The following example shows an AssetTransferRequest for a token transfer (API cr
 
 ### 3.2 AssetTransferReceipt
 
-The AssetTransferReceipt message confirms or denies an AssetTransferRequest. It is the
+The AssetTransferReceipt message reports the stage of a transfer that the agent has
+submitted to the provider; a request that the agent does not submit is answered with an
+`error` (§3.2.1, Error or receipt). It is the
 auditable proof of the transfer outcome and the linkage between the ARSIA protocol's
 view of the transaction and the external payment provider's transaction identifier.
 
 **Envelope configuration:**
+
+The table gives the envelope of a receipt that is the direct response to the request. A
+receipt that is not that response — a later receipt of the transfer, or the first one
+after an acknowledgment — is a subsequent receipt: it is delivered as a new `request`,
+with the envelope that §3.2.1 defines (Subsequent-receipt delivery), and its fields are
+in `payload.args`.
 
 | Field            | Value                                                            |
 |------------------|------------------------------------------------------------------|
@@ -843,80 +855,139 @@ every field is REQUIRED.
 - **Type:** string
 - **REQUIRED.**
 - **Allowed values:** `"pending"`, `"completed"`, `"failed"`, `"escrowed"`
-- **Constraints:** The terminal state of the transfer from the ARSIA protocol's
-  perspective. The semantics of each status are:
+- **Constraints:** The stage of the transfer that the receipt reports, from the ARSIA
+  protocol's perspective. `"completed"` and `"failed"` end the transfer; `"pending"` and
+  `"escrowed"` do not. The semantics of each status are:
 
-  - **`"pending"`**: The transfer request has been accepted and forwarded to the payment
-    provider for execution. The transfer has not yet settled. A subsequent
+  - **`"pending"`**: The agent has submitted the transfer to the payment provider and
+    has not yet confirmed its outcome. The provider may already have executed it, as
+    after a timeout (Undetermined outcome, below). A subsequent
     AssetTransferReceipt with status `"completed"` or `"failed"` MUST follow when
     the provider reports the outcome, delivered per the subsequent-receipt
     mechanism below. The `"pending"` status is transient: it indicates
     that the protocol has accepted the request but cannot yet confirm the outcome.
 
     **Subsequent-receipt delivery (normative).** Because an interaction has exactly
-    one direct response per request (ARSIA-Core.md §4.1.6/§8.1), every receipt
-    after the first is delivered as a **new `request` message** from the transfer
-    processor to the original requester:
+    one direct response per request (ARSIA-Core.md §4.1.6/§8.1), every receipt that
+    is not that direct response — every receipt after the first, and the first when the
+    request was answered with the acknowledgment of the asynchronous pattern
+    (Undetermined outcome, below) — is delivered as a **new `request` message** from
+    the transfer processor to the original requester:
 
     | Field             | Value                                                        |
     |-------------------|--------------------------------------------------------------|
     | `intent`          | `"request"`                                                  |
     | `from` / `to`     | processor → original requester                               |
-    | `root_request_id` | absent on this new request; instead `payload.args.original_request_id` MUST equal the ORIGINAL transfer request's `id`, tying the receipt to the interaction for audit queries |
+    | `root_request_id` | absent on this new request; instead `payload.args.original_request_id` MUST equal the `id` of the request that the receipt answers — the AssetTransferRequest, or the AssetTransferReversal (§3.3) — tying the receipt to the interaction for audit queries |
     | `payload.type`    | `"arsiaprotocol.assets/transfer-receipt"`                    |
-    | `payload.args`    | the AssetTransferReceipt object (same shape as the first receipt's `payload.result`), plus `original_request_id` |
-    | `idempotency.key` | `"receipt:{payment_reference}:{status}"` — re-delivery of the same terminal receipt deduplicates (ARSIA-Core.md §10) |
-    | `capabilities`    | `["arsiaprotocol.assets.transfer.initiate"]` (the processor reports on the flow this capability opened) |
+    | `payload.args`    | the AssetTransferReceipt object (same shape as a receipt's `payload.result`), plus `original_request_id` |
+    | `idempotency.key` | `"receipt:{audit_id}"`, with the `audit_id` of the receipt, character by character: each receipt has one key, the same in all its deliveries, so a re-delivery deduplicates (ARSIA-Core.md §10) |
+    | `capabilities`    | `["arsiaprotocol.assets.transfer.initiate"]`, or `["arsiaprotocol.assets.transfer.reverse"]` for a reversal (the processor reports on the flow this capability opened) |
 
     The requester MUST acknowledge with a `response` (empty `result` object is
-    sufficient). **Delivery failure:** the processor retries per
-    ARSIA-Core.md §11.3; after retries are exhausted it MUST record a
-    `delivery_failed` audit event and MUST keep the receipt retrievable via the
-    status URL of the original response (ARSIA-Core.md §8.1, ARSIA-Actions.md §4.3)
-    until the receipt's retention period expires — polling is the fallback channel,
-    not the primary one. **Status URL:** a `"pending"` or `"escrowed"` receipt that
-    answers the request is an asynchronous response (ARSIA-Core.md §8.1): over HTTP it
-    is sent with 202 and `Location`; over a transport without HTTP status semantics it
-    carries `status_url` (below). **Retrieval:** the status endpoint returns the
-    subsequent receipt as the terminal envelope, in either form of ARSIA-Core.md §8.1:
-    the same signed message that the processor delivers. Each retrieval is authenticated
-    and authorised as ARSIA-Core.md §6.7 requires. The requester MUST verify its
-    signature and its binding to the transfer — `from` and `to` the processor and the
-    requester, `payload.args.original_request_id` equal to the `id` of the original
-    request, and `payment_reference` equal to that of the request. A receipt whose
-    status is `"pending"` or `"escrowed"` does not end the transfer. The requester MUST NOT reject it only because its `ts` is outside the
-    clock-skew tolerance or its `expires_at` has passed: both limit the delivery of the
-    message, not its retrieval. A receipt both retrieved and delivered is one receipt,
-    identified by its `idempotency.key`: its transition is applied once.
-    **Terminal statuses:** exactly one of `"completed"` or
-    `"failed"` terminates a `"pending"` transfer; for escrow, `"escrowed"` is
-    followed by exactly one release/return/cancellation receipt (§4.2), delivered
-    by this same mechanism. A subsequent receipt whose `original_request_id`
-    matches no known transfer MUST be rejected with `invalid_request`; duplicates
-    are absorbed by idempotency.
+    sufficient). **Delivery failure:** the processor retries per ARSIA-Core.md §11.3;
+    after retries are exhausted it MUST record a `delivery_failed` audit event and MUST
+    keep a receipt that ends the transfer retrievable via the status URL of the original
+    response (ARSIA-Core.md §8.1, ARSIA-Actions.md §4.3) until the receipt's retention
+    period expires — polling is the fallback channel, not the primary one. A receipt
+    that does not end the transfer has no such channel: when it could not be delivered,
+    the status endpoint still answers 202 while the transfer is in course, and then
+    returns the receipt that ends it. The requester MUST NOT take the absence of such a
+    receipt for a failure of the transfer, and MUST NOT submit the transfer as a new one
+    because of it. **Status
+    URL:** a `"pending"` or `"escrowed"` receipt that answers the request is an
+    asynchronous response (ARSIA-Core.md §8.1): over HTTP it is sent with 202 and
+    `Location`; over a transport without HTTP status semantics it carries `status_url`
+    (below). A receipt whose status is `"pending"` or `"escrowed"` does not end the
+    transfer. The status endpoint answers 202 until the transfer ends, also after an
+    `"escrowed"` receipt that followed an acknowledgment, and never returns a receipt
+    that does not end it. **Retrieval:** once the transfer has ended, the status
+    endpoint returns the subsequent receipt as the terminal envelope, in either form of
+    ARSIA-Core.md §8.1: the same signed message that the processor delivers. Each
+    retrieval is authenticated and authorised as ARSIA-Core.md §6.7 requires. The
+    requester MUST verify its signature and its binding to the request — `from` and `to`
+    the processor and the requester, `payload.args.original_request_id` equal to the
+    `id` of the request, and a valid `payment_reference` (below): the one of the request
+    for a transfer, and for a reversal a reference other than the one of the transfer
+    that it reverses. The requester MUST NOT reject it only because its `ts` is outside
+    the clock-skew tolerance or its `expires_at` has passed: both limit the delivery of
+    the message, not its retrieval. A receipt both retrieved and delivered is one
+    receipt, identified by its `idempotency.key`: its transition is applied once.
+    **Terminal statuses:** exactly one of `"completed"` or `"failed"` terminates a
+    `"pending"` transfer; for escrow, `"escrowed"` is followed by exactly one
+    release/return/cancellation receipt (§4.2), delivered by this same mechanism. A
+    subsequent receipt whose `original_request_id` matches no known transfer or reversal
+    MUST be rejected with `invalid_request`; duplicates are absorbed by idempotency.
 
   - **`"completed"`**: The transfer has been executed and settled at the payment
     provider. The funds (or tokens, entitlements, service units) have been credited to
     the `to_agent`. This is a terminal state — no further status updates are expected
     for this transfer unless a reversal is initiated (§3.3).
 
-  - **`"failed"`**: The transfer was rejected by the provider, failed during execution,
-    or was rejected by the ARSIA agent for compliance or validation reasons. No value
-    was transferred. The `failure_reason` field (below) MUST be present. This is a
-    terminal state.
+  - **`"failed"`**: The provider confirmed that the transfer the agent submitted to it
+    was rejected or could not be executed, or the escrow holder returned the escrowed
+    value (§4.2.2, §4.2.4). No value was transferred. The `failure_reason` field (below)
+    MUST be present. This is a terminal state.
 
   - **`"escrowed"`**: The transfer has been accepted but the value is held in escrow
     pending the release conditions defined in the request's `escrow_conditions` (§4).
     The value has been debited from `from_agent` but not yet credited to `to_agent`.
     The escrow lifecycle (§4.2) determines the subsequent state transitions.
 
+  **Error or receipt.** A receipt reports a transfer that the agent submitted to the
+  provider. When the agent does not submit the transfer, it MUST answer with an `error`
+  (ARSIA-Core.md §11), never with a receipt:
+
+  - a message that it rejects while it validates it (ARSIA-Core.md §5.2) is not a
+    transfer, and its record is the one of ARSIA-State.md §7.1;
+  - a valid transfer that it refuses before submitting it — for a capability, a policy,
+    a compliance rule, a limit of its own, the state of the transfer, or a provider that
+    it could not reach before sending anything — has the record of the stage of §6.1.1
+    that applies: "Refused with an `error`", or "Denied" or "Expired without a decision"
+    after an approval that was required.
+
+  The code is the one that ARSIA-Core.md §11.2 gives to the condition, or a code of the
+  application: `service_unavailable`, for example, for a provider that could not be
+  reached. A `"failed"` receipt is never sent for a transfer that was not submitted.
+
+  **Undetermined outcome.** Once the agent has submitted a transfer, only the provider's
+  confirmation determines its outcome. When the agent cannot determine whether the
+  provider executed the transfer — after a timeout, a lost answer or an interruption —
+  the outcome is undetermined. The agent MUST NOT then send a `"failed"` receipt, or an
+  `error` that ends the transfer, and MUST NOT submit the operation again as a new one.
+  It keeps the idempotency reservation (ARSIA-Core.md §10.2) and reconciles the same
+  operation with the provider until the outcome is confirmed. Meanwhile:
+
+  - a request that the agent has not yet answered is answered asynchronously
+    (ARSIA-Core.md §8.1): a transfer with a `"pending"` receipt; an escrow creation and
+    a reversal, which never have a `"pending"` receipt (§3.1.1 `escrow_conditions`,
+    §3.3.2), with the acknowledgment of ARSIA-Actions.md §4.3 item 1, whose
+    `payload.type` is the one of the request;
+  - a repetition of the request is not executed again: while no terminal response is
+    stored, it receives `conflict` (ARSIA-Core.md §10.3);
+  - when the provider confirms the outcome, the agent sends the receipt that reports it
+    — `"completed"`, `"failed"` with the provider's reason, or `"escrowed"` — by the
+    subsequent-receipt delivery below. A `"completed"` or `"failed"` receipt is the
+    terminal response of the operation, which a later repetition receives.
+
+  A provider that the agent cannot reach while it reconciles confirms nothing: the outcome
+  stays undetermined, and the agent sends no receipt. An outcome that the provider confirms
+  again is the one that the agent already reported: it issues no other receipt and writes no
+  other record. A failure confirmed by the provider is not undetermined. When the provider
+  answers that the transfer will not be executed, the agent sends the `"failed"` receipt
+  with that reason.
+
 ##### `payment_reference`
 
 - **Type:** string
 - **REQUIRED.**
-- **Constraints:** Echoed from the AssetTransferRequest. MUST match exactly
-  — byte-for-byte string comparison. This field provides the stable identifier
-  that links the receipt to the request across the audit trail.
+- **Length:** 1 to 128 characters, as in the request (§3.1.1).
+- **Constraints:** In the receipt of an AssetTransferRequest, echoed from the request. MUST
+  match exactly — byte-for-byte string comparison. This field provides the stable
+  identifier that links the receipt to the request across the audit trail. In the receipt
+  of an AssetTransferReversal, the new reference of the reversal, which MUST differ from
+  the one of the transfer that it reverses (§3.3.2): `correlation_id`, or
+  `original_request_id`, links that receipt to the reversal.
 
 ##### `provider_reference`
 
@@ -935,13 +1006,18 @@ every field is REQUIRED.
 
 - **Type:** string (canonical decimal, same grammar and scale rules as the request `amount`, §3.1.1)
 - **REQUIRED.**
-- **Constraints:** The actual amount processed by the provider. In the common case,
-  this equals the requested amount. It MAY differ from the requested amount in cases
-  of partial execution — for example, when the provider can only fulfil part of the
-  request due to insufficient balance or regulatory limits. When `amount` differs from
-  the requested amount, the receipt's `metadata` field SHOULD include a
-  `partial_execution_reason` string explaining the discrepancy. Implementations SHOULD
-  alert the requesting agent when the receipt amount differs from the request amount.
+- **Constraints:** In a `"completed"` receipt, the amount that the provider actually
+  processed. In the common case, this equals the requested amount. It MAY differ from
+  the requested amount in cases of partial execution — for example, when the provider
+  can only fulfil part of the request due to insufficient balance or regulatory limits.
+  When `amount` differs from the requested amount, the receipt's `metadata` field SHOULD
+  include a `partial_execution_reason` string explaining the discrepancy.
+  Implementations SHOULD alert the requesting agent when the receipt amount differs from
+  the request amount. In a receipt of any other status, `amount` is the amount that the
+  agent submitted to the provider — the requested amount, or for a reversal the amount
+  whose reversal was requested (§3.3.2).
+  The audit record of the stage keeps the requested amount in `amount`, and has
+  `actual_amount` only when the stage is completed (§6.1.1).
 
 ##### `currency_or_unit`
 
@@ -955,11 +1031,15 @@ every field is REQUIRED.
 - **Format:** RFC 3339 date-time with mandatory millisecond precision and UTC timezone
   designator.
 - **REQUIRED.**
-- **Constraints:** The timestamp when the transfer was initiated at the payment provider.
-  This is the provider's timestamp, not the ARSIA message timestamp. It records when
-  the provider began processing the transfer. For MiFID II audit purposes (§6.1), this
-  is the transaction timestamp — the moment at which the firm's order was transmitted
-  to the execution venue.
+- **Constraints:** The instant at which the agent submitted the operation to the
+  payment provider: the transfer, or the reversal that the receipt reports. It is not
+  the ARSIA message timestamp. Every receipt has one, because a receipt reports an
+  operation that was submitted (Error or receipt, above). The agent MUST NOT invent it,
+  and MUST NOT take it from another operation: each reversal has its own, later than the
+  completion of the transfer that it reverses, and the receipts of one escrow keep the
+  instant at which the escrowed transfer was submitted. For MiFID II audit purposes
+  (§6.1), this is the transaction timestamp — the moment at which the firm's order was
+  transmitted to the execution venue.
 
 ##### `settled_at`
 
@@ -968,10 +1048,13 @@ every field is REQUIRED.
   designator.
 - **OPTIONAL.**
 - **Constraints:** The timestamp when the transfer was settled — when the value was
-  definitively credited to the `to_agent`'s account at the provider. This field is
-  NULL (absent) when `status` is `"pending"` or `"escrowed"` because settlement has
-  not yet occurred. For `status: "completed"`, this field SHOULD be present. For
-  `status: "failed"`, this field MUST be absent (a failed transfer was not settled).
+  definitively credited to the `to_agent`'s account at the provider — as the provider
+  states it. This field is NULL (absent) when `status` is `"pending"` or `"escrowed"`
+  because no settlement has been confirmed. For `status: "completed"`, this field SHOULD be
+  present. When the provider does not state the instant, the agent omits the field: it MUST
+  NOT give in its place the instant at which it received the confirmation, which can be
+  much later. For `status: "failed"`, this field MUST be absent (a failed transfer was not
+  settled).
 
 ##### `failure_reason`
 
@@ -984,9 +1067,12 @@ every field is REQUIRED.
   It SHOULD be specific enough for an operator to diagnose the failure without
   consulting the provider's logs. Examples:
   - `"Insufficient funds in payer account"`
-  - `"Provider timeout — SEPA Credit Transfer endpoint unreachable after 30s"`
-  - `"Compliance rejection — data residency constraint violated"`
+  - `"Payee account closed — reported by the provider"`
   - `"Invalid payee agent — agent:contoso.treasury not found in provider registry"`
+
+  It states the reason that the provider confirmed, or that of an escrow return. A
+  timeout or a lost answer is not a reason: the outcome is then undetermined (Undetermined
+  outcome, above).
 
 ##### `status_url`
 
@@ -1020,11 +1106,15 @@ every field is REQUIRED.
   provides a direct link from the receipt message to the audit storage, enabling auditors
   to retrieve the full audit record without searching by payment_reference or date range.
 
-  **One record for each receipt.** Two receipts of one transfer report two stages and MUST
-  reference two records. A receipt that is delivered again keeps its `audit_id`, and the
-  agent MUST NOT write another record for it. The receipt is the same when the message is
-  the same, or when a later message repeats its `idempotency.key` (Subsequent-receipt
-  delivery, above). Keys are compared exactly and within their scope (ARSIA-Core.md §10.1).
+  **One record for each receipt.** Two receipts of one transfer report two stages and
+  MUST reference two records. The agent assigns the `audit_id` of a receipt once, when
+  it issues it. A receipt that is delivered again keeps its `audit_id`, and the agent
+  MUST NOT write another record for it. The receipt is the same when the message is the
+  same, or when a later message repeats its `idempotency.key` (Subsequent-receipt
+  delivery, above). That key has the `audit_id`, so two receipts of one transfer never
+  share a key, also when both have the same status, as those of the creation and of the
+  dispute of an escrow. Keys are compared exactly and within their scope (ARSIA-Core.md
+  §10.1).
 
   **Links between the records of a transfer.** Every record has a `record_id` of its own,
   also when two records document the same message. `original_audit_id` references a record
@@ -1087,6 +1177,9 @@ transfer:
 
 #### 3.2.3 Failed Transfer Receipt Example
 
+The provider rejected the submitted transfer and stated its reason, so the outcome is
+determined:
+
 <!-- example: arsia-message.schema.json -->
 ```json
 {
@@ -1112,7 +1205,8 @@ transfer:
       "amount": "1500.00",
       "currency_or_unit": "EUR",
       "initiated_at": "2026-03-24T14:30:05.123Z",
-      "failure_reason": "Provider timeout — SEPA Credit Transfer endpoint unreachable after 30s. Provider: agent:europa.payments.sepa. HTTP status: 504.",
+      "provider_reference": "SEPA-UETR-2026-03-24-fedcba21",
+      "failure_reason": "Insufficient funds in payer account — rejected by the provider (ISO 20022 AM04). Provider: agent:europa.payments.sepa.",
       "audit_id": "e5f6a7b8-9012-4ef0-a345-678901234567"
     }
   }
@@ -1149,7 +1243,7 @@ that the chain of events from original transfer through reversal is fully tracea
 - **Constraints:** The `payment_reference` of the original AssetTransferRequest that
   this reversal targets. The receiving agent MUST locate the original transfer using
   this reference and verify that the transfer exists, is in status `"completed"`, and
-  is within the reversal window. If the original transfer cannot be found, the agent
+  is within the reversal window (§3.3.2). If the original transfer cannot be found, the agent
   MUST respond with error code `not_found` (ARSIA-Core.md §11.2) with description
   `"Original transfer not found for payment_reference: {reference}"`.
 
@@ -1180,22 +1274,24 @@ that the chain of events from original transfer through reversal is fully tracea
 
 - **Type:** string (canonical decimal, same grammar and scale rules as `amount`, §3.1.1; always positive — the reversal direction is expressed by the operation, never by a sign)
 - **OPTIONAL.**
-- **Constraints:** The amount to reverse. When present and less than the original
-  transfer's `amount`, this is a partial reversal. When present and equal to the
-  original amount, this is a full reversal. The `reversal_amount` MUST NOT exceed the
-  original transfer's `amount`. If `reversal_amount` exceeds the original amount, the
-  agent MUST respond with error code `invalid_request` with description
-  `"reversal_amount exceeds original transfer amount"`. When absent, the reversal
-  defaults to a full reversal of the original amount.
+- **Constraints:** The amount to reverse. The original amount of a reversal is the one that
+  the provider processed: the `amount` of the `"completed"` receipt of the transfer, which
+  after a partial execution is less than the requested one (§3.2.1). When `reversal_amount`
+  is present and less than the original amount, this is a partial reversal. When present and
+  equal to the original amount, this is a full reversal. The `reversal_amount` MUST NOT
+  exceed the original amount. If it does, the agent MUST respond with error code
+  `invalid_request` with description `"reversal_amount exceeds original transfer amount"`.
+  When absent, the reversal defaults to a full reversal of the original amount. The other
+  reversals of the same transfer limit it further (§3.3.2, Reversible balance).
 
 #### 3.3.2 Reversal Constraints
 
 Reversals are subject to time-based constraints that reflect the practical limits of
 payment reversal in regulated financial systems.
 
-**Full reversal window.** A full reversal (reversal of the entire original amount) is
-only allowed within a provider-defined window. The RECOMMENDED default is T+1 — one
-calendar day from the `settled_at` timestamp of the original transfer receipt. The
+**Full reversal window.** A full reversal (reversal of the entire original amount,
+§3.3.1) is only allowed within a provider-defined window. The RECOMMENDED default is T+1
+— one calendar day from the `settled_at` timestamp of the original transfer receipt. The
 provider MAY define a shorter or longer window.
 
 **Partial reversal window.** A partial reversal (reversal of less than the original
@@ -1226,24 +1322,95 @@ window has expired, the receiving agent MUST respond with error code `conflict`
 }
 ```
 
-**Multiple reversals.** Multiple partial reversals of the same original transfer are
-permitted, provided that the cumulative reversed amount does not exceed the original
-transfer amount. The receiving agent MUST track cumulative reversals per
-`payment_reference` and reject any reversal that would cause the total reversed amount
-to exceed the original. A full reversal MUST NOT be issued if any partial reversal has
-already been processed — the remaining unreversed amount is the maximum that can be
-reversed.
+**Window of a transfer without `settled_at`.** The windows run from the settlement of the
+original transfer. When its receipt has no `settled_at` (§3.2.1), the agent MUST NOT count
+them from another instant: not from `initiated_at`, the `processed_at` of a record, the
+`ts` of a message or the instant at which it received the provider's confirmation. Before
+it submits the reversal, it MUST establish with the provider, whose information is
+authoritative, that the reversal is within the window:
 
-**Reversal receipt.** The response to an AssetTransferReversal is a standard
+- when it cannot ask the provider for the moment, the agent MUST refuse the reversal with
+  `service_unavailable` (ARSIA-Core.md §11.2), and submits nothing;
+- when a condition of the transfer that will not change keeps the provider from
+  establishing it, the agent MUST refuse the reversal with `conflict`, without
+  `reversal_window_exceeded`: it does not state that the window expired;
+- when the provider establishes that the window expired, the agent answers as for an
+  expired window, above.
+
+`reversal_window_exceeded` is only for an expiry that was established, from `settled_at` or
+by the provider. The details have `settled_at` and `window_expired_at` only when the agent
+knows the instant of the settlement.
+
+**Reversible balance.** Multiple partial reversals of the same original transfer are
+permitted within its reversible balance. The receiving agent MUST track it per
+`payment_reference` of the original transfer. It is the original amount — the one that the
+provider processed, not the one that was requested (§3.3.1 `reversal_amount`) — less:
+
+- for each completed reversal, the amount actually reversed, which its receipt states;
+- for each reversal whose outcome is not determined, the amount whose reversal was
+  requested, which stays reserved.
+
+Before it submits a reversal to the provider, the agent MUST verify that its amount fits in
+the reversible balance and reserve it, in one atomic step: two concurrent reversals that fit
+one by one and not together MUST NOT both be submitted. A repetition of the same reversal
+(ARSIA-Core.md §10.3) reserves nothing more. The provider's confirmation ends the
+reservation: a completed reversal counts with the amount actually reversed, and a failed one
+releases the amount. A reversal that the agent did not submit releases it too.
+
+The agent MUST refuse a reversal that does not fit, before submitting it. The code is the
+one of the first of these cases that applies:
+
+1. a full reversal when a partial reversal of the transfer has been processed or is
+   undetermined: a full reversal MUST NOT be issued then, and is refused with `conflict`,
+   whatever is left of the original amount;
+2. an amount that exceeds what the completed reversals leave of the original amount:
+   `invalid_request`. Another full reversal after a completed full reversal falls under
+   this case because the original amount exceeds the remaining reversible balance;
+3. an amount that fits in what the completed reversals leave: it is refused with `conflict`
+   when only a reservation keeps it from fitting, because that amount can still be released.
+
+A partial reversal is one whose `reversal_amount` is less than the original amount
+(§3.3.1), whatever the provider then reversed of it. A repetition of a reversal with its
+idempotency key is not another reversal: ARSIA-Core.md §10.3 applies to it, and none of
+these cases. The reversible balance is the maximum that can be reversed.
+
+**Reversal receipt.** The receipt of an AssetTransferReversal is a standard
 AssetTransferReceipt (§3.2) with the following characteristics:
 
-- `correlation_id`: MUST equal the `id` of the AssetTransferReversal message.
-- `status`: `"completed"` if the reversal succeeded, `"failed"` if it did not.
-- `payment_reference`: A NEW payment reference for the reversal, distinct from the
-  original. The RECOMMENDED format is `"{original_reference}-REV-{sequence}"` (e.g.,
-  `"acme-2026-00042-REV-1"`).
-- `amount`: The amount actually reversed.
+- `correlation_id`: when the receipt is the direct response, MUST equal the `id` of the
+  AssetTransferReversal message. A receipt delivered later carries that `id` in
+  `payload.args.original_request_id` (§3.2.1).
+- `status`: `"completed"` if the provider confirmed the reversal, `"failed"` if it
+  confirmed that the reversal was not executed. A reversal receipt is never
+  `"pending"` or `"escrowed"`.
+- `payment_reference`: A NEW payment reference for the reversal, which the agent assigns
+  once. It is REQUIRED, and a valid one: 1 to 128 characters and unique, as that of a
+  transfer (§3.1.1). It MUST differ from the original, compared character by character. The
+  RECOMMENDED format is `"{original_reference}-REV-{sequence}"` (e.g.,
+  `"acme-2026-00042-REV-1"`). When that would have more than 128 characters, the agent
+  uses another format, whose reference is valid, unique and different from the original
+  in the same way. The agent MUST NOT give a reversal the reference that another reversal
+  of the same transfer has had, whatever the outcome of that one, also after the agent
+  restarts. The reference of a reversal stays the same for the whole operation: while the
+  agent reconciles it, in every delivery of its receipt, in what the status URL returns
+  and in the response that a repetition receives.
+- `amount`: When completed, the amount actually reversed. When failed, the amount whose
+  reversal was requested: the `reversal_amount`, or the original amount (§3.3.1) for a
+  full reversal.
+- `initiated_at`: the instant at which the agent submitted the reversal to the
+  provider, later than the completion of the original transfer.
 - `audit_id`: A NEW audit_id referencing the reversal audit record.
+
+**Undetermined reversal.** While the outcome of a reversal is undetermined (§3.2.1,
+Undetermined outcome), the agent answers the AssetTransferReversal with the
+acknowledgment of the asynchronous pattern: over HTTP, 202 with `Location`; over a
+transport without HTTP status semantics, a `response` whose `payload.result` has
+`status` `"accepted"` and `status_url` (ARSIA-Core.md §8.1; ARSIA-Actions.md §4.3
+item 1). Once the provider confirms the outcome, the reversal receipt is the terminal
+envelope that the status URL returns, and the agent also delivers it by the
+subsequent-receipt delivery of §3.2.1. Both are the same signed message, and its
+transition is applied once. A repetition of the reversal meanwhile receives `conflict`
+(ARSIA-Core.md §10.3), and its amount stays reserved (Reversible balance, above).
 
 The reversal audit record is the `asset_transfer` record of the AssetTransferReversal
 request; its `payload_type` is `"arsiaprotocol.assets/transfer-reversal"`
@@ -1496,7 +1663,8 @@ the completed receipt only after the provider confirms the release.
    payment provider to credit `to_agent`'s account.
 2. A new AssetTransferReceipt is generated with `status: "completed"`, replacing the
    original `"escrowed"` receipt.
-3. The `settled_at` field in the new receipt records the timestamp of the release.
+3. The `settled_at` field in the new receipt records the timestamp of the release, as the
+   provider states it; it is absent when the provider does not state it (§3.2.1).
 4. An escrow release audit event is generated (§4.3).
 
 #### 4.2.2 ESCROWED → RETURNED
@@ -1641,12 +1809,20 @@ The cancellation message's `payload.args` MUST include:
 
 - `payment_reference`: The `payment_reference` of the escrowed transfer.
 
-**Result.** Upon receiving a valid cancellation:
+**Reservation of the return.** Before instructing the provider, the holder MUST
+reserve the return as the escrow's financial operation, in one decision that finds the
+escrow in the state that the cancellation requires and no financial operation reserved
+for it (§4.2.2). While its outcome is uncertain, the holder MUST reconcile that same
+return. A repeated cancellation, a release, a timeout or a retry after the provider's
+answer was lost MUST NOT cause a second financial effect.
+
+**Result.** Upon receiving a valid cancellation, once the return is reserved:
 
 1. The escrowed value is returned to `from_agent`. The escrow holder instructs the
    payment provider to reverse the debit from `from_agent`'s account.
-2. A new AssetTransferReceipt is generated with `status: "failed"` and
-   `failure_reason: "Escrow cancelled by sender"`.
+2. When the provider has confirmed the return, a new AssetTransferReceipt is generated
+   with `status: "failed"` and `failure_reason: "Escrow cancelled by sender"`. The
+   receipt MUST NOT be issued before the return is confirmed.
 3. An `escrow_returned` audit event is generated (§4.3.3) with an additional
    `cancellation_reason` field.
 4. The escrow transitions to the `RETURNED` terminal state.
@@ -2157,6 +2333,9 @@ and of its reversals (§3.3.2) included.
 A MiFID II audit record has the base fields of ARSIA-State.md §7.1 and the members below. Any other
 `asset_transfer` record MAY carry them, under the same rules of absence.
 
+In the Source column, references to receipt fields under `payload.result` apply to direct responses. For
+subsequent receipts delivered as new requests under §3.2.1, the corresponding fields are under `payload.args`.
+
 | Member                        | Type     | Presence                                    | Description                                               | Source |
 |-------------------------------|----------|---------------------------------------------|-----------------------------------------------------------|--------|
 | `record_id`                   | UUID v4  | REQUIRED                                    | Identifier of this record: the `audit_id` of the receipt that reports the stage (§3.2.1). | Generated |
@@ -2174,7 +2353,7 @@ A MiFID II audit record has the base fields of ARSIA-State.md §7.1 and the memb
 | `transfer_status`             | string   | REQUIRED when a receipt reports the stage; absent otherwise | `"pending"`, `"completed"`, `"failed"` or `"escrowed"` (§3.2.1). | Receipt `payload.result.status` |
 | `receipt_message_id`          | UUID v4  | OPTIONAL; absent without `transfer_status`  | The `id` of the receipt, when it is known as the record is written. | Receipt envelope `id` |
 | `error_message_id`            | UUID v4  | REQUIRED when the agent refused the request with an `error` (Refusal with an `error`, below); OPTIONAL when `human_oversight_status` is `"denied"` or `"expired"`; absent otherwise | The `id` of the `error` that answered the request in place of a receipt. | Error envelope `id` |
-| `initiated_at`                | RFC 3339 | REQUIRED with `transfer_status`; absent without it | When the transfer was initiated at the provider.   | Receipt `payload.result.initiated_at` |
+| `initiated_at`                | RFC 3339 | REQUIRED with `transfer_status`; absent without it | When the agent submitted the operation to the provider (§3.2.1). | Receipt `payload.result.initiated_at` |
 | `provider_reference`          | string   | OPTIONAL; absent without `transfer_status`  | The external provider's transaction ID. Present when the receipt has it. | Receipt `payload.result.provider_reference` |
 | `settled_at`                  | RFC 3339 | OPTIONAL; absent unless `transfer_status` is `"completed"` | When the transfer was settled. Present when the receipt has it, as §3.2.1 recommends for a completed transfer. | Receipt `payload.result.settled_at` |
 | `failure_reason`              | string   | REQUIRED when `transfer_status` is `"failed"`; absent otherwise | The reason for the failure.          | Receipt `payload.result.failure_reason` |
@@ -2215,8 +2394,9 @@ exist. ARSIA-Actions.md §3.5 documents the oversight flow in any case. A reques
 agent rejects while it validates the message (ARSIA-Core.md §5.2) is not a transfer, and
 ARSIA-State.md §7.1 states its record.
 
-**Refusal with an `error`.** A valid request that the agent then refuses with an `error`,
-and not with a `"failed"` receipt, is a transfer, and its MiFID II audit record MUST have
+**Refusal with an `error`.** A valid request that the agent then refuses with an `error`
+before submitting it to the provider (§3.2.1, Error or receipt), and not with a
+`"failed"` receipt, is a transfer, and its MiFID II audit record MUST have
 `error_message_id`. After an approval, this member tells a transfer that was refused from
 one that waits for its execution. A record with `human_oversight_status` `"approved"`,
 without `transfer_status` and without `error_message_id`, states that the transfer had
@@ -2817,6 +2997,8 @@ completion.
 4. The `release_trigger` is `"com.example.delivery/confirmed"`.
 5. The `release_agent` is Agent D's agent-id.
 6. `timeout_at` is set to 60 seconds from now (sufficient time for the test).
+7. The payment provider of Agent B (or its test stub) states the instant of the settlement
+   when it confirms the release.
 
 **Action:**
 
@@ -2846,8 +3028,12 @@ Phase 1-2:
 3. An escrow creation audit event is generated with `sub_type: "escrow_created"`.
 
 Phase 3:
-4. Agent B generates a new AssetTransferReceipt with `status: "completed"`.
-5. `payload.result.settled_at` is a valid RFC 3339 timestamp.
+4. Agent B generates a new AssetTransferReceipt with `status: "completed"`. It is a
+   subsequent receipt, delivered as a new `request` (§3.2.1): its fields are in
+   `payload.args`.
+5. `payload.args.settled_at` is the instant that the provider stated (precondition 7),
+   a valid RFC 3339 timestamp. With a provider that does not state it, the field is absent
+   (§3.2.1 `settled_at`).
 6. An escrow release audit event is generated with `sub_type: "escrow_released"`.
 7. The `original_audit_id` in the release audit event matches the creation `audit_id`.
 
@@ -2878,8 +3064,10 @@ Phase 2: No release trigger message is sent. The test waits for the timeout to e
 2. The timeout check executes within 60 seconds of `timeout_at` (§4.2.2). No message
    for the escrow is pending in this test, so Agent B starts the return; once the
    provider has confirmed it:
-   - Agent B generates a new AssetTransferReceipt with `status: "failed"`.
-   - `payload.result.failure_reason` is `"Escrow timeout — funds returned to sender"`.
+   - Agent B generates a new AssetTransferReceipt. It is a subsequent receipt, delivered
+     as a new `request` (§3.2.1): its fields are in `payload.args`.
+   - `payload.args.status` is `"failed"`.
+   - `payload.args.failure_reason` is `"Escrow timeout — funds returned to sender"`.
 3. An escrow timeout audit event is generated with `sub_type: "escrow_returned"`.
 4. The funds are returned to `from_agent` (verified through the provider or audit
    trail).
@@ -2975,39 +3163,59 @@ is retained and queryable.
 
 **Test ID:** `ASSETS-08`
 
-**Description.** Verifies that when a payment provider is unreachable during a financial
-operation, a DORA incident event is generated alongside the failed transfer receipt.
+**Description.** Verifies that an infrastructure failure of the payment provider is
+answered by what the agent knows of the transfer — an `error` when nothing was
+submitted, a `"pending"` receipt when the outcome is undetermined, never a `"failed"`
+receipt (§3.2.1) — and that an ICT incident candidate event is generated exactly when
+the failure meets the agent's incident-candidate criteria (§6.2.2).
 
 **Preconditions:**
 
 1. Agent A has the `arsiaprotocol.assets.transfer.initiate` capability.
-2. Agent B is a transfer processing agent.
-3. The payment provider is configured to simulate a network failure (unreachable,
-   timeout after configured duration).
-4. Agent B is configured with a DORA reporting agent (`agent:test.dora-reporter`).
+2. Agent B is a transfer processing agent, configured with a DORA reporting agent
+   (`agent:test.dora-reporter`).
+3. Agent B's incident-candidate criteria (§6.2.2) are configured so that a failure of
+   the provider that persists after the configured retries (ARSIA-Core.md §11.3) is a
+   candidate, and a failure that succeeds on retry is not.
+4. The payment provider is configured to simulate, in each case below, the failure
+   that the case names.
 
-**Action:**
-
-Agent A sends an AssetTransferRequest to Agent B with a valid currency transfer. The
-payment provider call times out (simulated infrastructure failure).
+**Action.** In each case, Agent A sends an AssetTransferRequest to Agent B with a valid
+currency transfer, with a new `payment_reference` and `idempotency.key`.
 
 **Expected Result:**
 
-1. Agent B responds with an AssetTransferReceipt with:
-   - `status`: `"failed"`
-   - `failure_reason`: Contains a reference to the provider timeout.
-2. Agent B ALSO generates a DORA incident event (intent: `"event"`) with:
-   - `payload.type`: `"arsiaprotocol.ict/incident"`
-   - `payload.data.incident_type`: `"provider_unavailable"`
-   - `payload.data.affected_service`: The payment provider's agent-id.
-   - `payload.data.started_at`: A valid RFC 3339 timestamp.
-   - `payload.data.severity`: A valid severity value (`"low"`, `"medium"`, `"high"`,
-     or `"critical"`).
-   - `payload.data.original_payment_reference`: Matches the transfer's
-     `payment_reference`.
-3. The DORA incident event is routed to the configured DORA reporting agent.
-4. The DORA incident event is logged in the audit trail with
-   `event_type: "ict_incident"`.
+1. *Unreachable before submission.* The provider refuses every connection, through the
+   configured retries, and no request reaches it. Agent B responds with an `error`
+   with code `service_unavailable` and sends no receipt. Its audit record of the
+   transfer has the stage "Refused with an `error`" (§6.1.1). The failure is a network
+   failure (§6.2.1) that meets the criteria: Agent B generates an ICT incident candidate
+   event with `payload.data.incident_type` `"network_failure"`.
+2. *Undetermined after submission.* The request reaches the provider, which does not
+   answer within the timeout on any retry of the same operation. Agent B responds with
+   an AssetTransferReceipt with `status` `"pending"` (§3.2.1, Undetermined outcome),
+   whose `initiated_at` is the instant at which it submitted the transfer, and sends no
+   `"failed"` receipt. A repetition of the request with the same `idempotency.key`
+   receives `conflict` and is not submitted again. The failure is a provider timeout
+   (§6.2.1) that meets the criteria: Agent B generates an ICT incident candidate event
+   with `payload.data.incident_type` `"provider_unavailable"`. When the provider then
+   confirms the outcome, Agent B delivers the receipt that reports it.
+3. *Transient.* The provider does not answer the first attempt and confirms the
+   execution when Agent B reconciles the same operation, within the configured
+   retries. Agent B sends the `"completed"` receipt and generates no ICT incident
+   candidate event.
+
+In cases 1 and 2 the event (intent `"event"`) has:
+
+- `payload.type`: `"arsiaprotocol.ict/incident"`
+- `payload.data.affected_service`: The payment provider's agent-id.
+- `payload.data.started_at`: A valid RFC 3339 timestamp.
+- `payload.data.severity`: A valid severity value (`"low"`, `"medium"`, `"high"`, or
+  `"critical"`).
+- `payload.data.original_payment_reference`: Matches the transfer's `payment_reference`.
+
+It is routed to the configured DORA reporting agent and logged in the audit trail with
+`event_type: "ict_incident"`.
 
 ### Test ASSETS-09: Subsequent Receipt Retrieved from the Status URL
 

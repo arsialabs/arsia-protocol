@@ -159,7 +159,7 @@ catalog edition via the new discovery field `iso4217_edition`.
   Assets-specific `payload.result` shape and `rejected`/`timeout` values are gone.
 - Subsequent receipts (pending→completed/failed; escrow outcomes) are delivered
   as new `request` messages with payload `arsiaprotocol.assets/transfer-receipt`
-  and idempotency `receipt:{payment_reference}:{status}` (Assets §3.2.1).
+  and idempotency `receipt:{audit_id}` (Assets §3.2.1; §21 below).
 - MiFID audit records are immutable: `updated_at` removed; corrections append. They are no longer a
   separate record (§20).
 - The DORA incident event is renamed `ict_incident`
@@ -800,7 +800,94 @@ catalog edition via the new discovery field `iso4217_edition`.
   were never returned by the endpoint. Keep them until the end of their retention of 1827 days.
   They are not converted.
 
-## 21. What did NOT change
+## 21. Receipts of a transfer (BREAKING behaviour)
+
+- **What changes (Assets §3.2.1).** A receipt reports a transfer that the agent submitted to the
+  provider. A request that you do not submit gets an `error`, never a receipt, with the code of
+  Core §11.2 for the condition, such as `service_unavailable` for a provider that you could not
+  reach. Two cases stay apart in the audit trail:
+  - a message that you reject while you validate it (Core §5.2) is not a transfer: its records are
+    those of State §7.1, and it has no `asset_transfer` record;
+  - a valid transfer that you refuse before submitting it — for a capability, a policy, a
+    compliance rule, a limit of your own, its state, or a provider that you could not reach before
+    sending anything — has the record of the refusal of Assets §6.1.1, with `error_message_id`.
+- **`failed` means a confirmed failure.** Send `failed` only when the provider confirms that the
+  transfer it received was rejected or could not be executed, or when an escrow holder returns
+  the value. `failure_reason` states the provider's reason. A timeout is not a reason.
+- **Undetermined outcomes.** After a timeout, a lost answer or an interruption, you do not know
+  whether the provider executed the transfer. Do not send `failed`, and do not submit the
+  transfer again: keep the idempotency reservation (Core §10.2) and reconcile the same operation
+  with the provider. If you have not answered yet, answer asynchronously: a `pending` receipt for
+  a transfer, and the `accepted` acknowledgment with a status URL (Actions §4.3) for an escrow
+  creation or a reversal, whose receipts are never `pending`. A repetition of the request gets
+  `conflict` meanwhile (Core §10.3). Once the provider confirms the outcome, deliver its receipt
+  as a subsequent receipt; a `completed` or `failed` receipt is then the response that a
+  repetition receives. A provider that you cannot reach while you reconcile confirms nothing, and
+  an outcome that it confirms again gets no other receipt and no other record.
+- **`pending`.** It states that you have not confirmed the outcome yet, not that the transfer has
+  not settled: after a timeout the provider may already have executed it.
+- **The key of a subsequent receipt.** Its `idempotency.key` is `receipt:{audit_id}`, with the
+  `audit_id` of the receipt. Earlier revisions of this draft had
+  `receipt:{payment_reference}:{status}`: two receipts of one transfer with the same status, as
+  those of the creation and of the dispute of an escrow, shared a key, so the second was taken for
+  a delivery of the first; and a long `payment_reference` made the key exceed the 128 characters of
+  Core §4.3.2. Assign the `audit_id` once, when you issue the receipt, and keep it and the key in
+  every delivery. A requester that computed the key from the reference and the status has to stop.
+- **The status URL.** It answers 202 until the transfer ends, also after an `escrowed` receipt, and
+  then 200 with the receipt that ended it: the same signed message that you deliver. It never
+  returns a `pending` or an `escrowed` receipt.
+- **Requesters.** A `pending` receipt, or the acknowledgment, does not end the transfer. Do not
+  send the transfer again under a new `idempotency.key` to find out what happened: wait for the
+  subsequent receipt, or retrieve it from the status URL. A `pending` or an `escrowed` receipt
+  that could not be delivered cannot be retrieved: the status URL answers 202 while the transfer
+  is in course, and then returns the receipt that ends it. Its absence is not a failure, and is no
+  reason to submit the transfer as a new one.
+- **`initiated_at`.** It is the instant at which you submitted the operation to the provider: the
+  transfer, or the reversal. Do not invent it and do not copy it from another operation. A
+  reversal has its own, later than the completion of the transfer that it reverses; the receipts
+  of one escrow keep the instant of the escrowed transfer.
+- **`amount`.** In a `completed` receipt, the amount processed. In any other receipt, the amount
+  that you submitted; for a failed reversal, the amount whose reversal was requested. The record
+  keeps the requested amount and has `actual_amount` only when the stage is completed.
+- **`settled_at`.** It is the instant of the settlement that the provider states. When the
+  provider does not state it, omit it. Do not write the instant at which you received the
+  confirmation.
+- **Escrow.** The first receipt of an escrow is `escrowed`, or `failed` when the provider confirms
+  that the value could not be held. Reserve the return of a cancellation before you instruct the
+  provider, reconcile it while its outcome is uncertain, and issue its `failed` receipt only after
+  the provider confirms the return (Assets §4.2.4).
+- **The reversible balance (Assets §3.3.1, §3.3.2).** What can be reversed is the amount that the
+  provider processed, not the one that was requested: after a partial execution it is lower, and a
+  reversal without `reversal_amount` reverses that amount. Subtract the amount actually reversed of
+  each completed reversal, and the requested amount of each one whose outcome is undetermined.
+  Verify and reserve in one atomic step before you submit a reversal, so that two concurrent ones
+  cannot exceed the balance together; a repetition of the same reversal reserves nothing more. A
+  failed reversal releases its amount. Refuse what does not fit with the code of the first case
+  that applies: `conflict` for a full reversal when a partial one was processed or is
+  undetermined; `invalid_request` for an amount that exceeds what the completed reversals leave,
+  which includes another full reversal after a completed full reversal; `conflict` when only a
+  reservation keeps it from fitting. A repetition with the same idempotency key is not another
+  reversal (Core §10.3).
+- **The reference of a reversal receipt.** It is a new `payment_reference`, of 1 to 128 characters
+  and different from that of the transfer. A requester verifies both when it reads the receipt
+  (Assets §3.2.1, §3.3.2). `{original_reference}-REV-{sequence}` can exceed the 128 characters: use
+  another form then. Never give a reversal the reference that another reversal of the same
+  transfer has had, a failed one included, also after a restart. Keep the reference of a reversal
+  in every delivery of its receipt, at the status URL and in the response to a repetition.
+- **The window of a reversal without `settled_at` (Assets §3.3.2).** The windows run from the
+  settlement of the transfer. When its receipt has no `settled_at`, do not count them from
+  `initiated_at`, from `processed_at`, from the `ts` of a message or from the instant of the
+  confirmation: ask the provider. Refuse with `service_unavailable` when you cannot ask it for the
+  moment, and with `conflict`, without `reversal_window_exceeded`, when a condition that will not
+  change keeps it from establishing it. `reversal_window_exceeded` is for an expiry that was
+  established; `settled_at` and `window_expired_at` are in the details only when you know the
+  instant of the settlement.
+- **ICT incidents.** The classification of Assets §6.2.1 follows the cause of the failure and does
+  not change. An incident candidate (§6.2.2) is generated when the agent's criteria are met, whatever
+  the receipt or the `error` that answers the transfer; a timeout that succeeds on retry need not
+  be one. ASSETS-08 states the three cases.
+
+## 22. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary
