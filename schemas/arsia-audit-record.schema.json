@@ -313,7 +313,7 @@
           "$ref": "arsia-common.schema.json#/$defs/rfc3339-ms-utc"
         }
       ],
-      "description": "When the transfer was initiated at the provider, as the receipt states it. Absent without transfer_status. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
+      "description": "When the agent submitted the operation — the transfer, or the reversal — to the provider, as the receipt states it (ARSIA-Assets.md §3.2.1). Absent without transfer_status. Present only on asset_transfer records. Per ARSIA-Assets.md §6.1.1."
     },
     "settled_at": {
       "allOf": [

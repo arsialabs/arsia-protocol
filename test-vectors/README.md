@@ -1,7 +1,7 @@
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Test Vectors
 
-1329 test vectors (537 schema-valid, 354 expected-invalid, 415 runtime-only, 23 raw parse vectors — validator classification) for
+1350 test vectors (537 schema-valid, 358 expected-invalid, 432 runtime-only, 23 raw parse vectors — validator classification) for
 validating ARSIA Protocol implementations. Vectors with a `crypto` block use real Ed25519,
 ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures, and declare the expected
 verification outcome (`crypto.expect_signature`). Signatures outside a crypto block verify with the
@@ -12,7 +12,7 @@ catalog key of their `kid` unless the vector declares a signature negative (see
 
 | File | Description |
 |------|-------------|
-| [arsia-test-vectors.json](arsia-test-vectors.json) | 1329 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
+| [arsia-test-vectors.json](arsia-test-vectors.json) | 1350 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
 | [keypairs.json](keypairs.json) | 55 test signature keypairs: 50 Ed25519, 2 ES256 (P-256), 3 RSA, and one X25519 encryption keypair in `encryption_keypairs`, declared by `use`/`kty`/`crv` and never used for signing (NOT secrets — committed intentionally). Of the 55 signing keypairs, 17 are listed under `draft-02`, 35 were imported from Draft-01.1, and 3 are listed under `generated`. The `provenance` member gives the key IDs and SHA-256 digest for each group, including the separate `encryption` group. One of the generated keys, `agent:arsialabs.demo.arbitrator#key1`, signs the dispute notification ITV-746. `agent:acme.legacy-system#rsa1024` is an RSA key of 1024 bits, deliberately below the 2048-bit minimum of Core §5.1, for the key-size negative ITV-425 only. Derivations are stated in the file |
 
 ## Vector Formats
@@ -23,8 +23,8 @@ fields of every other format, both ways:
 
 | Format | Count | Description |
 |--------|-------|-------------|
-| `message-only` | 404 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
-| `schema-ref` | 898 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
+| `message-only` | 406 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
+| `schema-ref` | 917 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
 | `hybrid` | 4 | Full message validated against a named schema. Uses `schema_ref` + `message` + `expected` fields. |
 | `raw` | 23 | Exact received bytes, checked only by the Core §5.2 pipeline steps 2–4. Uses `raw_hex` + `expected_parse` fields. |
 
@@ -48,15 +48,15 @@ itself stops the tools.
 
 | Prefix | Category | Count |
 |--------|----------|-------|
-| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 854 |
-| `INV-` | Invalid (all specs) | 437 |
+| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 870 |
+| `INV-` | Invalid (all specs) | 442 |
 | `CTV-` | Core (envelope, intents, compliance, raw parsing) | 20 |
 | `STV-` | State (operations, audit records) | 7 |
 | `ATV-` | Assets (receipts, reversals, escrow) | 6 |
 | `ACTV-` | Actions (explainability, rollback) | 3 |
 | `RTV-` | Routing (broker relay) | 2 |
 
-Next available ID: **ITV-855** / **INV-438** / **CTV-21**
+Next available ID: **ITV-871** / **INV-443** / **CTV-21**
 
 ## Runtime-Only Vectors
 
@@ -74,13 +74,13 @@ holds, not that the vector's message is accepted (the vector may be invalid for 
 reason). `token_binding` and `attestation` scenarios state the
 presented token explicitly.
 
-415 vectors have `skip_schema: true` with a corresponding `skip_reason`.
+432 vectors have `skip_schema: true` with a corresponding `skip_reason`.
 These test runtime constraints (e.g. signature verification, temporal
 checks) that cannot be validated by JSON Schema alone. A skip exempts only the
 runtime expectation: every runtime-only vector is still validated structurally
 against its schema. The `skip_reason` of each one states the runtime rule and the
 section that defines it. `scripts/validate_vectors.py` does not evaluate the runtime
-expectation: an implementation exercises it. 330 of the 415 carry a scenario with an
+expectation: an implementation exercises it. 347 of the 432 carry a scenario with an
 `input` and an `expect` in `test_metadata` (below); 69 carry no `test_metadata`.
 
 ITV-337 illustrates the structure of an audit record. It carries the `message_id` of
@@ -197,13 +197,41 @@ A `transfer_records` scenario states which audit records an agent writes for one
 | `reversal` | The agent issues a receipt of the reversal in `message` |
 
 `receipt` gives the `id` of its message and its `result`, without `audit_id`, and, when the scenario
-depends on it, its `idempotency_key`. The same `id` or the same key again is another delivery of one
+depends on it, its `idempotency_key`, which is `receipt:` and the `audit_id` that the receipt gets. The same `id` or the same key again is another delivery of one
 receipt. `error` gives the `id` of the `error` message. An event whose `message` is an
 AssetTransferReversal concerns that reversal, and any other the transfer.
 
 `expect` gives the `conditions` of Assets §6.1 that hold, by their number; for each record the
 members that tell its stage, its links and its retention, where a member that is not listed is absent; and,
 in `audit_ids`, the `audit_id` of each receipt, in the order of their deliveries.
+
+A `transfer_outcome` scenario states what an agent answers about a transfer, an escrow creation or
+the reversals of a transfer, from what its provider answers (Assets §3.1.1, §3.2.1, §3.3; Core
+§8.1, §10.2, §10.3), and the records that it writes; `data` is one of them, complete. `input` has
+`request`, `operator_id` and `record_ids` as in a `transfer_records` scenario, and:
+
+| Member of `input` | Content |
+|---|---|
+| `prior` | Events of the transfer before the operation, as in a `transfer_records` scenario: the completed receipt of a transfer that a reversal names, and its earlier reversals, each with the `payment_reference` of its receipt |
+| `operation`, `operations` | The AssetTransferReversal that the steps concern, or several ones of the same transfer; without either, the operation is the request |
+| `refuse` | The code with which the agent refuses the operation before submitting it, when it does |
+| `window` | The days of the provider's windows for a full reversal (`full_days`) and for a partial one (`partial_days`), counted from the `settled_at` of the transfer (Assets §3.3.2); a scenario without it has no window |
+| `eligibility` | What the provider answers each time the agent asks it whether a reversal is within its window, which the agent does when the receipt of the transfer has no `settled_at`: `eligible`, `expired`, `unavailable` (it cannot be asked for the moment) or `undetermined` (a condition of the transfer that will not change keeps it from establishing it) |
+| `provider` | The provider's answers, one at each contact, in order: `unreachable` (nothing reached it), `lost` (its answer is lost, and the agent does not know what it did), or the outcome that it confirms — `completed` with the `amount` processed and, when the provider states it, the `settled_at`; `failed` with its `reason`; `escrowed`. An agent that asks no more leaves the last ones unused |
+| `steps` | What happens, in order, each at its `at`: `request`, the operation; `repeat`, the same request again, with the same idempotency key; `reconcile`, the agent asks the provider about the same operation; `deliver`, the agent delivers again, in a new message, the receipt that a new request delivered. With several `operations`, `of` gives the `id` of the one that the step concerns. `issues` gives the `id` of the message that the agent issues at that step, when it issues one |
+
+`expect.answers` gives the answer to each step: `error` with its `code` and, for a reversal outside
+its window, its `details`; `receipt` with its
+`status`, `payment_reference`, `amount`, `initiated_at`, `settled_at` and `failure_reason` when it
+has them, and its `delivery` — the direct `response`, a new `request` (the subsequent-receipt
+delivery), or the `stored` terminal response that a repetition receives; `acknowledgment`, the
+asynchronous answer of Actions §4.3 item 1; `conflict`; or `none`. A receipt delivered in a new
+request also has its `original_request_id`, its `capabilities` and its `idempotency_key`. The
+`payment_reference` of a reversal is in the form that Assets §3.3.2 recommends; another valid one,
+distinct from that of the transfer, conforms too. `expect.status_url` gives what the status URL of
+the operation answers after each step: 202, 200 with the receipt that ended it, or `null` when the
+operation was answered synchronously. `expect.submissions` gives the amount of each submission to
+the provider, in order. `records` and `audit_ids` are as in a `transfer_records` scenario.
 
 An `outbound_request` scenario states which requests may leave an implementation (Core §6.6,
 §8.4). It is the side of the requester. Unless an answer of the scenario says otherwise, each `GET` of a

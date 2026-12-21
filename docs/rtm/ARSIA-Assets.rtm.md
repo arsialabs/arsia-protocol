@@ -78,7 +78,7 @@
 | ASSETS-§3.1.1-29 | 3.1.1 | MUST | deployment | behavioural_positive | Transfer must be routed to the specified provider when provider field is present | — | — |
 | ASSETS-§3.1.1-30 | 3.1.1 | MUST | external | behavioural_positive | provider must be a licensed payment institution (PSD2 Art. 11) for currency transfers | — | — |
 | ASSETS-§3.1.1-31 | 3.1.1 | OPTIONAL | sdk | structural | escrow_conditions field is optional in AssetTransferRequest payload.args | arsia-asset-transfer-request, arsia-escrow-conditions | ITV-121 |
-| ASSETS-§3.1.1-32 | 3.1.1 | MUST | sdk | behavioural_positive | Initial receipt for escrowed transfer must have status: escrowed | — | ATV-03, ITV-120, ITV-352 |
+| ASSETS-§3.1.1-32 | 3.1.1 | MUST | sdk | behavioural_positive | The initial receipt of a transfer with escrow_conditions MUST have status escrowed, or failed when the provider confirms that the value could not be held; while the outcome of the creation is undetermined the agent answers with the acknowledgment, and the initial receipt follows the confirmation | — | ATV-03, ITV-120, ITV-352, ITV-860, ITV-861 |
 | ASSETS-§3.1.1-33 | 3.1.1 | REQUIRED | sdk | structural | idempotency_key field is required in AssetTransferRequest payload.args | arsia-asset-transfer-request | ITV-365 |
 | ASSETS-§3.1.1-34 | 3.1.1 | REQUIRED | sdk | structural | idempotency_key is required for all asset transfer requests regardless of asset type | arsia-asset-transfer-request | ITV-365 |
 | ASSETS-§3.1.1-35 | 3.1.1 | OPTIONAL | sdk | informational | Asset transfer idempotency is stricter than ARSIA-Core general idempotency (which is optional) | — | — |
@@ -97,10 +97,10 @@
 | ASSETS-§3.2.1-02 | 3.2.1 | OPTIONAL | sdk | structural | Only fields explicitly marked OPTIONAL may be omitted from receipt payload.result | arsia-asset-transfer-receipt | — |
 | ASSETS-§3.2.1-03 | 3.2.1 | REQUIRED | sdk | structural | All receipt payload.result fields are required unless explicitly marked OPTIONAL | arsia-asset-transfer-receipt | — |
 | ASSETS-§3.2.1-04 | 3.2.1 | REQUIRED | sdk | structural | status field is required in AssetTransferReceipt payload.result | arsia-asset-transfer-receipt | ATV-01, ATV-02, ATV-03, ITV-120, ITV-171, ITV-352 |
-| ASSETS-§3.2.1-05 | 3.2.1 | SHOULD | external | procedural | Pending receipt should be followed by a completed or failed receipt when provider reports outcome | — | — |
+| ASSETS-§3.2.1-05 | 3.2.1 | MUST | sdk | behavioural_positive | A pending receipt MUST be followed by a completed or failed receipt when the provider confirms the outcome, delivered as a subsequent receipt | — | ITV-856, ITV-857 |
 | ASSETS-§3.2.1-06 | 3.2.1 | MUST | sdk | structural | failure_reason field must be present when receipt status is failed | arsia-asset-transfer-receipt | ATV-02 |
 | ASSETS-§3.2.1-07 | 3.2.1 | REQUIRED | sdk | structural | payment_reference field is required in AssetTransferReceipt payload.result | arsia-asset-transfer-receipt | ATV-01, ITV-354 |
-| ASSETS-§3.2.1-08 | 3.2.1 | MUST | sdk | behavioural_positive | Receipt payment_reference must match the request's payment_reference byte-for-byte | — | ITV-354 |
+| ASSETS-§3.2.1-08 | 3.2.1 | MUST | sdk | behavioural_positive | The payment_reference of the receipt of a transfer must match the one of the request byte-for-byte | arsia-asset-transfer-receipt | ITV-354, INV-438 |
 | ASSETS-§3.2.1-09 | 3.2.1 | OPTIONAL | sdk | structural | provider_reference is optional; present when the payment provider has processed the request | arsia-asset-transfer-receipt | — |
 | ASSETS-§3.2.1-10 | 3.2.1 | REQUIRED | sdk | structural | amount field is required in AssetTransferReceipt payload.result | arsia-asset-transfer-receipt | ATV-01 |
 | ASSETS-§3.2.1-11 | 3.2.1 | MAY | sdk | structural | Receipt amount may differ from requested amount in cases of partial execution | arsia-asset-transfer-receipt | ITV-355 |
@@ -117,7 +117,7 @@
 | ASSETS-§3.2.1-22 | 3.2.1 | MUST | sdk | behavioural_negative | failure_reason must be absent when status is completed, pending, or escrowed | arsia-asset-transfer-receipt | ATV-03, ITV-120, ITV-171 |
 | ASSETS-§3.2.1-23 | 3.2.1 | SHOULD | sdk_enabled | behavioural_positive | failure_reason should enable operator diagnosis without consulting provider logs | — | — |
 | ASSETS-§3.2.1-24 | 3.2.1 | REQUIRED | sdk | structural | audit_id is required in AssetTransferReceipt payload.result: the record_id of the audit record of the stage that the receipt reports | arsia-asset-transfer-receipt | ATV-01 |
-| ASSETS-§3.2.1-25 | 3.2.1 | MUST | sdk | behavioural_positive | The requester must verify the signature of a subsequent receipt retrieved from the status URL and its binding to the transfer: from and to the processor and the requester, original_request_id equal to the id of the original request and payment_reference equal to that of the request | — | ITV-762, INV-305 |
+| ASSETS-§3.2.1-25 | 3.2.1 | MUST | sdk | behavioural_positive | The requester must verify the signature of a subsequent receipt retrieved from the status URL and its binding to the request: from and to the processor and the requester, original_request_id equal to the id of the request, and a valid payment_reference, the one of the request for a transfer and another one than that of the transfer for a reversal | — | ITV-762, INV-305, ITV-865, INV-442 |
 | ASSETS-§3.2.1-26 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | The requester must not reject a retrieved subsequent receipt only because its ts is outside the clock-skew tolerance or its expires_at has passed | — | ITV-762 |
 | ASSETS-§3.2.1-27 | 3.2.1 | OPTIONAL | sdk | structural | status_url is optional in AssetTransferReceipt payload.result: the status URL of a transfer that has not ended | arsia-asset-transfer-receipt | ITV-753 |
 | ASSETS-§3.2.1-28 | 3.2.1 | MUST | sdk | behavioural_positive | status_url must be present when status is pending or escrowed and the receipt answers the request over a transport without HTTP status semantics | arsia-asset-transfer-receipt | ITV-753 |
@@ -125,7 +125,21 @@
 | ASSETS-§3.2.1-30 | 3.2.1 | MUST | sdk | behavioural_positive | When the receipt is sent with a Location header, status_url and Location must be identical | — | — |
 | ASSETS-§3.2.1-31 | 3.2.1 | MUST | sdk | behavioural_positive | Two receipts of one transfer MUST reference two records in audit_id: each receipt references the record of the stage that it reports | — | ITV-814, ITV-818, ITV-819, ITV-836 |
 | ASSETS-§3.2.1-32 | 3.2.1 | MUST | sdk | behavioural_positive | The agent MUST set original_audit_id: none in the first asset_transfer record of a transfer, the creation record in an escrow release, return or dispute, the record of the completed receipt in a reversal, the first record in any other later one, the corrected record in a correction; it references a record that already exists, never the record that has it, and every record has a record_id of its own | arsia-audit-record | ITV-814, ITV-818, ITV-819, ITV-820, ITV-833, ITV-834, ITV-835, ITV-838 |
-| ASSETS-§3.2.1-33 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | The agent MUST NOT write another record for a receipt that is delivered again, in the same message or in a later one with the same idempotency.key: the receipt keeps its audit_id; keys are compared exactly and within their scope (Core §10.1) | — | ITV-836 |
+| ASSETS-§3.2.1-33 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | The agent assigns the audit_id of a receipt once, and MUST NOT write another record for a receipt that is delivered again, in the same message or in a later one with the same idempotency.key: the receipt keeps its audit_id; keys are compared exactly and within their scope (Core §10.1) | — | ITV-836, ITV-862, ITV-867 |
+| ASSETS-§3.2.1-34 | 3.2.1 | MUST | sdk | behavioural_negative | When the agent does not submit a transfer it MUST answer with an error and never with a receipt: a message rejected while it is validated has the record of State §7.1, and a valid transfer refused before its submission — for a capability, a policy, a compliance rule, a limit of the agent, the state of the transfer or a provider not reached — the record of the stage of §6.1.1 that applies | arsia-audit-record | ITV-855 |
+| ASSETS-§3.2.1-35 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | A failed receipt is never sent for a transfer that was not submitted: failed reports a failure that the provider confirmed, or the return of an escrow | arsia-asset-transfer-receipt | ITV-855, ITV-857, ITV-861 |
+| ASSETS-§3.2.1-36 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | With an outcome that is undetermined after the submission — a timeout, a lost answer, an interruption — the agent MUST NOT send a failed receipt or an error that ends the transfer, and MUST NOT submit the operation again as a new one | — | ITV-856, ITV-857, ITV-858, ITV-859, ITV-860 |
+| ASSETS-§3.2.1-37 | 3.2.1 | MUST | sdk | behavioural_positive | With an undetermined outcome the agent keeps the idempotency reservation and reconciles the same operation with the provider until the outcome is confirmed; a repetition meanwhile receives conflict and is not executed, and the receipt of the confirmed outcome is the terminal response that a later repetition receives | — | ITV-856, ITV-858 |
+| ASSETS-§3.2.1-38 | 3.2.1 | MUST | sdk | behavioural_positive | A request not yet answered when its outcome is undetermined is answered asynchronously: a transfer with a pending receipt, an escrow creation and a reversal with the acknowledgment of Actions §4.3 item 1, whose payload.type is the one of the request | arsia-message | ITV-856, ITV-858, ITV-859, ITV-860 |
+| ASSETS-§3.2.1-39 | 3.2.1 | MUST | sdk | behavioural_positive | In a receipt that is not completed the amount is the one that the agent submitted — for a reversal, the one whose reversal was requested — equal to the amount of its record, which has actual_amount only when the stage is completed | arsia-asset-transfer-receipt | ITV-857, ITV-858 |
+| ASSETS-§3.2.1-40 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | initiated_at is the instant at which the agent submitted the operation to the provider; the agent MUST NOT invent it or take it from another operation: each reversal has its own, later than the completion of the transfer that it reverses, and the receipts of one escrow keep the instant of the escrowed transfer | arsia-asset-transfer-receipt, arsia-audit-record | ITV-811, ITV-818, ITV-838, ITV-856, ITV-858 |
+| ASSETS-§3.2.1-41 | 3.2.1 | MUST | sdk | behavioural_positive | Every receipt that is not the direct response — after the first, or the first after an acknowledgment — is delivered as a new request whose original_request_id is the id of the request that it answers, the AssetTransferRequest or the AssetTransferReversal, with the capability of that flow | — | ITV-856, ITV-858, ITV-859, ITV-860 |
+| ASSETS-§3.2.1-42 | 3.2.1 | MUST | sdk | behavioural_positive | The idempotency.key of a subsequent receipt is receipt:{audit_id}, character by character: each receipt has one key, the same in all its deliveries, and two receipts of one transfer never share one, also with the same status | — | ITV-762, ITV-836, ITV-856, ITV-862, ITV-865 |
+| ASSETS-§3.2.1-43 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | settled_at is the instant of the settlement that the provider states; when the provider does not state it the agent omits it, and MUST NOT give the instant at which it received the confirmation | arsia-asset-transfer-receipt | ITV-856, ITV-859, ITV-864 |
+| ASSETS-§3.2.1-44 | 3.2.1 | MUST | sdk | behavioural_positive | The status endpoint answers 202 until the transfer ends, also after an escrowed receipt, in the direct response or after an acknowledgment, and then returns the receipt that ended it, the same signed message that was delivered; it never returns a pending or escrowed receipt | — | ITV-856, ITV-858, ITV-860, ITV-866 |
+| ASSETS-§3.2.1-45 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | While it reconciles, the agent issues no receipt for a provider that it cannot reach, and no other receipt or record for an outcome that the provider confirms again | — | ITV-856, ITV-860 |
+| ASSETS-§3.2.1-46 | 3.2.1 | MUST | sdk | behavioural_positive | After the retries of a delivery are exhausted the processor MUST record a delivery_failed audit event, and MUST keep a receipt that ends the transfer retrievable via the status URL of the original response until its retention period expires | — | — |
+| ASSETS-§3.2.1-47 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | A receipt that does not end the transfer and could not be delivered cannot be retrieved: the requester MUST NOT take its absence for a failure of the transfer, and MUST NOT submit the transfer as a new one because of it | — | — |
 | ASSETS-§3.3-01 | 3.3 | MUST | sdk | structural | AssetTransferReversal capabilities must include arsiaprotocol.assets.transfer.reverse | arsia-message | ATV-04 |
 | ASSETS-§3.3-02 | 3.3 | REQUIRED | sdk | structural | AssetTransferReversal envelope must include expires_at per ARSIA-Core §4.2.2 | arsia-message | — |
 | ASSETS-§3.3-03 | 3.3 | REQUIRED | sdk_enabled | behavioural_positive | AssetTransferReversal must include idempotency field | arsia-message | ITV-361, ITV-369 |
@@ -133,7 +147,7 @@
 | ASSETS-§3.3-05 | 3.3 | REQUIRED | sdk | behavioural_positive | AssetTransferReversal must include security field (message must be signed) | arsia-message | ITV-362, ITV-363 |
 | ASSETS-§3.3-06 | 3.3 | MUST | sdk | behavioural_positive | AssetTransferReversal message must be cryptographically signed | arsia-message | ITV-362, ITV-363 |
 | ASSETS-§3.3.1-01 | 3.3.1 | REQUIRED | sdk | structural | original_payment_reference field is required in reversal payload.args | arsia-asset-transfer-reversal | ATV-04 |
-| ASSETS-§3.3.1-02 | 3.3.1 | MUST | sdk | behavioural_positive | Receiving agent must locate and verify original transfer exists, is completed, and is within reversal window | — | INV-12, ITV-370 |
+| ASSETS-§3.3.1-02 | 3.3.1 | MUST | sdk | behavioural_positive | Receiving agent must locate and verify original transfer exists, is completed, and is within reversal window (§3.3.2) | — | INV-12, ITV-370, ITV-869, ITV-870 |
 | ASSETS-§3.3.1-03 | 3.3.1 | MUST | sdk | behavioural_negative | Missing original transfer must return not_found error with the payment_reference | — | ITV-371 |
 | ASSETS-§3.3.1-04 | 3.3.1 | REQUIRED | sdk | structural | reversal_reason field is required in reversal payload.args | arsia-asset-transfer-reversal | ATV-04, ITV-29 |
 | ASSETS-§3.3.1-05 | 3.3.1 | MUST | sdk_enabled | behavioural_positive | reversal_reason must convey business justification clearly to compliance officers | — | ITV-29 |
@@ -141,17 +155,25 @@
 | ASSETS-§3.3.1-07 | 3.3.1 | MAY | sdk | structural | requested_by may differ from envelope from field (e.g., compliance officer acting on behalf) | arsia-asset-transfer-reversal | — |
 | ASSETS-§3.3.1-08 | 3.3.1 | MUST | sdk | behavioural_positive | requested_by agent must possess the arsiaprotocol.assets.transfer.reverse capability | — | ITV-372 |
 | ASSETS-§3.3.1-09 | 3.3.1 | OPTIONAL | sdk | structural | reversal_amount field is optional in reversal payload.args (defaults to full reversal) | arsia-asset-transfer-reversal | ATV-04 |
-| ASSETS-§3.3.1-10 | 3.3.1 | MUST_NOT | sdk | behavioural_negative | reversal_amount must not exceed the original transfer amount | — | ITV-373 |
-| ASSETS-§3.3.1-11 | 3.3.1 | MUST | sdk | behavioural_negative | Reversal exceeding original amount must be rejected with invalid_request error | — | ITV-373 |
+| ASSETS-§3.3.1-10 | 3.3.1 | MUST_NOT | sdk | behavioural_negative | reversal_amount must not exceed the original amount of the reversal, which is the one that the provider processed in the transfer, less than the requested one after a partial execution | — | ITV-373, ITV-864 |
+| ASSETS-§3.3.1-11 | 3.3.1 | MUST | sdk | behavioural_negative | A reversal_amount that exceeds the amount processed must be rejected with invalid_request error | — | ITV-373, ITV-863, ITV-864 |
 | ASSETS-§3.3.2-01 | 3.3.2 | RECOMMENDED | sdk_enabled | behavioural_positive | Full reversal window recommended default: T+1 (one calendar day from settled_at) | — | — |
 | ASSETS-§3.3.2-02 | 3.3.2 | MAY | external | behavioural_positive | Provider may define a shorter or longer full reversal window than T+1 | — | — |
 | ASSETS-§3.3.2-03 | 3.3.2 | RECOMMENDED | sdk_enabled | behavioural_positive | Partial reversal window recommended default: T+30 (thirty calendar days from settled_at) | — | — |
-| ASSETS-§3.3.2-04 | 3.3.2 | MUST | sdk | behavioural_negative | Expired reversal window must return conflict error with window details | — | ITV-374 |
-| ASSETS-§3.3.2-05 | 3.3.2 | MUST | sdk | behavioural_positive | Cumulative reversals per payment_reference must not exceed the original transfer amount | — | ITV-375 |
-| ASSETS-§3.3.2-06 | 3.3.2 | MUST_NOT | sdk | behavioural_negative | Full reversal must not be issued after any partial reversal has been processed | — | ITV-376 |
-| ASSETS-§3.3.2-07 | 3.3.2 | MUST | sdk | behavioural_positive | Reversal receipt correlation_id must equal the AssetTransferReversal message id | — | ITV-377 |
+| ASSETS-§3.3.2-04 | 3.3.2 | MUST | sdk | behavioural_negative | Expired reversal window must return conflict error with window details: reversal_window_exceeded and window_days, and settled_at and window_expired_at when the agent knows the instant of the settlement | — | ITV-374, ITV-869 |
+| ASSETS-§3.3.2-05 | 3.3.2 | MUST | sdk | behavioural_positive | The reversals of a transfer must fit in its reversible balance, tracked per payment_reference: the amount processed, less the amount actually reversed of each completed reversal and the requested amount of each undetermined one | — | ITV-375, ITV-863, ITV-864 |
+| ASSETS-§3.3.2-06 | 3.3.2 | MUST_NOT | sdk | behavioural_negative | Full reversal must not be issued after any partial reversal has been processed or is undetermined, and is refused with conflict, whatever is left of the original amount: this case comes before the others | — | ITV-376, ITV-864 |
+| ASSETS-§3.3.2-07 | 3.3.2 | MUST | sdk | behavioural_positive | Reversal receipt correlation_id must equal the AssetTransferReversal message id when the receipt is the direct response; a receipt delivered later carries that id in original_request_id | — | ITV-377 |
 | ASSETS-§3.3.2-08 | 3.3.2 | MUST | sdk | behavioural_positive | The reversal audit record (asset_transfer, payload_type arsiaprotocol.assets/transfer-reversal) MUST reference the original transfer: payment_reference is the original's reference and original_audit_id the record_id of the original record; the reversal receipt keeps its new reference and its audit_id references the reversal record | arsia-audit-record | ITV-725, INV-214, INV-215, ITV-818, ITV-834, ITV-835, ITV-838 |
 | ASSETS-§3.3.2-09 | 3.3.2 | RECOMMENDED | sdk | structural | Reversal payment_reference recommended format: {original_reference}-REV-{sequence} | — | — |
+| ASSETS-§3.3.2-10 | 3.3.2 | MUST_NOT | sdk | behavioural_negative | A reversal receipt is completed or failed, never pending or escrowed; while the outcome of a reversal is undetermined the agent answers with the acknowledgment of the asynchronous pattern, and the receipt of the confirmed outcome is the terminal envelope of the status URL and is delivered as a subsequent receipt | arsia-audit-record | ITV-858, ITV-859, INV-404 |
+| ASSETS-§3.3.2-11 | 3.3.2 | MUST | sdk | behavioural_positive | Before it submits a reversal the agent MUST verify that its amount fits in the reversible balance and reserve it in one atomic step, so that concurrent reversals that fit only one by one are not both submitted; a repetition reserves nothing more, the confirmation ends the reservation, and a failed or not submitted reversal releases it; what does not fit is refused with the code of the first case that applies: conflict for a full reversal after a partial one, invalid_request for an amount that exceeds what the completed reversals leave, another full reversal after a completed full reversal included, and conflict when only a reservation keeps it from fitting | — | ITV-863, ITV-864, ITV-868 |
+| ASSETS-§3.3.2-12 | 3.3.2 | MUST | sdk | behavioural_positive | The receipt of a reversal has a payment_reference of its own, REQUIRED, of 1 to 128 characters and different from the one of the transfer, compared character by character; the requester verifies it when it reads the receipt | arsia-asset-transfer-receipt | ITV-858, ITV-865, INV-438, INV-439, INV-440, INV-441, INV-442 |
+| ASSETS-§3.3.2-13 | 3.3.2 | MUST_NOT | sdk | behavioural_negative | When the receipt of the transfer has no settled_at the agent MUST NOT count the reversal window from another instant: initiated_at, the processed_at of a record, the ts of a message or the instant at which it received the provider's confirmation | — | ITV-869, ITV-870 |
+| ASSETS-§3.3.2-14 | 3.3.2 | MUST | sdk | behavioural_positive | Before it submits a reversal of a transfer whose receipt has no settled_at, the agent MUST establish with the provider, whose information is authoritative, that the reversal is within the window | — | ITV-869 |
+| ASSETS-§3.3.2-15 | 3.3.2 | MUST | sdk | behavioural_negative | When it cannot ask the provider for the moment whether a reversal is within the window, the agent MUST refuse the reversal with service_unavailable, and submits nothing | — | ITV-869 |
+| ASSETS-§3.3.2-16 | 3.3.2 | MUST | sdk | behavioural_negative | When a condition of the transfer that will not change keeps the provider from establishing whether the window expired, the agent MUST refuse the reversal with conflict, without reversal_window_exceeded, which is only for an expiry that was established | — | ITV-870 |
+| ASSETS-§3.3.2-17 | 3.3.2 | MUST_NOT | sdk | behavioural_negative | The agent MUST NOT give a reversal the payment_reference that another reversal of the same transfer has had, whatever its outcome, also after the agent restarts; the reference of a reversal stays the same for the whole operation, in every delivery of its receipt, in what the status URL returns and in the response that a repetition receives | — | ITV-867 |
 | ASSETS-§4.1-01 | 4.1 | MUST | sdk | structural | EscrowConditions object MUST contain all specified fields | arsia-escrow-conditions | INV-13, ITV-121 |
 | ASSETS-§4.1-02 | 4.1 | REQUIRED | sdk | structural | All EscrowConditions fields are required unless explicitly marked OPTIONAL | arsia-escrow-conditions | INV-13, ITV-121 |
 | ASSETS-§4.1-03 | 4.1 | OPTIONAL | sdk | structural | Only fields marked OPTIONAL may be omitted from EscrowConditions | arsia-escrow-conditions | ITV-121 |
@@ -198,6 +220,9 @@
 | ASSETS-§4.2.4-01 | 4.2.4 | MUST | sdk | behavioural_positive | Escrow holder MUST verify cancellation sender matches from_agent of original AssetTransferRequest (or the arbitration_agent while DISPUTED) | — | — |
 | ASSETS-§4.2.4-02 | 4.2.4 | MUST | sdk | behavioural_negative | Cancellation requests from agents other than from_agent (or the arbitration_agent while DISPUTED) MUST be rejected with "forbidden" | — | — |
 | ASSETS-§4.2.4-03 | 4.2.4 | MUST | sdk | structural | Cancellation is only permitted while the escrow is ESCROWED (or DISPUTED, for the arbitration_agent) and not terminal | — | — |
+| ASSETS-§4.2.4-04 | 4.2.4 | MUST | sdk | behavioural_positive | Before instructing the provider, the escrow holder MUST reserve the return of a cancellation as the escrow's financial operation, and while its outcome is uncertain MUST reconcile that same return | — | — |
+| ASSETS-§4.2.4-05 | 4.2.4 | MUST_NOT | sdk | behavioural_negative | A repeated cancellation, a release, a timeout or a retry after the provider's answer was lost MUST NOT cause a second financial effect of a cancelled escrow | — | — |
+| ASSETS-§4.2.4-06 | 4.2.4 | MUST_NOT | sdk | behavioural_negative | The failed receipt of a cancellation MUST NOT be issued before the provider confirms the return | — | — |
 | ASSETS-§4.3-01 | 4.3 | MUST | sdk | behavioural_positive | Every escrow state transition MUST generate an audit record | arsia-audit-record | ATV-03, ATV-05, ATV-06, ITV-88, ITV-89, ITV-90, ITV-91, ITV-92, ITV-810, ITV-818, ITV-819 |
 | ASSETS-§4.3-02 | 4.3 | MUST | sdk | behavioural_positive | Each escrow record's base fields (message_id, from_agent, to_agent, intent, payload_type, payload_hash) MUST be those of the message named for its transition; a timeout record documents the AssetTransferRequest that created the escrow; payer and payee are recorded in payer_agent and payee_agent | arsia-audit-record | ITV-88, ITV-89, ITV-90, ITV-91, ITV-586, INV-239, INV-240, INV-241, INV-242, INV-243, INV-244 |
 | ASSETS-§4.3.3-01 | 4.3.3 | MUST | sdk | structural | An escrow_returned record MUST carry exactly one of actual_timeout and cancellation_reason | arsia-audit-record | ITV-90, ITV-586, INV-47, INV-245 |
@@ -311,11 +336,11 @@ Generated: 2026-07-29
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 299 |
-| Schema ≠ — | 150 |
-| Vector ≠ — | 171 |
-| Both ≠ — | 121 |
-| Both = — (gaps) | 99 |
+| Total requirements | 324 |
+| Schema ≠ — | 159 |
+| Vector ≠ — | 192 |
+| Both ≠ — | 130 |
+| Both = — (gaps) | 103 |
 
 ### Per-section breakdown
 
@@ -323,8 +348,8 @@ Generated: 2026-07-29
 |---|-------|-----------|-----------|---------|---------|
 | 1 | 9 | 5 | 3 | 3 | 4 |
 | 2 | 25 | 18 | 19 | 17 | 5 |
-| 3 | 114 | 75 | 75 | 51 | 15 |
-| 4 | 49 | 16 | 27 | 16 | 22 |
+| 3 | 136 | 84 | 96 | 60 | 16 |
+| 4 | 52 | 16 | 27 | 16 | 25 |
 | 5 | 37 | 6 | 12 | 6 | 25 |
 | 6 | 60 | 30 | 33 | 28 | 25 |
 | 7 | 4 | 0 | 2 | 0 | 2 |
@@ -348,3 +373,4 @@ Generated: 2026-07-29
 | subsequent receipt retrievable from the status URL as the terminal envelope; status_url on pending and escrowed receipts | §3.2.1 | asset-transfer-receipt | ITV-753, ITV-762, INV-286, INV-305, INV-320 |
 | retrieval of a receipt authenticated under Core §6.7; assets.audit.read accepted at the audit endpoint for asset_transfer records | §3.2.1, §5.1.7 | — | ITV-783, INV-355 |
 | one audit record for each stage of a transfer: the MiFID II audit record is the asset_transfer record with the members of §6.1.1; stages, links between records, retention of 1827 days under any profile, queries | §3.2.1, §3.3.2, §4.3, §5.2, §6.1 | audit-record, mifid-audit-record | ITV-39, ITV-40, ITV-122, ITV-123, ITV-144, ITV-145, ITV-806..829, ITV-833..839, ITV-849, INV-386..410, INV-414..420 |
+| a receipt reports a transfer that was submitted: an error for what is not, a failed receipt only for a failure that the provider confirmed, the undetermined outcome reconciled and answered asynchronously, initiated_at the instant of the submission, settled_at that of the provider, the amount submitted, the key receipt:{audit_id}, the reversible balance and the codes of a refused reversal, the reference of a reversal, the window of a transfer without settled_at, ASSETS-04, ASSETS-08 | §3.1.1, §3.2.1, §3.2.3, §3.3.1, §3.3.2, §4.2.1, §4.2.4, §6.1.1, ASSETS-04, ASSETS-08 | asset-transfer-receipt, asset-transfer-reversal, audit-record (descriptions) | ITV-855..870, INV-438..442; ATV-02, ITV-762, ITV-811, ITV-818, ITV-836, ITV-838 and INV-305 corrected |
