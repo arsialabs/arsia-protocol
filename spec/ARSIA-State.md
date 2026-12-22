@@ -3146,19 +3146,27 @@ REQUIRED unless marked OPTIONAL.
   the hash of the RFC 8785 canonicalized payload JSON object. When
   `security.encrypted` is `true`, this is `SHA-256(UTF-8(payload))` — the hash of
   the JWE Compact Serialization string as it appears in the envelope. The audit
-  trail stores the hash, not the raw payload. Any party with access to the message
-  can verify integrity without decryption keys. See ARSIA-Core.md §5.3.1.
+  trail stores the hash, not the raw payload. Where a specification requires the
+  payload itself to be kept, it says so (ARSIA-Assets.md §6.1.5). Any party with
+  access to the message can verify integrity without decryption keys. See
+  ARSIA-Core.md §5.3.1.
 
 #### `plaintext_hash`
 
 - **Type:** string (64-char lowercase hex)
 - **OPTIONAL.** Present ONLY when the originating message has `security.encrypted`
   set to `true`. MUST NOT be present when `security.encrypted` is `false` or absent.
+  ARSIA-Assets.md §6.1.5 makes it REQUIRED of the `asset_transfer` records of an
+  encrypted AssetTransferRequest or AssetTransferReversal, from the adoption of that
+  section and with the exception that it states for a message accepted earlier. A
+  record does not state whether its message was encrypted: the schema verifies the
+  form of the member, and these rules are verified with the message.
 - **Description:** SHA-256 hash of the RFC 8785 canonicalized plaintext payload JSON
   object. Computed by the sender before encryption and by the recipient after
-  decryption. Enables dispute resolution over encrypted content: matching
-  `plaintext_hash` values in both parties' audit records prove consensus on the
-  communicated content. See ARSIA-Core.md §5.3.1.
+  decryption. Matching `plaintext_hash` values in the audit records of both parties
+  show that both recorded the same plaintext. They do not show, by themselves, what
+  was transmitted or received, and diverging values do not establish which record is
+  authentic: ARSIA-Core.md §5.3.1 states what these hashes establish.
 
 #### `compliance_profile_declared`
 
@@ -3534,6 +3542,10 @@ a record must carry them depends on whether the log owner verified the audited
 message's signature, which the record alone does not state: that obligation is
 ARSIA-Core.md §5.2's, checked at runtime.
 
+Whether an `asset_transfer` record must carry `plaintext_hash` depends on whether its
+message was encrypted, which the record alone does not state either: that obligation is
+ARSIA-Assets.md §6.1.5's, checked at runtime.
+
 `asset_transfer` records carry their escrow transition in `sub_type`, which is reserved
 to escrow; `amount` is a canonical decimal string. On every `asset_transfer` record,
 `payment_reference` is the reference of the transfer the record belongs to: a plain
@@ -3567,7 +3579,10 @@ It keeps its content, its position and its chain value: the agent MUST NOT chang
 member to it or replace its chain value (§7.2). A verifier computes that value again in
 order to compare it, as for any record. The three conditions of ARSIA-Assets.md §6.1
 decide, as for a new record, whether a former record is the audit record of that section,
-and so whether §7.4 counts it when a filter cannot evaluate it.
+and so whether §7.4 counts it when a filter cannot evaluate it. The migration concerns the
+members of a record. Whether the agent keeps the payload that a record documents does not
+follow from it: ARSIA-Assets.md §6.1.5 has a reference of its own, the adoption of that
+section, which can be another moment.
 
 Whether a record is a former one follows from its origin, and MUST NOT be concluded from
 its members. A new record can have none of the added members: that of a transfer to which
@@ -4116,6 +4131,11 @@ and the response would present it as complete. What an agent may not read is wit
 restricting the records. An operator can keep the records of asset transfers in chains of
 their own (§7.2), so that an agent that may not read them can still retrieve every other
 chain whole.
+
+**Payloads.** A record has the hash of the payload of its message, not the payload (§7.1).
+Neither capability alone authorises recovery of the documented payloads governed by
+ARSIA-Assets.md §6.1.5, and this endpoint does not return them: they are recovered as that
+section states.
 
 **Access to a chain.** A query with `chain_id` returns a chain for its verification
 (§7.2), which needs every entry. The receiving agent MUST refuse the query with HTTP 403

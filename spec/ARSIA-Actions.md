@@ -427,6 +427,8 @@ interface are defined in ARSIA-State.md §7.
   Without a restriction it also reads the financial data of asset transfers
   (ARSIA-Assets.md §6.1.1).
   ARSIA-State.md §7.4 states how they apply to a query.
+- This capability alone does not authorise recovery of the documented payloads governed
+  by ARSIA-Assets.md §6.1.5.
 
 #### `arsiaprotocol.identity.admin`
 
@@ -630,6 +632,8 @@ asset transfer operations. The audit trail format is defined in ARSIA-Assets.md 
 - The receiving agent MUST enforce record-level access controls: an agent with
   `arsiaprotocol.assets.audit.read` MAY be restricted to audit records within a specific
   date range, payment_reference range, or compliance profile.
+- This capability alone does not authorise recovery of the documented payloads governed
+  by ARSIA-Assets.md §6.1.5.
 
 #### `arsiaprotocol.compliance.breach.notify`
 

@@ -2253,7 +2253,10 @@ JSON object.
 include a `plaintext_hash` field in its audit record. The value is
 `SHA-256(RFC8785(plaintext))` where `plaintext` is the unencrypted payload JSON
 object before encryption. The recipient SHOULD include the same field in its audit
-record after decryption. `plaintext_hash` MUST NOT be present when
+record after decryption. ARSIA-Assets.md §6.1.5 requires it of the `asset_transfer`
+records of an encrypted AssetTransferRequest or AssetTransferReversal, from the
+adoption of that section and with the exception that it states for a message accepted
+earlier. `plaintext_hash` MUST NOT be present when
 `security.encrypted` is `false` or absent — in that case, `payload_hash` already
 contains the hash of the plaintext.
 

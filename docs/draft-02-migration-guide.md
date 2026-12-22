@@ -887,7 +887,81 @@ catalog edition via the new discovery field `iso4217_edition`.
   the receipt or the `error` that answers the transfer; a timeout that succeeds on retry need not
   be one. ASSETS-08 states the three cases.
 
-## 22. What did NOT change
+## 22. Payload of the documented transfer messages (BREAKING behaviour)
+
+- **What changes (Assets §6.1.5).** Earlier revisions said that the `description` of a transfer, the
+  `reversal_reason` of a reversal and the `release_condition` of an escrow were logged in the audit
+  trail. No audit record has them: an `asset_transfer` record has the hash of the payload, and a
+  hash does not give the payload back. You now keep the payload of every AssetTransferRequest and
+  AssetTransferReversal for which you write an `asset_transfer` record, whether or not Assets §6.1
+  applies to the transfer. `metadata` is part of that payload: it gets no member in a record, no
+  query and no authorisation of its own.
+- **For how long.** For as long as you retain a record that documents the message: until its
+  `retained_until`, with any extension, and during the archive of State §7.3. The creation and the
+  timeout of an escrow document the same request: keep its payload until you retain neither record.
+- **How.** Encrypted at rest (State §10.4), and within the residency zone of the message. The
+  representation and the storage are yours. What you recover is the payload from which the hash of
+  the record is computed. You recover it without the sender, the provider or a broker, after the
+  keys of the message are rotated, replaced or revoked, and after a restart: do not rely on
+  decrypting a retained JWE with a key that you may no longer hold.
+- **Retention list (Assets §6.1.2).** Keeping only the `payload_hash` of a request no longer
+  conforms. The reversal message and its receipt, and the approval messages, are retained as before.
+- **Encrypted messages.** The record of an encrypted request or reversal has `plaintext_hash`, which
+  Core §5.3.1 only recommends in general. Compute it from the payload that you decrypted and
+  validated, or that you encrypted, and `payload_hash` from the JWE string of the envelope: never
+  one from the other. The schema cannot require the member, because a record does not state whether
+  its message was encrypted.
+- **Recovery.** By a procedure of your operator: the protocol defines no endpoint, message or
+  capability for it, and the audit trail endpoint returns no payload. Authorise the recovery of
+  payloads specifically — `arsiaprotocol.audit.read` and `arsiaprotocol.assets.audit.read` alone do
+  not grant it — and give a payload only to a party that may also read its record. Verify both
+  authorisations before you show anything: a party without them gets the same refusal whether or not
+  the record exists, and whatever became of the payload. Verify the payload against the record
+  before you give it, and give it with the record and the name of the member that verifies it.
+- **One payload for one message.** You keep the payload of a message once, whatever the number of
+  records that document it. A record that you write later for the same message keeps nothing again,
+  and does not restore a payload that was erased or lost before: an erasure and a loss hold for
+  every record of that message. Each recovery is still decided for the record that is asked for:
+  verify the two authorisations for that record, and the payload with that record.
+- **Outcomes.** Recovered, Refused, Unavailable — kept, and given later — or Erased. Do not present
+  one as another. Give the payload with its record, whole, so that the receiver verifies it with
+  what it is given. Before you state a loss, try every form in which you hold the payload: a copy
+  that does not verify is no loss while another form verifies. A payload that you can recover in no
+  form that verifies, without a determination, is lost: say so, do not call it an erasure, and keep
+  saying so while what you keep cannot be given. Losing a storage key is losing the payload only
+  when you have no other way to recover and verify it.
+- **Erasure.** Erase a payload before the end of its period only under a determination of your
+  operator (State §5.3.2), and keep its evidence: the `record_id`s, the instant, the reason and a
+  reference to the determination. Change no record, no hash and no stored chain value. A payload is
+  erased when you hold it in no form: removing a copy while you still retain the message of Assets
+  §6.1.2 erases nothing. A determination erases a payload that you hold: it does not turn a payload
+  that you had lost into an erased one, it changes nothing of an earlier message of which you kept
+  only the hash, and, asked again for the same payload, it leaves the evidence of the erasure as it
+  is. An Erased answer gives the evidence for the record that was asked for, and names no other
+  record.
+- **Adoption.** The section applies from the moment at which you adopt it, which is a reference of
+  its own. Fix its evidence once, as you fixed that of the migration of the financial members (§20),
+  and do not change it afterwards: the position of each chain, the records without chain fields and,
+  for each message that those records document, what identifies it and whether you then held its
+  whole payload. Use the positions and the list of the migration when the two are the same moment.
+  Keep that evidence for as long as you retain a record of an earlier message: deleting the record
+  that documented it before the adoption does not make the message a later one. The evidence is
+  yours: do not change `migration_chain_seq`, `migration_record_ids` or `former_records`, add
+  nothing to a record or to a tombstone, and do not tell an earlier message by the absence of
+  `plaintext_hash`.
+- **Earlier messages.** Keep from the adoption the payload that you still hold of an earlier
+  message: if you lose it afterwards it is lost, and you do not answer that only the hash was kept.
+  For an earlier message of which you kept only the hash, where that was allowed, the procedure says
+  so: also for a record that you write later for that message, such as the timeout of an escrow that
+  was created before, which then has no `plaintext_hash`. When you hold the payload of an earlier
+  encrypted message and the record that is asked for has no `plaintext_hash`, give the payload, if
+  at all, with the statement that the record does not verify it, never as Recovered. A reversal that
+  you accept after the adoption is kept, also when it reverses an earlier transfer. Never add
+  `plaintext_hash` to the record of an earlier message.
+- **Conformance.** ASSETS-11 exercises the procedure as your operator provides it. ASSETS-07 expects
+  `plaintext_hash` in the record of an encrypted request.
+
+## 23. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary

@@ -113,7 +113,7 @@
           "$ref": "arsia-common.schema.json#/$defs/sha256-hex"
         },
         {
-          "description": "SHA-256 hash (lowercase hex) of the RFC 8785 canonicalized plaintext payload. Present ONLY when the originating message has security.encrypted=true. Enables dispute resolution over encrypted content. MUST NOT be present when security.encrypted is false or absent. See ARSIA-Core.md §5.3.1."
+          "description": "SHA-256 hash (lowercase hex) of the RFC 8785 canonicalized plaintext payload. Present ONLY when the originating message has security.encrypted=true, and REQUIRED then of the asset_transfer records of an AssetTransferRequest or AssetTransferReversal, from the adoption of ARSIA-Assets.md §6.1.5 and with the exception that it states for a message accepted earlier. MUST NOT be present when security.encrypted is false or absent. The record does not state whether its message was encrypted: these rules are verified with the message. Matching values in the records of two parties show that both recorded the same plaintext, within the limits of ARSIA-Core.md §5.3.1. See ARSIA-Core.md §5.3.1."
         }
       ]
     },

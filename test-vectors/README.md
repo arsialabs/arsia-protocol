@@ -1,7 +1,7 @@
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Test Vectors
 
-1350 test vectors (537 schema-valid, 358 expected-invalid, 432 runtime-only, 23 raw parse vectors — validator classification) for
+1368 test vectors (537 schema-valid, 358 expected-invalid, 450 runtime-only, 23 raw parse vectors — validator classification) for
 validating ARSIA Protocol implementations. Vectors with a `crypto` block use real Ed25519,
 ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures, and declare the expected
 verification outcome (`crypto.expect_signature`). Signatures outside a crypto block verify with the
@@ -12,7 +12,7 @@ catalog key of their `kid` unless the vector declares a signature negative (see
 
 | File | Description |
 |------|-------------|
-| [arsia-test-vectors.json](arsia-test-vectors.json) | 1350 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
+| [arsia-test-vectors.json](arsia-test-vectors.json) | 1368 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
 | [keypairs.json](keypairs.json) | 55 test signature keypairs: 50 Ed25519, 2 ES256 (P-256), 3 RSA, and one X25519 encryption keypair in `encryption_keypairs`, declared by `use`/`kty`/`crv` and never used for signing (NOT secrets — committed intentionally). Of the 55 signing keypairs, 17 are listed under `draft-02`, 35 were imported from Draft-01.1, and 3 are listed under `generated`. The `provenance` member gives the key IDs and SHA-256 digest for each group, including the separate `encryption` group. One of the generated keys, `agent:arsialabs.demo.arbitrator#key1`, signs the dispute notification ITV-746. `agent:acme.legacy-system#rsa1024` is an RSA key of 1024 bits, deliberately below the 2048-bit minimum of Core §5.1, for the key-size negative ITV-425 only. Derivations are stated in the file |
 
 ## Vector Formats
@@ -24,7 +24,7 @@ fields of every other format, both ways:
 | Format | Count | Description |
 |--------|-------|-------------|
 | `message-only` | 406 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
-| `schema-ref` | 917 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
+| `schema-ref` | 935 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
 | `hybrid` | 4 | Full message validated against a named schema. Uses `schema_ref` + `message` + `expected` fields. |
 | `raw` | 23 | Exact received bytes, checked only by the Core §5.2 pipeline steps 2–4. Uses `raw_hex` + `expected_parse` fields. |
 
@@ -48,15 +48,15 @@ itself stops the tools.
 
 | Prefix | Category | Count |
 |--------|----------|-------|
-| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 870 |
-| `INV-` | Invalid (all specs) | 442 |
+| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 879 |
+| `INV-` | Invalid (all specs) | 451 |
 | `CTV-` | Core (envelope, intents, compliance, raw parsing) | 20 |
 | `STV-` | State (operations, audit records) | 7 |
 | `ATV-` | Assets (receipts, reversals, escrow) | 6 |
 | `ACTV-` | Actions (explainability, rollback) | 3 |
 | `RTV-` | Routing (broker relay) | 2 |
 
-Next available ID: **ITV-871** / **INV-443** / **CTV-21**
+Next available ID: **ITV-880** / **INV-452** / **CTV-21**
 
 ## Runtime-Only Vectors
 
@@ -74,13 +74,13 @@ holds, not that the vector's message is accepted (the vector may be invalid for 
 reason). `token_binding` and `attestation` scenarios state the
 presented token explicitly.
 
-432 vectors have `skip_schema: true` with a corresponding `skip_reason`.
+450 vectors have `skip_schema: true` with a corresponding `skip_reason`.
 These test runtime constraints (e.g. signature verification, temporal
 checks) that cannot be validated by JSON Schema alone. A skip exempts only the
 runtime expectation: every runtime-only vector is still validated structurally
 against its schema. The `skip_reason` of each one states the runtime rule and the
 section that defines it. `scripts/validate_vectors.py` does not evaluate the runtime
-expectation: an implementation exercises it. 347 of the 432 carry a scenario with an
+expectation: an implementation exercises it. 365 of the 450 carry a scenario with an
 `input` and an `expect` in `test_metadata` (below); 69 carry no `test_metadata`.
 
 ITV-337 illustrates the structure of an audit record. It carries the `message_id` of
@@ -233,6 +233,63 @@ the operation answers after each step: 202, 200 with the receipt that ended it, 
 operation was answered synchronously. `expect.submissions` gives the amount of each submission to
 the provider, in order. `records` and `audit_ids` are as in a `transfer_records` scenario.
 
+A `transfer_content` scenario states what an agent keeps of the payload of the requests and reversals that its
+`asset_transfer` records document, and what the recovery procedure of its operator answers (Assets §6.1.5); `data` is
+one of its records, complete. The procedure is not an interface of the protocol: the scenario states its answers, and an
+implementation maps them to the procedure that its operator provides. `input` has `operator_id` and:
+
+| Member of `input` | Content |
+|---|---|
+| `transfers` | The transfers that the agent processes, each with its `request`, its `record_ids` and, when they apply, `regulated_entity` and `investment_service`, as in a `transfer_records` scenario. A message that is sent encrypted is a complete signed envelope whose `payload` is a JWE for the encryption key of its recipient in `keypairs.json` (Core §5.3). A request whose payload Assets §3.1.1 does not admit is one that the agent rejects while it validates the message (Core §5.2): it is not a transfer |
+| `chain_id` | The chain of the records, when they carry the chain fields of State §7.2. Position 1 is the first record that the scenario writes |
+| `parties` | For each party that asks: whether the operator authorises it to recover payloads (`payloads`), the audit capabilities of its token (`scope`) and the `restrictions` of policy on the records that it may read, under the names of the filters of State §7.4, each with the list of the values that it admits, or with an instant for `after` and `before`. A `scope` that Core §6.1 does not admit authorises nothing, and neither does a restriction that cannot be applied: a name that is not one of those filters, or a value that is not one of its filter |
+| `steps` | What happens, in order, as the next table states |
+
+| `step` | Meaning |
+|---|---|
+| `event` | A fact of the transfer of index `transfer`, the first one when absent, with the members of an event of a `transfer_records` scenario. A request that the agent rejected has one event, `refused` with the `error` with which the agent answers it, and that event writes no `asset_transfer` record |
+| `migrate`, `adopt` | The migration of the agent (State §7.1) and its adoption of Assets §6.1.5, which are two moments. Before its migration the agent wrote its records without the members that were added later. Before its adoption it kept only the hash of a payload, and wrote no `plaintext_hash`. `held` names the messages whose whole payload it holds when it adopts the section. Each of the two is fixed once: a repetition changes nothing of what was fixed |
+| `rotate`, `restart` | The keys with which the messages were signed and encrypted are replaced, and the agent no longer holds the earlier ones. The agent is started again |
+| `outage`, `restore` | What is kept cannot be given for a time |
+| `lose`, `alter` | The payload of the record is destroyed in every form in which the agent holds it, or another one is found in its place, with the members of `with` changed, in the forms that `forms` names (`payload`, `message`) or in every one when it names none: facts of a storage, without a determination of the operator |
+| `erase` | The operator erases the payload of the record under a determination, with its instant `at`, its `reason` and its `reference`. A determination erases a payload that the agent holds: it changes nothing of one that was lost, of one that was already erased, or of an earlier message of which only the hash was kept |
+| `archive`, `delete` | The record is archived at `at`, not before its `retained_until`, and deleted permanently at `at`, not before the end of the further period of State §7.3. A chained record leaves its tombstone |
+| `recover` | The `party` asks for the payload of the record `record_id` |
+| `chain` | The `party` retrieves the chain whole and verifies it against the head that it holds from its first retrieval |
+
+`expect.records` gives, for each entry of the trail at the end, the members that identify the record and its message,
+its `payload_hash`, its `plaintext_hash` when it has one, and its position and its chain value when it is chained;
+`{"tombstone": n}` stands for the tombstone at position n. `expect.answers` gives the answer to each `recover` and
+`chain` step, in order. A recovery ends as `recovered`: the procedure gives the record whole, the member of that record
+that verifies the payload, and the whole payload. The vector names the record by its `record_id` and gives the member in
+`verified_by` and the `payload`. The members of that record are in `expect.records` or, when the scenario deletes the
+record afterwards, in `expect.deleted`, which gives each record that the scenario deletes as it was, in the form of
+`expect.records` and in the order of the deletions; `data` gives one record of the scenario complete. The other outcomes
+are `refused`, which carries nothing else; `unavailable`; and `erased`, with the `at`, the `reason` and the `reference`
+of the determination. Two answers are not outcomes of Assets §6.1.5. `earlier` is the answer for a message accepted
+before the adoption, in its two historical treatments: with `kept` `hash` when only the hash was kept, and with
+`shown_by`, the record up to the adoption that documented the message, only when that record still exists and the party
+may read it; or with `kept` `payload` and `verified` `false` when the payload is given and the record that is asked for
+cannot verify it. `lost` is the statement of a loss, which is a failure of the agent, and stays the answer while what is
+kept cannot be given. A `chain` answer gives `chain`, the HTTP status of the query of State §7.4; the number of
+`entries`; the positions of the `tombstones`; whether the chain `verifies` against the held head; and, from the second
+retrieval on, whether the records are `unchanged`. `expect.kept` lists the `id` of the messages whose payload the agent
+holds at the end, and `expect.rejected`, when there is one, the `id` of each message that the agent rejected while it
+validated it: no `asset_transfer` record documents it, and nothing of its payload is kept. `expect.erasures` gives the
+evidence that it keeps of each erasure: the `message_id` whose payload was erased, the records of that message, a later
+one included, and the `at`, the `reason` and the `reference`. `expect.migration` and `expect.adoption` give the evidence
+that the agent fixed at each of the two moments, when the scenario has them: the position of the chain and the records
+without chain fields and, for the adoption, `messages`, which states for each earlier message what was kept of it
+(`hash` or `payload`) and the `record_id` of the record that documented it.
+
+What the agent keeps is the payload of the message, once: a record that it writes later for the same message keeps
+nothing again, and an erasure or a loss holds for every record of that message. After a `restart` the agent has what it
+keeps and nothing else: the later stages of an operation are processed without the texts of its messages.
+
+An invalid vector of this scenario states, in `observed`, the records and the answers of an agent that lacks one rule,
+in the form of `expect` above. Its `expect.problems` states what is wrong in them, and its `data` is a record as that
+agent shows it.
+
 An `outbound_request` scenario states which requests may leave an implementation (Core §6.6,
 §8.4). It is the side of the requester. Unless an answer of the scenario says otherwise, each `GET` of a
 protected resource (Core §6.7) is authorised, with a token and, when the token is bound, a new proof, and is listed without its
@@ -319,7 +376,14 @@ Their `test_metadata.scenario` is `encrypted-payload`. The other vectors with
 `security.encrypted` `true` and a string payload (ITV-12, ITV-13, ITV-63, ITV-64, ITV-163,
 ITV-427, ITV-429) carry a string in JWE shape that is not a ciphertext for this key.
 
-This note is informative. It states how the six strings were built, so that an
+Two more envelopes are encrypted to the same key. They are not the `message` of a vector:
+they are messages of the `transfer_content` scenarios, in `test_metadata.input`. One is the
+AssetTransferRequest of ITV-874, the `request` of its transfer, which INV-443, INV-445 and
+INV-451 use again unchanged. The other is the AssetTransferReversal of ITV-875, the
+`message` of its reversal step. Both are signed, and their signatures verify with the
+catalog keys of their `kid`.
+
+This note is informative. It states how the eight strings were built, so that an
 implementation can rebuild them and compare the output of its JOSE library with the
 corpus byte for byte. `<ID>` stands for a vector ID, for example `ITV-742`.
 
@@ -342,10 +406,16 @@ The ciphertext depends on the exact octets of the plaintext. Each vector uses th
 | INV-253 | `INV-253` | The `test_metadata.plaintext` of ITV-742 (252 octets). The protected header is the one above; the defect of the vector is the `security.enc_alg` of its envelope |
 | INV-254 | `INV-254` | The literal text below (175 octets) |
 | INV-249 | none | Not encrypted anew: the JWE of ITV-742 with the first octet of its ciphertext XORed with `0x01`. The protected header, the IV and the tag are those of ITV-742 |
+| ITV-874, the request | `ITV-874` | The RFC 8785 form of its payload, which is the `payload` of the first answer in `expect.answers` (393 octets) |
+| ITV-875, the reversal | `ITV-875` | The RFC 8785 form of its payload, which is the `payload` of the first answer in `expect.answers` (256 octets) |
 
 A `test_metadata.plaintext` object is serialized as JSON text with its members in the
 order they have in the corpus, at every depth, and no whitespace. The texts are ASCII
 and need no escape. This is not the RFC 8785 form: the member order differs.
+
+The two plaintexts of the `transfer_content` scenarios are the RFC 8785 form of the payload,
+whose members are in the order that RFC 8785 gives. The `reversal_reason` of ITV-875 has
+one character outside ASCII, which that form writes in UTF-8.
 
 INV-254 encrypts this text as it is, without a final newline:
 

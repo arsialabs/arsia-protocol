@@ -656,9 +656,11 @@ every field is REQUIRED.
 - **Type:** string
 - **REQUIRED.**
 - **Maximum length:** 256 characters.
-- **Constraints:** A human-readable description of the purpose of this transfer. The
-  description is logged in the audit trail (§6.1) and is visible to human oversight
-  approvers (§5.2). It SHOULD be specific enough for an auditor or compliance officer
+- **Constraints:** A human-readable description of the purpose of this transfer. No
+  audit record has the description: the record has the hash of the payload that
+  contains it, and the agent keeps that payload so that the description can be
+  recovered and verified (§6.1.5). It is visible to human oversight approvers (§5.2).
+  It SHOULD be specific enough for an auditor or compliance officer
   to understand the business purpose of the transfer without consulting additional
   systems. Examples:
   - `"MiFID II suitability assessment fee for client portfolio rebalance"`
@@ -714,9 +716,12 @@ every field is REQUIRED.
   request. The `metadata` object is opaque to the ARSIA protocol — its structure is
   not validated by the protocol. However, the `metadata` object IS subject to audit
   logging: when `audit_required` is true, the audit record MUST include the
-  `payload_hash` (SHA-256 of the canonicalized payload, which includes metadata). The
-  `metadata` object MUST NOT contain financial account identifiers, payment card data,
-  or banking credentials (§1.3).
+  `payload_hash` of the request, as ARSIA-State.md §7.1 defines it with and without
+  encryption. The payload that it identifies includes `metadata`. `metadata` has no
+  member in a record and cannot be queried. It is part of the payload that §6.1.5
+  requires the agent to keep, and it is recovered and verified only with that payload,
+  under the authorisation that §6.1.5 requires. The `metadata` object MUST NOT contain
+  financial account identifiers, payment card data, or banking credentials (§1.3).
 
 #### 3.1.2 Complete AssetTransferRequest Example
 
@@ -1253,7 +1258,9 @@ that the chain of events from original transfer through reversal is fully tracea
 - **REQUIRED.**
 - **Maximum length:** 512 characters.
 - **Constraints:** A human-readable explanation of why the reversal is being requested.
-  This field is logged in the audit trail alongside the original transfer record. It
+  No audit record has it: the reversal record (§3.3.2), which references the record of
+  the original transfer, has the hash of the payload that contains it, and the agent
+  keeps that payload so that the reason can be recovered and verified (§6.1.5). It
   MUST be specific enough for a compliance officer to understand the business
   justification for the reversal. Examples:
   - `"Client dispute — service not delivered as agreed"`
@@ -1497,8 +1504,12 @@ every field is REQUIRED.
 - **REQUIRED.**
 - **Maximum length:** 512 characters.
 - **Constraints:** A human-readable description of the condition that must be satisfied
-  for the escrowed value to be released to the payee. This description is logged in
-  the audit trail and is visible to all parties and oversight agents. It SHOULD be
+  for the escrowed value to be released to the payee. This description is visible to
+  all parties and oversight agents. No audit record has it: the record of the creation
+  of the escrow (§4.3.1) has the hash of the payload that contains it, and the agent
+  keeps that payload so that the condition can be recovered and verified (§6.1.5).
+  That the condition is visible to the parties and to oversight agents does not
+  authorise them to recover the payload of the request. It SHOULD be
   specific enough for a human auditor to evaluate whether the condition was actually
   met when the release trigger was received.
 - **Examples:**
@@ -2127,6 +2138,8 @@ authority agents.
 - The receiving agent MUST enforce record-level access controls: an agent with
   `arsiaprotocol.assets.audit.read` MAY be restricted to audit records within a specific
   date range, payment_reference range, or compliance profile.
+- This capability alone does not authorise recovery of the documented payloads governed
+  by §6.1.5.
 
 ### 5.2 Two-Party Authorisation for Financial Operations
 
@@ -2361,7 +2374,8 @@ subsequent receipts delivered as new requests under §3.2.1, the corresponding f
 | `exemption_reason`            | string   | OPTIONAL                                    | The SCA exemption justification, when the transfer was exempt from Strong Customer Authentication per §6.3 (e.g., `"low_value_transaction"`, `"trusted_beneficiary"`, `"recurring_transaction"`). | Compliance officer |
 | `compliance_profile_declared`, `compliance_profile_resolved` | string | REQUIRED       | The profile that the message declared, and the one that was applied (ARSIA-State.md §7.1). Neither has to be `"MIFID-II"` (§6.1). | Envelope `compliance.profile`; ARSIA-Core.md §4.3.7 |
 | `data_residency`              | string   | OPTIONAL                                    | The data residency zone.                                  | Envelope `compliance.data_residency` |
-| `payload_hash`                | string   | REQUIRED                                    | The hash of the payload of the message that the record documents (ARSIA-State.md §7.1), NOT the raw payload. | Computed |
+| `payload_hash`                | string   | REQUIRED                                    | The hash of the payload of the message that the record documents (ARSIA-State.md §7.1), NOT the raw payload. §6.1.5 states how the payload itself is kept. | Computed |
+| `plaintext_hash`              | string   | REQUIRED when the record documents an AssetTransferRequest or an AssetTransferReversal that was encrypted (§6.1.5, from the adoption of that section and with the exception that it states for a message accepted earlier); for another encrypted message, as ARSIA-Core.md §5.3.1 states; absent when the message was not encrypted | The hash of the decrypted payload of that message (ARSIA-Core.md §5.3.1). | Computed |
 | `processed_at`                | RFC 3339 | REQUIRED                                    | When the stage was processed and this record was created. | Generated |
 
 **Stages.** Each stage has a record of its own, which never changes (§6.1.2). The table
@@ -2452,11 +2466,16 @@ covers it.
 This retention period applies to:
 
 - The MiFID II audit record itself.
-- The AssetTransferRequest message (or its payload_hash if the full message is not
-  retained).
+- The AssetTransferRequest message. When the full message is not retained, its
+  `payload_hash` stays in the record and its payload is kept as §6.1.5 requires: the
+  hash alone does not replace the payload.
 - The AssetTransferReceipt message (or its payload_hash).
-- The AssetTransferReversal message and its receipt, if applicable.
+- The AssetTransferReversal message and its receipt, if applicable. The payload of the
+  reversal is also kept as §6.1.5 requires.
 - All `pending_approval` and `approval_decision` messages related to the transfer.
+
+§6.1.5 states what is kept of a request and of a reversal so that their payload can be
+recovered and verified, also when the message was encrypted.
 
 The `retained_until` of a MiFID II audit record MUST NOT be earlier than its
 `processed_at` plus `P1827D`. When the applied profile is `MIFID-II`, the resolution of
@@ -2521,6 +2540,238 @@ processing of each transaction).
 
 The query interface is defined in ARSIA-State.md §7.4. Implementations MUST support at
 minimum the query fields listed above for MiFID II audit records.
+
+#### 6.1.5 Payload of the Documented Messages
+
+An `asset_transfer` record has the hash of the payload of the message that it documents,
+not the payload (ARSIA-State.md §7.1). A digest identifies content; it does not
+reconstruct it (ARSIA-Core.md §4.3.10.2). The `description` of a transfer (§3.1.1), the
+`release_condition` of an escrow (§4.1) and the `reversal_reason` of a reversal (§3.3.1)
+are members of no record. They are kept with the payload that contains them, as this
+section requires.
+
+**Records of this section.** This section applies to every `asset_transfer` record that
+documents an AssetTransferRequest or an AssetTransferReversal (§6.1.1, Stages), whether or
+not it is a MiFID II audit record. The *documented payload* of such a record is the
+payload of that message: the `payload` object as the agent validated it or, when the
+message was encrypted, the object that results from its decryption (ARSIA-Core.md §5.3).
+The documented payload is whole: the `metadata` of a request, when present, is part of it.
+
+A message for which the agent writes no `asset_transfer` record has no documented payload
+under this section: a request that the agent rejects while it validates the message, and
+an AssetTransferReversal that identifies no completed transfer (§6.1.1). Their records are
+those of ARSIA-State.md §7.1. The records of the other messages of an escrow — the
+release, the dispute and the cancellation (§4.3) — are not records of this section: what
+they state of those messages is in their members, such as `dispute_reason` and
+`cancellation_reason`.
+
+**Keeping the payload.** The agent that writes a record of this section MUST keep its
+documented payload recoverable and verifiable for as long as it retains a record of this
+section that documents that message, and in any case while ARSIA-State.md §7.3 requires
+such a record to remain available: until its `retained_until`, with any extension of the
+retention (§6.1.2), and during the additional period of its archive. Several records can
+document one message: the stages of a transfer, and the creation and the timeout of an
+escrow, which have the same `message_id` and different `record_id`s (§4.3). The payload is
+kept until the agent retains none of them. That one of them was deleted, whether or not a
+tombstone replaced it (ARSIA-State.md §7.3), does not end the obligation for the others.
+
+What is kept is the payload of the message, once, whatever the number of records that
+document it. A record that the agent writes later for the same message — a later stage of
+the transfer, or the timeout of an escrow — documents the same payload: the agent does not
+keep it again, and that record does not restore a payload that was erased or lost before it
+was written. An erasure and a loss are of the payload of the message: whichever of its
+records a recovery is asked for, the payload is that one payload, and what became of it is
+the same. A recovery is still decided for the record that is asked for. The two
+authorisations are verified for that record (Recovery, item 2), and the payload is verified
+with that record: a record of an earlier message that has no `plaintext_hash` does not
+verify a payload that a later record of the same message verifies (Messages accepted before
+the adoption, below).
+
+To recover the payload or to verify it, the agent MUST NOT depend on another party — the
+sender, the provider or a broker — nor on the availability of a key with which the message
+was signed or encrypted. After those keys are rotated, replaced or revoked, and after the
+agent is restarted, the payload is still recovered and verified. How the payload is
+represented and stored, and how the keys that protect the stored payload are managed, is
+for the implementation: it can keep earlier keys under its control, or encrypt the stored
+payload again. Whatever it chooses, what it recovers is the payload from which the hash
+stated under Verification is computed.
+
+**Protection.** The stored payload MUST be encrypted at rest, with keys managed as
+ARSIA-State.md §10.4 states. To keep a payload recoverable is not to keep it unencrypted.
+A payload whose message has `compliance.data_residency` MUST be stored, and processed for
+its recovery, within the declared zone, like the records of that message (§6.1.3,
+ARSIA-Routing.md §5). This section does not change what a payload may carry: the
+prohibitions of §1.3 apply to it, `metadata` included.
+
+**Verification.** The documented payload is verified with its record:
+
+- when the message was not encrypted, the SHA-256 of the RFC 8785 form of the payload is
+  the `payload_hash` of the record, and the record has no `plaintext_hash`;
+- when the message was encrypted, the SHA-256 of the RFC 8785 form of the decrypted
+  payload is the `plaintext_hash` of the record. Its `payload_hash` is the hash of the JWE
+  string: it identifies the ciphertext and does not verify the payload (ARSIA-Core.md
+  §5.3.1).
+
+A record of this section whose message was encrypted MUST have `plaintext_hash`, with the
+one exception stated below for a message accepted before the adoption. The agent that
+writes the record computes each hash from what it processed, and never one from the
+other: `payload_hash` from the JWE string of the envelope as it was received or sent,
+which decryption does not change, and `plaintext_hash` from the payload that it decrypted
+and validated, or that it encrypted (ARSIA-Core.md §5.3). A broker writes no record of
+this section, and relays the message without reading or storing its payload
+(ARSIA-Routing.md §7.3, Rule 4).
+
+A record does not state whether its message was encrypted. A schema verifies the form of
+`plaintext_hash` when the member is present, and cannot require it. Whether a record must
+have it, and whether each hash is the one of its message, is verified with the message
+that the record documents.
+
+The verification shows that the payload is the one that the agent recorded when it wrote
+the record, within what the chain of the record shows (ARSIA-State.md §7.2). It does not
+show, by itself, what was transmitted or received, nor that the payload is the plaintext
+of the JWE that `payload_hash` identifies. ARSIA-Core.md §5.3.1 states what the two hashes
+establish.
+
+**Recovery.** A documented payload is recovered by a procedure of the operator. This
+specification defines no endpoint, message or capability for it, and the audit trail query
+endpoint does not return these payloads (ARSIA-State.md §7.4). The procedure MUST meet all
+of the following:
+
+1. **The record identifies the payload.** A recovery is asked for one record of this
+   section, by its `record_id`. It gives the documented payload of that record, whole, in
+   a form from which its RFC 8785 form can be computed. It concerns that record alone:
+   beyond the members of that record, it shows neither the existence nor the identifier of
+   another record that documents the same message.
+2. **Authorisation first.** The operator authorises the recovery of payloads specifically:
+   `arsiaprotocol.audit.read` and `arsiaprotocol.assets.audit.read` alone do not grant it.
+   The procedure MUST give a payload only to a party that is also authorised to read its
+   record, and every restriction that applies to the record applies to its payload
+   (ARSIA-State.md §7.4). It MUST verify the two authorisations before it shows anything
+   about the payload: that the record exists, that the payload is kept, unavailable,
+   erased or lost, or that its message is an earlier one (Messages accepted before the
+   adoption, below).
+3. **Verification by the receiver.** The payload is given with its record, whole, as the
+   audit trail serves it, and with the name of the member that verifies it, `payload_hash`
+   or `plaintext_hash`. The receiver verifies the payload with what it is given, without
+   relying on the agent. The agent MUST verify the payload against the record before it
+   gives it, and MUST NOT give as recovered a payload that does not verify.
+4. **Confidentiality and residency.** The payload MUST be given only to the authorised
+   party and MUST be protected while it is given. A recovery grants no exception to the
+   residency restriction of the message.
+5. **Outcomes.** A recovery ends in one of four outcomes, and the procedure MUST NOT
+   present one as another:
+
+   | Outcome     | When |
+   |-------------|------|
+   | Recovered   | The payload is given, and it verifies against the record. |
+   | Refused     | The party is not authorised to recover payloads, or may not read the record. The answer is the same when no record has that `record_id`, and whatever became of the payload: it shows nothing of the record or of its payload. |
+   | Unavailable | The payload is kept and cannot be given for the moment. The condition is temporary, and a later recovery gives the payload. |
+   | Erased      | The payload was erased under a determination of the operator (Erasure, below). |
+
+   Only a party that has the two authorisations receives an outcome other than Refused.
+
+A payload is lost when the agent can recover it in no form that verifies against the
+record, and there is no such determination: the agent has not met this section. Before it
+states a loss, the agent tries every form in which it holds the payload: a copy that does
+not verify does not make the payload lost while another form verifies. To an authorised
+party the agent MUST state the loss as a loss. It MUST NOT present it as an erasure, nor as
+unavailable once the loss is known: a loss that the agent has established stays a loss
+while what it keeps cannot be given. The loss of a key that protects a stored payload is
+the loss of the payload only when the agent has no other way to recover the payload and to
+verify it against the record.
+
+**Erasure.** The agent MUST NOT erase a documented payload while this section requires it,
+unless the operator has determined, with its reasons, that the erasure proceeds under the
+obligations that apply to it (ARSIA-State.md §5.3.2). The protocol does not decide that
+conflict and does not verify the determination. A payload is erased when the agent can no
+longer recover it in any form that it holds, the message that §6.1.2 requires it to retain
+included. While the agent retains that message and can recover the payload from it, the
+payload is not erased, whatever copy was removed, and its recovery ends as Recovered. This
+section removes no obligation of §6.1.2: where that section requires a message to be
+retained, the determination has to cover that retention too.
+
+A determination erases a payload that the agent holds. It changes nothing of a payload that
+the agent does not hold when the erasure would be made: a payload that was lost stays lost,
+whether or not the agent had stated the loss before, and an earlier message of which only
+the hash was kept stays one (Messages accepted before the adoption, below). The evidence of
+an erasure is fixed when the payload is erased: an erasure that is asked again for the same
+payload erases nothing, and leaves the instant, the reason and the reference of that
+evidence as they are.
+
+When a payload is erased under such a determination:
+
+- the record, its `payload_hash`, its `plaintext_hash` and its stored chain value MUST NOT
+  be changed (ARSIA-State.md §7.2), and this specification defines no record of the
+  erasure. A verifier still computes the chain value again in order to compare it, as for
+  any record;
+- the agent MUST keep evidence of the determination — the `record_id`s whose payload was
+  erased, the instant of the erasure, its reason, and a reference by which the documented
+  determination can be retrieved — for at least as long as it retains any of those
+  records. The evidence is of the payload of the message: a record that the agent writes
+  afterwards for the same message is added to it;
+- a recovery of that payload by an authorised party ends as Erased, and gives the instant,
+  the reason and the reference for the record that was asked for. It names no other record
+  of that evidence.
+
+**Messages accepted before the adoption.** The *adoption* of this section by an agent is
+the moment from which the agent keeps, as this section requires, the payload of every
+AssetTransferRequest and AssetTransferReversal that it accepts. It is a reference of its
+own, which the operator keeps. It is not the migration of ARSIA-State.md §7.1, which
+concerns the members of the records: the two can be different moments, a record written
+after the migration can document a message accepted before the adoption, and
+`migration_chain_seq`, `migration_record_ids` and `former_records` (ARSIA-State.md §7.4)
+say nothing of the adoption. This specification defines no member, endpoint or date for
+it.
+
+At the adoption the operator MUST fix its evidence, which does not change afterwards: for
+each chain (ARSIA-State.md §7.2), the `chain_seq` that its last entry had at that moment;
+for the records of this section without chain fields, the list of their `record_id`s; and,
+for each message that a record of this section up to that moment documents, what
+identifies the message and whether the agent then held its whole payload. When the
+adoption and the migration are the same moment, the evidence of the migration gives the
+positions and the list. An *earlier message* is a message that this evidence names. The
+operator MUST keep the evidence for as long as the agent retains a record that documents
+an earlier message: the deletion of the record up to the adoption (ARSIA-State.md §7.3)
+does not make its message a later one. Whether a message is an earlier one follows from
+that evidence, and MUST NOT be concluded from the members of a record, the absence of
+`plaintext_hash` included. The evidence is the operator's: it adds no member to a record,
+to a tombstone or to a response of the audit trail.
+
+This section applies whole to every other message, whatever the transfer that it concerns.
+An AssetTransferReversal that the agent accepts after its adoption is kept as this section
+requires, also when the transfer that it reverses is earlier. So is a message that the
+agent had accepted at its adoption and that no record of this section documented yet.
+
+An operation can begin before the adoption and have records after it: a later stage of a
+transfer, or the timeout of an escrow, whose record documents the request that created the
+escrow (§4.3). Those records document an earlier message. What the evidence states of an
+earlier message holds for every record of it, wherever that record is written:
+
+- **Payload held.** When the agent holds the whole payload of an earlier message at its
+  adoption, it MUST keep it from then on as this section requires. From then on that
+  payload is under this section like any other. When the agent loses it afterwards it is
+  lost, and the agent MUST NOT answer that only the hash was kept.
+- **Hash only.** When the agent kept only the hash of an earlier message, and that was then
+  allowed for the message, a recovery of its payload by an authorised party ends in none
+  of the four outcomes. The procedure states that the message is an earlier one of which
+  only the hash was kept. The evidence that shows it is that of the adoption and the
+  record up to it that documented the message: the operator holds it, and the procedure
+  gives of it only what the party may read. Keeping only the hash was allowed for a
+  request, and for a reversal only when §6.1 did not apply to its transfer, because §6.1.2
+  already required the message of a reversal to be retained. A payload that is missing
+  where that was not allowed is lost. A record that the agent writes later for such a
+  message is the one record of an encrypted message to which the requirement of
+  `plaintext_hash` does not apply: the agent has no payload to hash.
+- **Payload that its record does not verify.** When the agent keeps the payload of an
+  earlier message that was encrypted, and the record that is asked for has no
+  `plaintext_hash`, which ARSIA-Core.md §5.3.1 did not require, that record cannot verify
+  the payload. The procedure MUST NOT present that payload as Recovered: it gives it, if
+  at all, with the statement that the record does not verify it.
+
+*Hash only* and *Payload that its record does not verify* are the two historical
+treatments, and the only exceptions to the four outcomes. The agent MUST NOT change the
+record of an earlier message: it does not add `plaintext_hash` to it, and does not replace
+its stored chain value (ARSIA-State.md §7.2).
 
 ### 6.2 DORA Incident Reporting Hooks
 
@@ -2875,8 +3126,8 @@ the audit record's metadata.
 
 ## 7. Assets Conformance Tests
 
-This section defines ten conformance tests for the Assets primitive. Implementations
-claiming conformance with this specification MUST pass all ten tests.
+This section defines eleven conformance tests for the Assets primitive. Implementations
+claiming conformance with this specification MUST pass all eleven tests.
 
 Each test specifies a unique identifier, a human-readable description, preconditions,
 the action to perform, and the expected result.
@@ -3153,7 +3404,11 @@ is retained and queryable.
    - `initiated_at`; `settled_at` when the receipt has it
    - `transfer_status` = `"completed"`
    - `compliance_profile_resolved` = `"MIFID-II"`
-   - `payload_hash` (SHA-256 of canonicalized payload)
+   - `payload_hash` (the hash of the payload of the request as ARSIA-State.md §7.1
+     defines it: of its canonical form, or of the JWE string when the request was
+     encrypted)
+   - `plaintext_hash` (the hash of the canonical form of the decrypted payload) when the
+     request was encrypted (§6.1.5); absent otherwise
    - `human_oversight_status`
    - `processed_at`
 3. The effective retention satisfies the `"P1827D"` profile floor (ARSIA-State.md §6.3) per ARSIA-Core.md §4.3.6.4.1.
@@ -3292,6 +3547,74 @@ immutable audit record, with the members of that stage alone, and that the filte
    completed. The prefix returns the records of the payer and of no organisation whose
    name only begins in the same way. The range of amounts returns the records of T1 with
    that `amount`. The query without a currency receives HTTP 400.
+
+### Test ASSETS-11: Payload of the Documented Messages
+
+**Test ID:** `ASSETS-11`
+
+**Description.** Verifies that the payload of a request and of a reversal is recovered and
+verified for as long as a record documents it (§6.1.5): with and without encryption, after
+the keys of the messages were replaced and the agent was restarted, only by a party that
+is authorised to recover payloads and to read the record, and with each outcome told apart
+from the others.
+
+**Preconditions:**
+
+1. Agent B is a transfer processing agent at the Compliance conformance level: its records
+   carry the chain fields (ARSIA-State.md §7.2). Its operator makes its recovery procedure
+   available to the test (§6.1.5). The procedure is not an interface of this protocol: the
+   test uses it as the operator provides it.
+2. T1 is a completed transfer whose request has `description` and `metadata`. T3 is an
+   escrow, created with a `release_condition`, that was returned at its timeout. R1 is a
+   completed reversal of T1. T4 is a completed transfer of service units to which §6.1
+   does not apply. The messages of T1, T3, R1 and T4 were not encrypted.
+3. T2 is a completed transfer whose request was encrypted (ARSIA-Core.md §5.3). R2 is a
+   completed reversal of T2, sent encrypted.
+4. After all of them were processed, Agent B replaced its encryption key and no longer
+   holds the earlier one, the senders replaced their signing keys, and Agent B was
+   restarted.
+5. Party P is authorised to recover payloads and to read every record of the test. Party Q
+   has a token that grants `arsiaprotocol.assets.audit.read`, and is not authorised to
+   recover payloads. Party S is authorised to recover payloads, and policy restricts it to
+   the records whose `processed_at` is earlier than the timeout of T3 (ARSIA-State.md
+   §7.4): it may read the creation record of T3 and not its timeout record.
+6. The records of T4 are in a chain C. Party V has unrestricted general access
+   (ARSIA-State.md §7.4) and holds the head of C, obtained after T4 was completed.
+7. The operator can make the stored payloads unavailable for a time. It can erase the
+   payload of T4 under a determination (§6.1.5), so that Agent B holds it in no form.
+
+**Action:**
+
+1. P recovers the payload of the completed record of T1 and of T2, of the creation record
+   and of the timeout record of T3, of the records of R1 and R2, and of the completed
+   record of T4.
+2. Q asks for the payload of the completed record of T1. S asks for the payload of the
+   creation record of T3, of its timeout record, and of a `record_id` that no record has.
+3. The stored payloads are made unavailable, and P asks for the payload of T1. They are
+   made available again, and P asks again.
+4. V retrieves C whole and verifies it (ARSIA-State.md §7.2, §7.4). The operator erases
+   the payload of T4 under a determination. P asks for the payload of T4, and V retrieves
+   and verifies C again.
+
+**Expected Result:**
+
+1. Each recovery of step 1 gives the whole payload, with its record: `description` and
+   `metadata` in T1, `release_condition` in T3, `reversal_reason` in R1 and R2. For T1,
+   T3, R1 and T4, the SHA-256 of the RFC 8785 form of the payload is the `payload_hash` of
+   the record, which has no `plaintext_hash`. For T2 and R2 it is the `plaintext_hash` of
+   the record, and the `payload_hash` of the record is the SHA-256 of the JWE string of
+   the message. The two records of T3 give the same payload.
+2. Q is refused, without a payload. S receives the payload by the creation record of T3,
+   and nothing in that answer shows that another record documents the same message. The
+   two other requests of S are refused in the same way as that of Q: no answer shows
+   whether the record exists or what became of its payload. No query of the audit trail
+   endpoint returns a payload, whatever the token.
+3. The first request of step 3 ends as Unavailable, not as Erased, and the second gives
+   the payload.
+4. The request of P in step 4 ends as Erased, with the instant, the reason and the
+   reference of the determination. The records of T4 are the same in the two retrievals of
+   C, member by member, and C verifies both times against the head that V held: the
+   erasure changed no record and no stored chain value.
 
 ---
 

@@ -86,7 +86,7 @@
 | ASSETS-§3.1.1-37 | 3.1.1 | MUST | sdk | behavioural_positive | Receiving agent must implement duplicate detection per ARSIA-Core §10.3 | — | ITV-365 |
 | ASSETS-§3.1.1-38 | 3.1.1 | MUST | sdk | behavioural_positive | Duplicate idempotency_key must return original response without re-executing the transfer | — | ITV-366 |
 | ASSETS-§3.1.1-39 | 3.1.1 | OPTIONAL | sdk | structural | metadata field is optional in AssetTransferRequest payload.args | arsia-asset-transfer-request | ITV-118 |
-| ASSETS-§3.1.1-40 | 3.1.1 | MUST | sdk | behavioural_positive | metadata is included in audit payload_hash (SHA-256) when audit_required is true | — | — |
+| ASSETS-§3.1.1-40 | 3.1.1 | MUST | sdk | behavioural_positive | When audit_required is true the audit record MUST include the payload_hash of the request, as State §7.1 defines it with and without encryption; the payload that it identifies includes metadata, which has no member in a record and is recovered only with that payload (§6.1.5) | — | ITV-871, ITV-874 |
 | ASSETS-§3.1.1-41 | 3.1.1 | MUST_NOT | sdk | behavioural_negative | metadata must not contain financial account identifiers, payment card data, or banking credentials | arsia-asset-transfer-request | ITV-342, ITV-343, ITV-344, ITV-353 |
 | ASSETS-§3.2-01 | 3.2 | REQUIRED | sdk | behavioural_positive | AssetTransferReceipt correlation_id must equal the AssetTransferRequest id | arsia-message | ATV-01, ITV-367 |
 | ASSETS-§3.2-02 | 3.2 | MUST | sdk | behavioural_positive | Receipt correlation_id must be byte-for-byte equal to the request message id | — | ITV-367 |
@@ -293,6 +293,31 @@
 | ASSETS-§6.1.3-02 | 6.1.3 | MUST | deployment | behavioural_positive | Messages with data_residency set MUST be routed through a Compliance Broker in that zone | — | — |
 | ASSETS-§6.1.4-01 | 6.1.4 | MUST | sdk | behavioural_positive | MiFID II audit records MUST be queryable by payment reference, payer, payee, initiation, profile, transfer status and amount, with the parameters of State §7.4 | — | ITV-823, ITV-825, ITV-826, ITV-827 |
 | ASSETS-§6.1.4-02 | 6.1.4 | MUST | sdk | behavioural_positive | Implementations MUST support at minimum the seven specified MiFID II query fields | — | ITV-823, ITV-825, ITV-826, ITV-827 |
+| ASSETS-§6.1.5-01 | 6.1.5 | MUST | sdk | behavioural_positive | The agent that writes a record of this section MUST keep its documented payload recoverable and verifiable for as long as it retains a record of the section that documents that message — until its retained_until, with any extension, and during its archive — and until it retains none of the records of that message; the payload is kept once for the message, and a record written later for it neither keeps it again nor restores a payload that was erased or lost | — | ITV-871, ITV-872, ITV-873, ITV-879, INV-449 |
+| ASSETS-§6.1.5-02 | 6.1.5 | MUST_NOT | sdk | behavioural_negative | To recover or to verify the payload the agent MUST NOT depend on another party nor on the availability of a key with which the message was signed or encrypted; the payload is recovered and verified after those keys are replaced and after the agent is restarted | — | ITV-874, ITV-875 |
+| ASSETS-§6.1.5-03 | 6.1.5 | MUST | deployment | behavioural_positive | The stored payload MUST be encrypted at rest, with keys managed as State §10.4 states; to keep a payload recoverable is not to keep it unencrypted | — | ITV-871 |
+| ASSETS-§6.1.5-04 | 6.1.5 | MUST | deployment | behavioural_positive | A payload whose message has compliance.data_residency MUST be stored, and processed for its recovery, within the declared zone | — | — |
+| ASSETS-§6.1.5-05 | 6.1.5 | MUST | sdk | behavioural_positive | A record of this section whose message was encrypted MUST have plaintext_hash, the hash of the decrypted payload, computed apart from payload_hash, the hash of the JWE string; the schema verifies its form and cannot require it; the one exception is a record written later for an earlier message of which only the hash was kept | arsia-audit-record | ITV-874, ITV-875, INV-443, INV-445 |
+| ASSETS-§6.1.5-06 | 6.1.5 | MUST | operational_policy | procedural | The recovery procedure of the operator MUST meet the five points: the record identifies the payload, authorisation first, verification by the receiver, confidentiality and residency, and the four outcomes | — | ITV-871, ITV-876, ITV-877 |
+| ASSETS-§6.1.5-07 | 6.1.5 | MUST | sdk | behavioural_positive | The procedure MUST give a payload only to a party that is also authorised to read its record, and every restriction that applies to the record applies to its payload; a recovery shows neither the existence nor the identifier of another record of the same message | — | ITV-872, ITV-873, ITV-877 |
+| ASSETS-§6.1.5-08 | 6.1.5 | MUST | sdk | behavioural_positive | The procedure MUST verify the two authorisations before it shows anything about the payload: that the record exists, that the payload is kept, unavailable, erased or lost, or that its message is an earlier one | — | ITV-871, ITV-876, ITV-877 |
+| ASSETS-§6.1.5-09 | 6.1.5 | MUST | sdk | behavioural_positive | The agent MUST verify the payload against the record before it gives it, with payload_hash or, for an encrypted message, plaintext_hash; the payload is given with its record, whole, and with the name of that member, and its receiver verifies it with what it is given | — | ITV-871, ITV-874, INV-446 |
+| ASSETS-§6.1.5-10 | 6.1.5 | MUST_NOT | sdk | behavioural_negative | The agent MUST NOT give as recovered a payload that does not verify against the record | — | INV-445, INV-446 |
+| ASSETS-§6.1.5-11 | 6.1.5 | MUST | sdk | behavioural_positive | The payload MUST be given only to the authorised party: arsiaprotocol.audit.read and arsiaprotocol.assets.audit.read alone do not authorise the recovery | — | ITV-871, INV-448 |
+| ASSETS-§6.1.5-12 | 6.1.5 | MUST | deployment | behavioural_positive | The payload MUST be protected while it is given, and a recovery grants no exception to the residency restriction of the message | — | — |
+| ASSETS-§6.1.5-13 | 6.1.5 | MUST_NOT | sdk | behavioural_negative | The procedure MUST NOT present one of the four outcomes — Recovered, Refused, Unavailable, Erased — as another; a refusal is the same whatever its reason | — | ITV-871, ITV-876, ITV-877 |
+| ASSETS-§6.1.5-14 | 6.1.5 | MUST | sdk | behavioural_positive | A payload that the agent can recover in no form that verifies against the record, without a determination, is lost, after every form in which the agent holds it is tried: to an authorised party the agent MUST state the loss as a loss | — | INV-446, INV-447 |
+| ASSETS-§6.1.5-15 | 6.1.5 | MUST_NOT | sdk | behavioural_negative | The agent MUST NOT present a loss as an erasure, nor as unavailable once the loss is known: a loss that it has established stays a loss while what it keeps cannot be given, and a later determination of erasure changes nothing of a payload that the agent does not hold | — | INV-447 |
+| ASSETS-§6.1.5-16 | 6.1.5 | MUST_NOT | operational_policy | procedural | The agent MUST NOT erase a documented payload while the section requires it, unless the operator has determined, with its reasons, that the erasure proceeds; a payload is erased only when the agent recovers it in no form that it holds, the message that §6.1.2 has it retain included | — | ITV-877 |
+| ASSETS-§6.1.5-17 | 6.1.5 | MUST_NOT | sdk | behavioural_negative | When a payload is erased under a determination the record, its payload_hash, its plaintext_hash and its stored chain value MUST NOT be changed; a verifier still computes the chain value again to compare it | — | ITV-877, INV-450 |
+| ASSETS-§6.1.5-18 | 6.1.5 | MUST | sdk | behavioural_positive | The agent MUST keep evidence of the determination — the record_ids, the instant, the reason and a reference — for at least as long as it retains any of those records; the evidence is of the payload of the message, and a record written afterwards for that message is added to it; an Erased answer gives the instant, the reason and the reference for the record asked for and names no other record; an erasure asked again for the same payload leaves the instant, the reason and the reference as they are | — | ITV-877 |
+| ASSETS-§6.1.5-19 | 6.1.5 | MUST | operational_policy | procedural | At the adoption of the section the operator MUST fix its evidence, which does not change afterwards: for each chain the chain_seq of its last entry, the record_ids of the records of the section without chain fields and, for each message that those records document, what identifies it and whether the agent then held its whole payload; the adoption is a reference of its own, apart from the migration of State §7.1 | — | ITV-878 |
+| ASSETS-§6.1.5-20 | 6.1.5 | MUST_NOT | sdk | behavioural_negative | Whether a message is an earlier one follows from the evidence of the adoption, and MUST NOT be concluded from the members of a record, the absence of plaintext_hash included | — | ITV-878 |
+| ASSETS-§6.1.5-21 | 6.1.5 | MUST | sdk | behavioural_positive | When the agent holds the whole payload of an earlier message at its adoption it MUST keep it from then on as the section requires; a reversal accepted after the adoption is kept also when the transfer that it reverses is earlier | — | ITV-878 |
+| ASSETS-§6.1.5-22 | 6.1.5 | MUST_NOT | sdk | behavioural_negative | The procedure MUST NOT present as Recovered the payload of an earlier encrypted message when the record that is asked for has no plaintext_hash: it gives it, if at all, with the statement that the record does not verify it | — | INV-451 |
+| ASSETS-§6.1.5-23 | 6.1.5 | MUST_NOT | sdk | behavioural_negative | The agent MUST NOT change the record of an earlier message: it adds no plaintext_hash to it and does not replace its stored chain value | — | INV-451 |
+| ASSETS-§6.1.5-24 | 6.1.5 | MUST | operational_policy | procedural | The operator MUST keep the evidence of the adoption for as long as the agent retains a record that documents an earlier message: the deletion of the record up to the adoption does not make its message a later one, and the evidence adds no member to a record, a tombstone or a response of the audit trail | — | ITV-878 |
+| ASSETS-§6.1.5-25 | 6.1.5 | MUST_NOT | sdk | behavioural_negative | A payload of an earlier message that the agent held at its adoption is under the section from then on: when the agent loses it afterwards it is lost, and the agent MUST NOT answer that only the hash was kept | — | — |
 | ASSETS-§6.2-01 | 6.2 | MUST | sdk_enabled | behavioural_positive | Infrastructure failures meeting the incident-candidate criteria MUST generate an ICT incident candidate event (ict_incident) | — | — |
 | ASSETS-§6.2.1-01 | 6.2.1 | MUST | sdk | behavioural_positive | Receiving agent MUST classify each failure as infrastructure or business logic | — | — |
 | ASSETS-§6.2.1-02 | 6.2.1 | MUST | sdk | behavioural_negative | DORA incident events MUST only be generated for infrastructure failures, not business logic | — | — |
@@ -323,7 +348,7 @@
 | ASSETS-§6.3.2-03 | 6.3.2 | MUST | deployment | behavioural_positive | Implementations without hardware-bound keys MUST use SCA Option A | — | — |
 | ASSETS-§6.3.3-01 | 6.3.3 | MAY | sdk_enabled | behavioural_positive | Transfers qualifying for SCA exemption MAY proceed without two-party authorisation | — | — |
 | ASSETS-§6.3.3-02 | 6.3.3 | MUST | sdk | behavioural_positive | SCA exemptions MUST be recorded in audit trail with human_oversight_status not_required | — | — |
-| ASSETS-§7-01 | 7 | MUST | sdk | behavioural_positive | Conformant implementations MUST pass all ten Assets conformance tests | — | — |
+| ASSETS-§7-01 | 7 | MUST | sdk | behavioural_positive | Conformant implementations MUST pass all eleven Assets conformance tests | — | — |
 | ASSETS-§7-02 | 7 | MAY | sdk_enabled | informational | Rejected request MAY generate an audit record (successful transfer audit is not generated) | — | — |
 | ASSETS-§7-03 | 7 | MAY | sdk | informational | Duplicate response MAY have a different envelope id and ts than the original | — | ITV-403 |
 | ASSETS-§7-04 | 7 | MUST | sdk | behavioural_positive | Duplicate response payload.result content MUST be identical to the original response | — | ITV-403 |
@@ -336,11 +361,11 @@ Generated: 2026-07-29
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 324 |
-| Schema ≠ — | 159 |
-| Vector ≠ — | 192 |
-| Both ≠ — | 130 |
-| Both = — (gaps) | 103 |
+| Total requirements | 349 |
+| Schema ≠ — | 160 |
+| Vector ≠ — | 215 |
+| Both ≠ — | 131 |
+| Both = — (gaps) | 105 |
 
 ### Per-section breakdown
 
@@ -348,10 +373,10 @@ Generated: 2026-07-29
 |---|-------|-----------|-----------|---------|---------|
 | 1 | 9 | 5 | 3 | 3 | 4 |
 | 2 | 25 | 18 | 19 | 17 | 5 |
-| 3 | 136 | 84 | 96 | 60 | 16 |
+| 3 | 136 | 84 | 97 | 60 | 15 |
 | 4 | 52 | 16 | 27 | 16 | 25 |
 | 5 | 37 | 6 | 12 | 6 | 25 |
-| 6 | 60 | 30 | 33 | 28 | 25 |
+| 6 | 85 | 31 | 55 | 29 | 28 |
 | 7 | 4 | 0 | 2 | 0 | 2 |
 | Abstract | 1 | 0 | 0 | 0 | 1 |
 
@@ -374,3 +399,4 @@ Generated: 2026-07-29
 | retrieval of a receipt authenticated under Core §6.7; assets.audit.read accepted at the audit endpoint for asset_transfer records | §3.2.1, §5.1.7 | — | ITV-783, INV-355 |
 | one audit record for each stage of a transfer: the MiFID II audit record is the asset_transfer record with the members of §6.1.1; stages, links between records, retention of 1827 days under any profile, queries | §3.2.1, §3.3.2, §4.3, §5.2, §6.1 | audit-record, mifid-audit-record | ITV-39, ITV-40, ITV-122, ITV-123, ITV-144, ITV-145, ITV-806..829, ITV-833..839, ITV-849, INV-386..410, INV-414..420 |
 | a receipt reports a transfer that was submitted: an error for what is not, a failed receipt only for a failure that the provider confirmed, the undetermined outcome reconciled and answered asynchronously, initiated_at the instant of the submission, settled_at that of the provider, the amount submitted, the key receipt:{audit_id}, the reversible balance and the codes of a refused reversal, the reference of a reversal, the window of a transfer without settled_at, ASSETS-04, ASSETS-08 | §3.1.1, §3.2.1, §3.2.3, §3.3.1, §3.3.2, §4.2.1, §4.2.4, §6.1.1, ASSETS-04, ASSETS-08 | asset-transfer-receipt, asset-transfer-reversal, audit-record (descriptions) | ITV-855..870, INV-438..442; ATV-02, ITV-762, ITV-811, ITV-818, ITV-836, ITV-838 and INV-305 corrected |
+| the payload of a documented request or reversal: kept once for the message for as long as a record documents it, encrypted at rest, verified with payload_hash or, when the message was encrypted, plaintext_hash, and recovered by the operator's procedure under an authorisation of its own, with its record; the four outcomes, a loss stated as a loss, the erasure under a determination, the adoption apart from the migration, its evidence and the two historical treatments of an earlier message; description, metadata, reversal_reason and release_condition in no record; ASSETS-07, ASSETS-11 | §3.1.1, §3.3.1, §4.1, §5.1.7, §6.1.1, §6.1.2, §6.1.5, ASSETS-07, ASSETS-11 | asset-transfer-request, asset-transfer-reversal, escrow-conditions, audit-record (descriptions) | ITV-871..879, INV-443..451 |

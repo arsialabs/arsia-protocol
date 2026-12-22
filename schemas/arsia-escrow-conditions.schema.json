@@ -17,7 +17,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 512,
-      "description": "Human-readable description of the condition that must be satisfied for the escrowed value to be released to the payee. Logged in the audit trail and visible to all parties and oversight agents. SHOULD be specific enough for a human auditor to evaluate whether the condition was actually met when the release trigger was received. Per ARSIA-Assets.md §4.1 'release_condition'."
+      "description": "Human-readable description of the condition that must be satisfied for the escrowed value to be released to the payee. Visible to all parties and oversight agents. No audit record has it: the record of the creation has the hash of the payload, which the agent keeps so that it can be recovered and verified (ARSIA-Assets.md §6.1.5). SHOULD be specific enough for a human auditor to evaluate whether the condition was actually met when the release trigger was received. Per ARSIA-Assets.md §4.1 'release_condition'."
     },
     "release_trigger": {
       "allOf": [
