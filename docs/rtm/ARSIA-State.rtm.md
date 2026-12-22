@@ -344,10 +344,10 @@
 | STATE-§7.1-15 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.to_agent field is REQUIRED (string, agent-id of recipient) | arsia-audit-record | — |
 | STATE-§7.1-16 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.intent field is REQUIRED (intent from the originating message) | arsia-audit-record | — |
 | STATE-§7.1-17 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.payload_type field is REQUIRED (payload.type from the originating message) | arsia-audit-record | — |
-| STATE-§7.1-18 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.payload_hash field is REQUIRED (SHA-256 of canonicalised payload) | arsia-audit-record | — |
+| STATE-§7.1-18 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.payload_hash field is REQUIRED (SHA-256 of the canonicalised payload, or of the JWE Compact Serialization string when the message was encrypted) | arsia-audit-record | — |
 | STATE-§7.1-19 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.compliance_profile_declared (profile as declared, null, or "none") and compliance_profile_resolved (profile actually applied, or "none") fields are REQUIRED | arsia-audit-record | — |
 | STATE-§7.1-20 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.operator_id field is REQUIRED (owner_id from the agent's IdentityRecord) | arsia-audit-record | — |
-| STATE-§7.1-21 | 7.1 | OPTIONAL | sdk | structural | ArsiaAuditRecord.plaintext_hash field is OPTIONAL; present only when the originating message has security.encrypted=true | arsia-audit-record | ITV-525, ITV-526 |
+| STATE-§7.1-21 | 7.1 | OPTIONAL | sdk | structural | ArsiaAuditRecord.plaintext_hash field is OPTIONAL in the schema; present only when the originating message has security.encrypted=true | arsia-audit-record | ITV-525, ITV-526 |
 | STATE-§7.1-22 | 7.1 | REQUIRED | sdk | structural | ArsiaAuditRecord.declared_retention is REQUIRED (nullable; null when omitted, including a rejected declaration) | arsia-audit-record | INV-53, ITV-622 |
 | STATE-§7.1-23 | 7.1 | MUST_NOT | sdk | behavioural_positive | On a record carrying obligation_resolution, the retention fields MUST NOT diverge from those derived from its retention member (rejection records: evidence retained under the profile minimum) | arsia-audit-record | ITV-97, ITV-600, ITV-622 |
 | STATE-§7.1-24 | 7.1 | REQUIRED | sdk | structural | obligation_resolution is REQUIRED on covered records (intent request; event_type request, state_set, state_delete, state_purge, state_grant, state_revoke, asset_transfer, rollback) and on compliance rejection records | arsia-audit-record | ITV-601, ITV-600, INV-54, INV-56 |
@@ -367,6 +367,7 @@
 | STATE-§7.1-38 | 7.1 | MUST | sdk | behavioural_positive | At its migration the agent MUST fix the migration position of each chain, and the list of the record_ids of its asset_transfer records without chain fields, which do not change afterwards | — | ITV-846, ITV-847, INV-428 |
 | STATE-§7.1-39 | 7.1 | MUST | operational_policy | procedural | The operator's audit policy MUST state the migration positions, with the chains of the log | — | — |
 | STATE-§7.1-40 | 7.1 | MUST | sdk | structural | The agent MUST verify every asset_transfer record that it writes with the schema of the record and, where Assets §6.1 applies by any of its three conditions, with the MiFID schema; the form of a former record is an exception for reading alone, from which a record that is written never benefits, also when the two forms have the same members | arsia-audit-record, arsia-mifid-audit-record | INV-422, INV-423, INV-430, ITV-813 |
+| STATE-§7.1-41 | 7.1 | REQUIRED | sdk | structural | plaintext_hash is REQUIRED of the asset_transfer records of an encrypted AssetTransferRequest or AssetTransferReversal, from the adoption of Assets §6.1.5 and with the exception that it states for a message accepted earlier; a record does not state whether its message was encrypted, so the schema verifies the form of the member and the rule is verified with the message | arsia-audit-record | ITV-874, ITV-875, INV-443 |
 | STATE-§7.2-01 | 7.2 | MUST | deployment | behavioural_positive | Audit records MUST be append-only. | — | STV-07 |
 | STATE-§7.2-02 | 7.2 | MUST_NOT | deployment | behavioural_negative | Once an ArsiaAuditRecord is written, it MUST NOT be modified. | — | — |
 | STATE-§7.2-03 | 7.2 | MUST | sdk | procedural | New audit records MUST be created for status changes; existing records MUST NOT be updated | — | STV-07 |
@@ -496,10 +497,10 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 484 |
-| Schema ≠ — | 198 |
-| Vector ≠ — | 281 |
-| Both ≠ — | 147 |
+| Total requirements | 485 |
+| Schema ≠ — | 199 |
+| Vector ≠ — | 282 |
+| Both ≠ — | 148 |
 | Both = — (gaps) | 152 |
 
 ### Per-section breakdown
@@ -512,7 +513,7 @@ Generated: 2026-07-22
 | 4 | 36 | 5 | 8 | 1 | 24 |
 | 5 | 34 | 9 | 14 | 8 | 19 |
 | 6 | 19 | 14 | 8 | 8 | 5 |
-| 7 | 99 | 57 | 63 | 40 | 19 |
+| 7 | 100 | 58 | 64 | 41 | 19 |
 | 8 | 21 | 10 | 19 | 9 | 1 |
 | 9 | 3 | 2 | 2 | 2 | 1 |
 | 10 | 26 | 4 | 5 | 2 | 19 |
@@ -542,3 +543,4 @@ Generated: 2026-07-22
 | audit queries: reading, valid values, refusals, order, cursors and consistency between pages | §7.4, §7.2 | audit-query-response | ITV-798..805, ITV-830..832, INV-371..385, INV-411..413 |
 | financial members of asset_transfer records, retained_until of a MiFID II audit record, and the financial filters | §7.1, §7.4 | audit-record, audit-query-response | ITV-88..92, ITV-96, ITV-586, ITV-725, ITV-806..829, ITV-833..839, INV-386..410, INV-414..419 |
 | asset_transfer records written before the migration to the members of Assets §6.1.1: kept as they were written, told by their origin, read with it and never written again; former_records | §7.1, §7.4 | audit-record, audit-query-response | ITV-840..848, ITV-850..854, INV-421..437 |
+| plaintext_hash REQUIRED of the asset_transfer records of an encrypted request or reversal, from the adoption of Assets §6.1.5 and with its exception, and what matching values show; the adoption apart from the migration; the payloads of that section not returned by the audit endpoint nor granted by its capabilities | §7.1, §7.4 | audit-record (description) | ITV-874, ITV-875, INV-443 |

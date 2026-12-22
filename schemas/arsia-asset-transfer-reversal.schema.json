@@ -22,7 +22,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 512,
-      "description": "Human-readable explanation of why the reversal is being requested. Logged in the audit trail alongside the original transfer record. MUST be specific enough for a compliance officer to understand the business justification. Per ARSIA-Assets.md §3.3.1 'reversal_reason'."
+      "description": "Human-readable explanation of why the reversal is being requested. No audit record has it: the reversal record has the hash of the payload, which the agent keeps so that it can be recovered and verified (§6.1.5). MUST be specific enough for a compliance officer to understand the business justification. Per ARSIA-Assets.md §3.3.1 'reversal_reason'."
     },
     "requested_by": {
       "allOf": [

@@ -223,10 +223,10 @@
 | CORE-§5.3-14 | 5.3 | MUST | sdk | behavioural_negative | When decryption succeeds and the plaintext fails the parsing or the decrypted view, the recipient MUST reject the message with error code invalid_request | arsia-message | INV-250, INV-251, INV-254 |
 | CORE-§5.3-12 | 5.3 | MAY | sdk | interoperability | ECDH-ES+A256KW with A256GCM MAY be used for multi-recipient encryption | — | ITV-64 |
 | CORE-§5.3-13 | 5.3 | MAY | sdk | interoperability | RSA-OAEP-256 with A256GCM MAY be used for legacy encryption interoperability | — | ITV-63 |
-| CORE-§5.3.1-01 | 5.3.1 | MUST | sdk | structural | payload_hash MUST be SHA-256(UTF-8(payload)) where payload is the JWE Compact Serialization string when security.encrypted is true | arsia-audit-record | ITV-525 |
-| CORE-§5.3.1-02 | 5.3.1 | SHOULD | sdk | behavioural_positive | Sender SHOULD include plaintext_hash in its audit record when security.encrypted is true | arsia-audit-record | ITV-525 |
-| CORE-§5.3.1-03 | 5.3.1 | SHOULD | sdk | behavioural_positive | Recipient SHOULD include plaintext_hash in its audit record after decryption | arsia-audit-record | — |
-| CORE-§5.3.1-04 | 5.3.1 | MUST_NOT | sdk | behavioural_negative | plaintext_hash MUST NOT be present when security.encrypted is false or absent | — | ITV-526 |
+| CORE-§5.3.1-01 | 5.3.1 | MUST | sdk | structural | payload_hash MUST be SHA-256(UTF-8(payload)) where payload is the JWE Compact Serialization string when security.encrypted is true | arsia-audit-record | ITV-525, ITV-874, ITV-875 |
+| CORE-§5.3.1-02 | 5.3.1 | SHOULD | sdk | behavioural_positive | Sender SHOULD include plaintext_hash in its audit record when security.encrypted is true; this is the general rule, and Assets §6.1.5 requires the member of the asset_transfer records of an encrypted AssetTransferRequest or AssetTransferReversal, from its adoption and with the exception that it states | arsia-audit-record | ITV-525 |
+| CORE-§5.3.1-03 | 5.3.1 | SHOULD | sdk | behavioural_positive | Recipient SHOULD include plaintext_hash in its audit record after decryption; this is the general rule, and Assets §6.1.5 requires the member of the asset_transfer records of an encrypted AssetTransferRequest or AssetTransferReversal, from its adoption and with the exception that it states | arsia-audit-record | — |
+| CORE-§5.3.1-04 | 5.3.1 | MUST_NOT | sdk | behavioural_negative | plaintext_hash MUST NOT be present when security.encrypted is false or absent | — | ITV-526, INV-444 |
 | CORE-§6.1-01 | 6.1 | REQUIRED | external | structural | JWT iss claim MUST identify the Authorization Server that issued the token | arsia-jwt-claims | — |
 | CORE-§6.1-02 | 6.1 | REQUIRED | sdk | structural | JWT sub claim MUST contain the requesting agent's identifier per §3 | arsia-jwt-claims | — |
 | CORE-§6.1-03 | 6.1 | REQUIRED | sdk | structural | JWT aud claim MUST contain the target agent's identifier per §3 | arsia-jwt-claims | — |
@@ -560,3 +560,4 @@ Generated: 2026-07-22
 | status endpoint: envelope form and object form with the same guarantees; terminal envelope defined | §8.1, §8.3, §10.3 | arsia-message long-running-status | ITV-749..751, ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, ITV-775, INV-280, INV-281, INV-302..304, INV-318..323, INV-330, INV-334, INV-336, INV-337 |
 | NEW §6.7 requests without an envelope: token, authorization, proof, tolerance, order of the refusals and caching for status and result URLs, the audit trail and a restricted action registry | §6.7, §6.3, §8.1, §8.3, §8.4, §11.1.1 | arsia-dpop-proof htm | ITV-776..797, INV-339..370 |
 | order of the refusals of an audit query: 400 for a query that is not valid, before the chain; one 403 for a chain that may not be read whole and for one that does not exist | §6.7 | — | INV-371..385 |
+| plaintext_hash, recommended in general, required by Assets §6.1.5 of the asset_transfer records of an encrypted request or reversal | §5.3.1 | — | ITV-874, ITV-875, INV-444 |
