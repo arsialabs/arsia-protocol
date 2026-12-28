@@ -313,7 +313,7 @@
 | STATE-§6.1-03 | 6.1 | SHOULD | operational_policy | behavioural_positive | Operators SHOULD maintain GDPR Art. 30 records for all interactions involving personal data | — | — |
 | STATE-§6.1-04 | 6.1 | MUST | sdk | behavioural_positive | GDPR-STANDARD with pii_involved true: audit_required is always effectively true (Core §4.3.8, Rule 7) | arsia-compliance-field | ITV-553, ITV-554 |
 | STATE-§6.2-01 | 6.2 | RECOMMENDED | sdk_enabled | behavioural_positive | EU-AI-ACT-HIGH-RISK: data_residency "EU" is RECOMMENDED for EU-based operators | — | — |
-| STATE-§6.2-02 | 6.2 | MUST | sdk | behavioural_positive | EU-AI-ACT-HIGH-RISK: every response MUST include payload.explanation with reasoning, confidence, and inputs_used | arsia-compliance-field | — |
+| STATE-§6.2-02 | 6.2 | MUST | sdk | behavioural_positive | EU-AI-ACT-HIGH-RISK: every response MUST include payload.explanation with reasoning, confidence, and inputs_used; Actions §5.1 states which response that is when an action is acknowledged before it ends | arsia-compliance-field | — |
 | STATE-§6.2-03 | 6.2 | MUST_NOT | sdk | behavioural_negative | EU-AI-ACT-HIGH-RISK: when the effective oversight set includes required_before_execution, the action MUST NOT execute until human approval via the pending_approval flow | arsia-compliance-field, arsia-message | ITV-421, ITV-609 |
 | STATE-§6.2-05 | 6.2 | SHOULD | sdk_enabled | behavioural_positive | A receiving agent that receives EU-AI-ACT-HIGH-RISK from an agent not classified as high-risk SHOULD log a compliance warning | — | — |
 | STATE-§6.3-01 | 6.3 | MUST | external | behavioural_positive | MIFID-II: major ICT-related incidents MUST be reported to competent authorities | — | — |
@@ -368,6 +368,7 @@
 | STATE-§7.1-39 | 7.1 | MUST | operational_policy | procedural | The operator's audit policy MUST state the migration positions, with the chains of the log | — | — |
 | STATE-§7.1-40 | 7.1 | MUST | sdk | structural | The agent MUST verify every asset_transfer record that it writes with the schema of the record and, where Assets §6.1 applies by any of its three conditions, with the MiFID schema; the form of a former record is an exception for reading alone, from which a record that is written never benefits, also when the two forms have the same members | arsia-audit-record, arsia-mifid-audit-record | INV-422, INV-423, INV-430, ITV-813 |
 | STATE-§7.1-41 | 7.1 | REQUIRED | sdk | structural | plaintext_hash is REQUIRED of the asset_transfer records of an encrypted AssetTransferRequest or AssetTransferReversal, from the adoption of Assets §6.1.5 and with the exception that it states for a message accepted earlier; a record does not state whether its message was encrypted, so the schema verifies the form of the member and the rule is verified with the message | arsia-audit-record | ITV-874, ITV-875, INV-443 |
+| STATE-§7.1-42 | 7.1 | REQUIRED | sdk | structural | plaintext_hash is REQUIRED, on the terms of Assets §6.1.5, of the records of an encrypted message in which an executing agent gives an explanation — the pending_approval and response records and the approval_expired record of such a pending_approval — for the agents that implement Actions §5.3; where neither requirement applies the member stays OPTIONAL in the record of an encrypted message, and is never present in another | arsia-audit-record | ITV-890, ITV-893, INV-453 |
 | STATE-§7.2-01 | 7.2 | MUST | deployment | behavioural_positive | Audit records MUST be append-only. | — | STV-07 |
 | STATE-§7.2-02 | 7.2 | MUST_NOT | deployment | behavioural_negative | Once an ArsiaAuditRecord is written, it MUST NOT be modified. | — | — |
 | STATE-§7.2-03 | 7.2 | MUST | sdk | procedural | New audit records MUST be created for status changes; existing records MUST NOT be updated | — | STV-07 |
@@ -497,10 +498,10 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 485 |
-| Schema ≠ — | 199 |
-| Vector ≠ — | 282 |
-| Both ≠ — | 148 |
+| Total requirements | 486 |
+| Schema ≠ — | 200 |
+| Vector ≠ — | 283 |
+| Both ≠ — | 149 |
 | Both = — (gaps) | 152 |
 
 ### Per-section breakdown
@@ -513,7 +514,7 @@ Generated: 2026-07-22
 | 4 | 36 | 5 | 8 | 1 | 24 |
 | 5 | 34 | 9 | 14 | 8 | 19 |
 | 6 | 19 | 14 | 8 | 8 | 5 |
-| 7 | 100 | 58 | 64 | 41 | 19 |
+| 7 | 101 | 59 | 65 | 42 | 19 |
 | 8 | 21 | 10 | 19 | 9 | 1 |
 | 9 | 3 | 2 | 2 | 2 | 1 |
 | 10 | 26 | 4 | 5 | 2 | 19 |
@@ -544,3 +545,4 @@ Generated: 2026-07-22
 | financial members of asset_transfer records, retained_until of a MiFID II audit record, and the financial filters | §7.1, §7.4 | audit-record, audit-query-response | ITV-88..92, ITV-96, ITV-586, ITV-725, ITV-806..829, ITV-833..839, INV-386..410, INV-414..419 |
 | asset_transfer records written before the migration to the members of Assets §6.1.1: kept as they were written, told by their origin, read with it and never written again; former_records | §7.1, §7.4 | audit-record, audit-query-response | ITV-840..848, ITV-850..854, INV-421..437 |
 | plaintext_hash REQUIRED of the asset_transfer records of an encrypted request or reversal, from the adoption of Assets §6.1.5 and with its exception, and what matching values show; the adoption apart from the migration; the payloads of that section not returned by the audit endpoint nor granted by its capabilities | §7.1, §7.4 | audit-record (description) | ITV-874, ITV-875, INV-443 |
+| plaintext_hash REQUIRED also of the records of an encrypted message in which an executing agent gives an explanation, for the agents that implement Actions §5.3; the payloads of that section not returned by the audit endpoint nor granted by its capabilities; which response a profile requires an explanation of when an action is acknowledged before it ends | §6.2, §6.5, §7.1, §7.4 | audit-record (description) | ITV-890, ITV-893, INV-453 |

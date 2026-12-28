@@ -2559,8 +2559,9 @@ this profile's controls are ARSIA technical choices anticipating those obligatio
 **EU AI Act Art. 13 — Transparency and provision of information to deployers.**
 `explainability_required` defaults to `true`. Every response to a message under this
 profile MUST include a `payload.explanation` object with `reasoning`, `confidence`, and
-`inputs_used` fields as defined in ARSIA-Actions.md §5.2. This implements the
-requirement that high-risk AI systems be "designed and developed in such a way as to
+`inputs_used` fields as defined in ARSIA-Actions.md §5.2. ARSIA-Actions.md §5.1 states
+which response that is when an action is acknowledged before it ends. This implements
+the requirement that high-risk AI systems be "designed and developed in such a way as to
 ensure that their operation is sufficiently transparent to enable deployers to interpret
 the system's output and use it appropriately."
 
@@ -2825,8 +2826,9 @@ the content has been artificially generated or manipulated.
 **Explainability — `true`.** The core Art. 50 obligation IS transparency. Every
 response under this profile MUST include a `payload.explanation` object with
 `reasoning`, `confidence`, and `inputs_used` fields as defined in ARSIA-Actions.md
-§5.2. For Art. 50 systems, the explanation serves as both the transparency mechanism
-and the compliance evidence.
+§5.2. ARSIA-Actions.md §5.1 states which response that is when an action is
+acknowledged before it ends. For Art. 50 systems, the explanation serves as both the
+transparency mechanism and the compliance evidence.
 
 **Human oversight — `"not_required"`.** Art. 50 imposes transparency obligations, not
 human oversight requirements. Unlike high-risk systems (Art. 14), limited-risk systems
@@ -3147,9 +3149,9 @@ REQUIRED unless marked OPTIONAL.
   `security.encrypted` is `true`, this is `SHA-256(UTF-8(payload))` — the hash of
   the JWE Compact Serialization string as it appears in the envelope. The audit
   trail stores the hash, not the raw payload. Where a specification requires the
-  payload itself to be kept, it says so (ARSIA-Assets.md §6.1.5). Any party with
-  access to the message can verify integrity without decryption keys. See
-  ARSIA-Core.md §5.3.1.
+  payload itself to be kept, it says so (ARSIA-Assets.md §6.1.5, ARSIA-Actions.md
+  §5.3). Any party with access to the message can verify integrity without decryption
+  keys. See ARSIA-Core.md §5.3.1.
 
 #### `plaintext_hash`
 
@@ -3158,9 +3160,15 @@ REQUIRED unless marked OPTIONAL.
   set to `true`. MUST NOT be present when `security.encrypted` is `false` or absent.
   ARSIA-Assets.md §6.1.5 makes it REQUIRED of the `asset_transfer` records of an
   encrypted AssetTransferRequest or AssetTransferReversal, from the adoption of that
-  section and with the exception that it states for a message accepted earlier. A
-  record does not state whether its message was encrypted: the schema verifies the
-  form of the member, and these rules are verified with the message.
+  section and with the exception that it states for a message accepted earlier.
+  ARSIA-Actions.md §5.3 makes it REQUIRED, on the same terms, of the records of an
+  encrypted message in which an executing agent gives an explanation: the
+  `pending_approval` and `response` records, and the `approval_expired` record that
+  documents such a `pending_approval`. Each of the two requirements is of the agents
+  that implement its section (ARSIA-Core.md §12.3). Where neither applies, the member
+  stays OPTIONAL in the record of an encrypted message, and is never present in
+  another. A record does not state whether its message was encrypted: the schema
+  verifies the form of the member, and these rules are verified with the message.
 - **Description:** SHA-256 hash of the RFC 8785 canonicalized plaintext payload JSON
   object. Computed by the sender before encryption and by the recipient after
   decryption. Matching `plaintext_hash` values in the audit records of both parties
@@ -3544,7 +3552,8 @@ ARSIA-Core.md §5.2's, checked at runtime.
 
 Whether an `asset_transfer` record must carry `plaintext_hash` depends on whether its
 message was encrypted, which the record alone does not state either: that obligation is
-ARSIA-Assets.md §6.1.5's, checked at runtime.
+ARSIA-Assets.md §6.1.5's, checked at runtime. So is the obligation of ARSIA-Actions.md
+§5.3 for the `pending_approval`, `approval_expired` and `response` records that it names.
 
 `asset_transfer` records carry their escrow transition in `sub_type`, which is reserved
 to escrow; `amount` is a canonical decimal string. On every `asset_transfer` record,
@@ -4135,7 +4144,8 @@ chain whole.
 **Payloads.** A record has the hash of the payload of its message, not the payload (§7.1).
 Neither capability alone authorises recovery of the documented payloads governed by
 ARSIA-Assets.md §6.1.5, and this endpoint does not return them: they are recovered as that
-section states.
+section states. The same holds for the documented payloads governed by ARSIA-Actions.md
+§5.3.
 
 **Access to a chain.** A query with `chain_id` returns a chain for its verification
 (§7.2), which needs every entry. The receiving agent MUST refuse the query with HTTP 403

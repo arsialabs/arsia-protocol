@@ -97,13 +97,13 @@
 | ACT-§2.1-20 | 2.1 | MUST | sdk | procedural | When human_oversight_required is true, the descriptor demands required_before_execution (executor-policy source, Core §4.3.10.2) and the action MUST go through the pending_approval flow before execution | arsia-action-descriptor | ITV-293, ITV-641 |
 | ACT-§2.1-21 | 2.1 | MUST_NOT | sdk | behavioural_negative | Agent MUST NOT execute action until approval_decision with decision approved is received | — | ITV-293 |
 | ACT-§2.1-23 | 2.1 | REQUIRED | sdk | behavioural_positive | audit_required field is REQUIRED in ActionDescriptor | arsia-action-descriptor | — |
-| ACT-§2.1-24 | 2.1 | MUST | sdk | procedural | When audit_required is true, every execution MUST generate an audit record | arsia-action-descriptor | — |
-| ACT-§2.1-25 | 2.1 | MUST | sdk | behavioural_positive | Audit record MUST include action_id, requester identity, timestamp, params, and result | arsia-audit-record | — |
+| ACT-§2.1-24 | 2.1 | MUST | sdk | procedural | When audit_required is true, every execution MUST be recorded in the agent's audit trail: the record of the request and the record of its terminal response or error | arsia-action-descriptor | ITV-886 |
+| ACT-§2.1-25 | 2.1 | MUST | sdk | behavioural_positive | The records of an execution MUST state between them the action (the payload_type of the record of the request, from the payload.type of the request), the requesting agent's identity (its from_agent), the timestamp of execution (the ts of the terminal result, in the timestamp of the record of the terminal response or error, and not processed_at), and the request parameters and the result, each through the payload_hash of the record of its message, the hash of a whole payload | arsia-audit-record | ITV-882, ITV-885, ITV-886, ITV-889 |
 | ACT-§2.1-26 | 2.1 | OPTIONAL | sdk | informational | When audit_required is false, audit logging is OPTIONAL but compliance profile MAY require it | — | — |
 | ACT-§2.1-27 | 2.1 | MAY | sdk | informational | Compliance profile MAY still require audit logging even when audit_required is false | — | — |
 | ACT-§2.1-28 | 2.1 | OPTIONAL | sdk | informational | retention field is OPTIONAL in ActionDescriptor | arsia-action-descriptor | — |
 | ACT-§2.1-29 | 2.1 | REQUIRED | sdk | behavioural_positive | explainability_required field is REQUIRED in ActionDescriptor | arsia-action-descriptor | — |
-| ACT-§2.1-30 | 2.1 | MUST | sdk | behavioural_positive | When explainability_required is true, response MUST include payload.explanation object | arsia-action-descriptor | — |
+| ACT-§2.1-30 | 2.1 | MUST | sdk | behavioural_positive | When explainability_required is true, the response that is the terminal result of an execution MUST include a payload.explanation object; the acknowledgment of the asynchronous pattern is not that response, and no explanation is required of it | arsia-action-descriptor | ITV-885, ITV-889 |
 | ACT-§2.1-31 | 2.1 | SHOULD | sdk_enabled | behavioural_positive | pending_approval message SHOULD include preliminary explanation for human oversight | arsia-explanation | — |
 | ACT-§2.1-32 | 2.1 | OPTIONAL | sdk | informational | max_execution_ms field is OPTIONAL in ActionDescriptor (default 30000ms) | arsia-action-descriptor | — |
 | ACT-§2.1-33 | 2.1 | MUST | sdk | procedural | Agent MUST respond with service_unavailable error if execution exceeds max_execution_ms | arsia-action-descriptor | ITV-294 |
@@ -175,7 +175,7 @@
 | ACT-§3.2-16 | 3.2 | OPTIONAL | sdk | structural | pending_approval payload MAY include explanation object for actions with explainability_required | arsia-message, arsia-explanation | — |
 | ACT-§3.2-17 | 3.2 | RECOMMENDED | sdk | structural | Preliminary explanation is RECOMMENDED in pending_approval when explainability_required is true | arsia-message, arsia-explanation | — |
 | ACT-§3.2-18 | 3.2 | SHOULD | sdk | structural | pending_approval explanation SHOULD conform to the explanation object format defined in §5.2 | arsia-message, arsia-explanation | — |
-| ACT-§3.2-19 | 3.2 | MAY | sdk | structural | explanation field MAY be null or omitted when explainability_required is false | — | — |
+| ACT-§3.2-19 | 3.2 | MAY | sdk | structural | The explanation member MAY be omitted when explainability_required is false; it is an explanation object or is absent, and null is not a value of it | arsia-message | INV-452 |
 | ACT-§3.2-20 | 3.2 | MUST | sdk | behavioural_positive | Agent MUST set approval_deadline and expires_at per the normative deadline rules | — | ITV-305 |
 | ACT-§3.2-21 | 3.2 | MUST | sdk | behavioural_positive | approval_deadline MUST be in the future relative to the pending_approval message timestamp | — | ITV-305, ITV-306 |
 | ACT-§3.2-22 | 3.2 | MUST_NOT | sdk | behavioural_negative | approval_deadline MUST NOT exceed 24 hours from the pending_approval message timestamp | — | ITV-307 |
@@ -328,11 +328,12 @@
 | ACT-§4.4-27 | 4.4 | MUST | deployment | behavioural_positive | Risk 8-10 execution duration MUST be bounded by max_execution_ms from the ActionDescriptor | arsia-action-descriptor | — |
 | ACT-§4.4-28 | 4.4 | MUST | deployment | behavioural_positive | Risk 8-10 container runtime MUST enforce the max_execution_ms timeout limit | arsia-action-descriptor | — |
 | ACT-§4.4-29 | 4.4 | MUST | deployment | behavioural_positive | Risk 8-10 container MUST be terminated if the action exceeds the timeout | — | — |
-| ACT-§5.1-01 | 5.1 | MUST | sdk | behavioural_positive | Explanation object MUST be provided when explainability_required is true at action or compliance level | arsia-explanation | — |
-| ACT-§5.1-02 | 5.1 | MUST | sdk | behavioural_positive | Every response MUST include payload.explanation when ActionDescriptor has explainability_required: true | arsia-action-descriptor, arsia-explanation | — |
+| ACT-§5.1-01 | 5.1 | MUST | sdk | behavioural_positive | An explanation MUST be provided when explainability_required is true at action or compliance level, in the response that is the terminal result of the execution | arsia-explanation | ITV-885, ITV-887 |
+| ACT-§5.1-02 | 5.1 | MUST | sdk | behavioural_positive | The response that is the terminal result of an execution MUST include payload.explanation when the ActionDescriptor has explainability_required: true; no explanation is required of the acknowledgment of the asynchronous pattern | arsia-action-descriptor, arsia-explanation | ITV-887, ITV-889 |
 | ACT-§5.1-03 | 5.1 | MUST | sdk | behavioural_positive | Compliance-level explainability_required: true MUST override ActionDescriptor and require payload.explanation | arsia-compliance-field, arsia-explanation | ACTV-01 |
 | ACT-§5.1-04 | 5.1 | SHOULD | sdk_enabled | behavioural_positive | pending_approval message SHOULD include preliminary explanation in payload.explanation for oversight actions | — | ITV-338 |
 | ACT-§5.1-05 | 5.1 | MAY | sdk_enabled | behavioural_positive | Agents MAY voluntarily include an explanation in any response even when not required | — | — |
+| ACT-§5.1-06 | 5.1 | MAY | sdk_enabled | behavioural_positive | An agent MAY give an explanation in the acknowledgment of the asynchronous pattern, which is not a terminal result and of which none is required; it does not take the place of the one that items 1 or 2 require of the terminal result | — | ITV-889 |
 | ACT-§5.2-01 | 5.2 | REQUIRED | sdk | structural | reasoning field (string, max 4096 chars) is REQUIRED in the explanation object | arsia-explanation | — |
 | ACT-§5.2-02 | 5.2 | MUST | operational_policy | behavioural_positive | reasoning MUST be written in plain language understandable by a non-technical person | arsia-explanation | ACTV-01 |
 | ACT-§5.2-03 | 5.2 | SHOULD | sdk_enabled | behavioural_positive | reasoning SHOULD describe inputs considered, logic applied, and conclusion reached | — | — |
@@ -354,8 +355,18 @@
 | ACT-§5.2-19 | 5.2 | SHOULD | sdk_enabled | behavioural_positive | model_version SHOULD include a model name and a version or commit hash | — | — |
 | ACT-§5.2-20 | 5.2 | OPTIONAL | sdk | structural | decision_timestamp field (RFC 3339, millisecond precision, UTC) is OPTIONAL in the explanation object | arsia-explanation | — |
 | ACT-§5.2-21 | 5.2 | MUST | sdk | behavioural_positive | decision_timestamp MUST be earlier than or equal to the message's ts value | arsia-explanation | — |
-| ACT-§5.3-01 | 5.3 | MUST | sdk | behavioural_positive | Explanation object MUST be included in the audit record as part of the payload | arsia-audit-record | ITV-338 |
-| ACT-§5.3-02 | 5.3 | MUST | sdk | behavioural_positive | Both preliminary and final explanations MUST be preserved in the audit trail for oversight actions | — | ITV-338 |
+| ACT-§5.3-01 | 5.3 | MUST | sdk | behavioural_positive | The executing agent MUST keep the documented payload of every record of the section — the whole payload of each pending_approval and response that it sends with an explanation and that a record of it documents — as Assets §6.1.5 states: for as long as it retains a record that documents the message, once for the message, encrypted at rest, without another party and without a key of the message | — | ITV-880, ITV-881, ITV-883, ITV-890, INV-458 |
+| ACT-§5.3-02 | 5.3 | MUST | sdk | behavioural_positive | A denial, an expiry or a failure changes nothing of a pending_approval that is a message of the section: the agent MUST go on keeping its payload, and the preliminary explanation is recovered with the record of that message | — | ITV-882, ITV-883, ITV-884, INV-459 |
+| ACT-§5.3-03 | 5.3 | MUST | sdk | behavioural_positive | When an explanation is required of the terminal response and no other rule requires the record of that response — the effective audit obligation is not true and audit_required is false — the executing agent MUST write it, as §3.7 item 4 describes the record of a terminal response; the requirement is of that record alone | arsia-audit-record | ITV-887, INV-462 |
+| ACT-§5.3-04 | 5.3 | MUST_NOT | sdk | behavioural_negative | The agent MUST NOT state, because of the record that the section requires, an audit obligation that the resolution does not have: the audit axis of the resolution that the response reports stays as resolved, no record of the request is required, and audit_required keeps its meaning | — | ITV-887, INV-463 |
+| ACT-§5.3-05 | 5.3 | MAY | sdk_enabled | behavioural_positive | The agent MAY write the record of a message whose explanation is voluntary and of which no rule requires a record: the message is then a message of the section, whether or not the record was required; without a record the section requires nothing to be kept of it | — | ITV-888, ITV-889 |
+| ACT-§5.3-06 | 5.3 | MUST | operational_policy | procedural | The operator MUST provide the recovery of the documented payload as Assets §6.1.5 states: asked for one record by its record_id, the two authorisations verified before anything is shown, the whole payload — never the explanation alone — with its record and the member that verifies it, the four outcomes and the statement of a loss; a record_id that no record has, a record that is not of the section and a party without the authorisations receive the same refusal | — | ITV-880, ITV-891, ITV-892, INV-455, INV-456, INV-457, INV-460 |
+| ACT-§5.3-07 | 5.3 | REQUIRED | sdk | structural | plaintext_hash is REQUIRED of a record of the section whose message was sent encrypted — Record 2, an approval_expired record and the record of a response alike —, computed from the payload that the agent encrypted, from the adoption of the section and with the exception of an earlier message of which the agent held the hash alone or the explanation alone; it is never present in the record of a message that was not encrypted | arsia-audit-record | ITV-890, ITV-893, INV-453, INV-454 |
+| ACT-§5.3-08 | 5.3 | MUST_NOT | sdk | behavioural_negative | The explanation of an earlier message that the agent kept without its whole payload is given, if at all, with the statement that the record does not verify it: the procedure MUST NOT give an explanation apart from its payload as Recovered, and that payload is not lost under the section | — | ITV-893, ITV-894, INV-466 |
+| ACT-§5.3-09 | 5.3 | MUST_NOT | sdk | behavioural_negative | When the agent kept nothing of an explanation that the section already required to be preserved, the procedure states the loss of the explanation as a loss, and the agent MUST NOT answer that only the hash was kept | — | ITV-894, INV-461 |
+| ACT-§5.3-10 | 5.3 | MUST_NOT | sdk | behavioural_negative | Where another section already required the message to be retained, as Assets §6.1.2 did for messages of a transfer under Assets §6.1, a payload that is missing is lost, whatever the agent kept of the explanation, and the agent MUST NOT answer that only the hash was kept, or that the explanation alone was kept | — | ITV-894, INV-461 |
+| ACT-§5.3-11 | 5.3 | MUST | sdk | behavioural_positive | The agent MUST go on keeping, from its adoption on, the explanation of an earlier message that it kept without its payload, as it keeps a payload that it then held: for the same period, with the same protection, and erased only under a determination; a recovery that cannot give it for a time ends as Unavailable | — | ITV-893, ITV-894 |
+| ACT-§5.3-12 | 5.3 | MUST_NOT | sdk | behavioural_negative | When the agent no longer holds the explanation that it kept apart and no determination erased it, the procedure states the loss of the explanation as a loss. The agent MUST NOT present that loss as an unavailability, as an erasure or as a message of which only the hash was kept | — | ITV-893, ITV-894 |
 | ACT-§6-01 | 6 | MUST | sdk | interoperability | Conformant implementations MUST pass all conformance tests at the applicable level | arsia-message | — |
 | ACT-§6-02 | 6 | MUST | sdk | structural | Capability rejection error details MUST include required_capabilities and provided_capabilities arrays | arsia-message | — |
 | ACT-§6-03 | 6 | MUST_NOT | sdk | behavioural_negative | pending_approval response MUST NOT contain the action result | arsia-message | — |
@@ -374,21 +385,21 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 362 |
-| Schema ≠ — | 170 |
-| Vector ≠ — | 162 |
-| Both ≠ — | 85 |
-| Both = — (gaps) | 115 |
+| Total requirements | 373 |
+| Schema ≠ — | 172 |
+| Vector ≠ — | 179 |
+| Both ≠ — | 92 |
+| Both = — (gaps) | 114 |
 
 ### Per-section breakdown
 
 | § | Total | Schema ≠ — | Vector ≠ — | Both ≠ — | Both = — |
 |---|-------|-----------|-----------|---------|---------|
 | 1 | 72 | 21 | 28 | 10 | 33 |
-| 2 | 82 | 48 | 31 | 19 | 22 |
-| 3 | 113 | 56 | 74 | 38 | 21 |
+| 2 | 82 | 48 | 34 | 22 | 22 |
+| 3 | 113 | 57 | 75 | 39 | 20 |
 | 4 | 58 | 19 | 19 | 11 | 31 |
-| 5 | 28 | 18 | 7 | 5 | 8 |
+| 5 | 39 | 19 | 20 | 8 | 8 |
 | 6 | 9 | 8 | 3 | 2 | 0 |
 
 ## Draft-02 Delta (normative changes traced)
@@ -407,3 +418,4 @@ Generated: 2026-07-22
 | approval_decision verification in one order for approved and denied (signature, token, authority, binding incl. approver_id, deadline); deadline on the receipt instant without skew; rejected decisions logged as decision_rejected and never admitted; Path 3 only while pending | §3.2-§3.6, §3.9.3, state machine | audit-record | ITV-694..696, ITV-705..708, INV-126..140, INV-152..157 |
 | one contract for the status endpoint; result_url on completed and failed; verification of the retrieved envelope in both forms | §3.9.2, §4.3 | arsia-message async-acknowledgment, long-running-status | ITV-748..751, ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, INV-280, INV-281, INV-302, INV-303, INV-319, INV-322, INV-323, INV-325, INV-329, INV-330 |
 | retrieval and restricted action registry authenticated under Core §6.7; reach of assets.audit.read | §1.4, §2.3, §4.3 | — | ITV-777, ITV-778, ITV-783, ITV-785, ITV-786, INV-351..354, INV-360 |
+| the explanations that an executing agent gives: no record has them; the agent keeps the whole payload of each pending_approval and response that it sends with an explanation and that a record documents, by the provisions of Assets §6.1.5 that §5.3 applies; the one record that the section alone requires, with the audit axis unchanged; the acknowledgment of the asynchronous pattern apart from the terminal result; the records of an execution and what they state between them; the explanation member never null; the treatments of an earlier message | §2.1, §3.2, §3.5, §5.1, §5.3, §6 | audit-record, explanation, action-descriptor (descriptions) | ITV-880..894, INV-452..466 |

@@ -45,7 +45,7 @@
     },
     "explainability_required": {
       "type": "boolean",
-      "description": "Whether the response MUST include a payload.explanation object (ARSIA-Actions.md §5.2). Default: per profile."
+      "description": "Whether the response MUST include a payload.explanation object (ARSIA-Actions.md §5.2). For the request of an action that response is the terminal result of its execution: no explanation is required of the acknowledgment of the asynchronous pattern (ARSIA-Actions.md §5.1). Default: per profile."
     },
     "pii_involved": {
       "type": "boolean",

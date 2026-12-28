@@ -1,7 +1,7 @@
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Test Vectors
 
-1368 test vectors (537 schema-valid, 358 expected-invalid, 450 runtime-only, 23 raw parse vectors — validator classification) for
+1398 test vectors (537 schema-valid, 359 expected-invalid, 479 runtime-only, 23 raw parse vectors — validator classification) for
 validating ARSIA Protocol implementations. Vectors with a `crypto` block use real Ed25519,
 ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures, and declare the expected
 verification outcome (`crypto.expect_signature`). Signatures outside a crypto block verify with the
@@ -12,7 +12,7 @@ catalog key of their `kid` unless the vector declares a signature negative (see
 
 | File | Description |
 |------|-------------|
-| [arsia-test-vectors.json](arsia-test-vectors.json) | 1368 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
+| [arsia-test-vectors.json](arsia-test-vectors.json) | 1398 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
 | [keypairs.json](keypairs.json) | 55 test signature keypairs: 50 Ed25519, 2 ES256 (P-256), 3 RSA, and one X25519 encryption keypair in `encryption_keypairs`, declared by `use`/`kty`/`crv` and never used for signing (NOT secrets — committed intentionally). Of the 55 signing keypairs, 17 are listed under `draft-02`, 35 were imported from Draft-01.1, and 3 are listed under `generated`. The `provenance` member gives the key IDs and SHA-256 digest for each group, including the separate `encryption` group. One of the generated keys, `agent:arsialabs.demo.arbitrator#key1`, signs the dispute notification ITV-746. `agent:acme.legacy-system#rsa1024` is an RSA key of 1024 bits, deliberately below the 2048-bit minimum of Core §5.1, for the key-size negative ITV-425 only. Derivations are stated in the file |
 
 ## Vector Formats
@@ -23,8 +23,8 @@ fields of every other format, both ways:
 
 | Format | Count | Description |
 |--------|-------|-------------|
-| `message-only` | 406 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
-| `schema-ref` | 935 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
+| `message-only` | 407 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
+| `schema-ref` | 964 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
 | `hybrid` | 4 | Full message validated against a named schema. Uses `schema_ref` + `message` + `expected` fields. |
 | `raw` | 23 | Exact received bytes, checked only by the Core §5.2 pipeline steps 2–4. Uses `raw_hex` + `expected_parse` fields. |
 
@@ -48,15 +48,15 @@ itself stops the tools.
 
 | Prefix | Category | Count |
 |--------|----------|-------|
-| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 879 |
-| `INV-` | Invalid (all specs) | 451 |
+| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 894 |
+| `INV-` | Invalid (all specs) | 466 |
 | `CTV-` | Core (envelope, intents, compliance, raw parsing) | 20 |
 | `STV-` | State (operations, audit records) | 7 |
 | `ATV-` | Assets (receipts, reversals, escrow) | 6 |
 | `ACTV-` | Actions (explainability, rollback) | 3 |
 | `RTV-` | Routing (broker relay) | 2 |
 
-Next available ID: **ITV-880** / **INV-452** / **CTV-21**
+Next available ID: **ITV-895** / **INV-467** / **CTV-21**
 
 ## Runtime-Only Vectors
 
@@ -74,13 +74,13 @@ holds, not that the vector's message is accepted (the vector may be invalid for 
 reason). `token_binding` and `attestation` scenarios state the
 presented token explicitly.
 
-450 vectors have `skip_schema: true` with a corresponding `skip_reason`.
+479 vectors have `skip_schema: true` with a corresponding `skip_reason`.
 These test runtime constraints (e.g. signature verification, temporal
 checks) that cannot be validated by JSON Schema alone. A skip exempts only the
 runtime expectation: every runtime-only vector is still validated structurally
 against its schema. The `skip_reason` of each one states the runtime rule and the
 section that defines it. `scripts/validate_vectors.py` does not evaluate the runtime
-expectation: an implementation exercises it. 365 of the 450 carry a scenario with an
+expectation: an implementation exercises it. 394 of the 479 carry a scenario with an
 `input` and an `expect` in `test_metadata` (below); 69 carry no `test_metadata`.
 
 ITV-337 illustrates the structure of an audit record. It carries the `message_id` of
@@ -290,6 +290,62 @@ An invalid vector of this scenario states, in `observed`, the records and the an
 in the form of `expect` above. Its `expect.problems` states what is wrong in them, and its `data` is a record as that
 agent shows it.
 
+An `explanation_content` scenario states which audit records an executing agent writes for its executions, what it keeps
+of the payload of the messages in which it gives an explanation, and what the recovery procedure of its operator answers
+(Actions §5.3, with the provisions of Assets §6.1.5 that it applies). Every record of a scenario is chained (State
+§7.2), and `data` is the first record of that chain, complete. The procedure is not an interface of the protocol: the
+scenario states its answers, and an implementation maps them to the procedure that its operator provides. `input` has
+`operator_id`, `executor` (the executing agent) and:
+
+| Member of `input` | Content |
+|---|---|
+| `executions` | The executions, each with its `request`; the facts of the ActionDescriptor of its action that count here (`descriptor`: `action_id`, `risk_level`, `audit_required`, `explainability_required`, `human_oversight_required`); the identifiers of the records that the agent can write for it (`record_ids`: `request`, `pending`, `decisions`, `expired`, `acknowledgment`, `terminal`); and `retained` when another section already had the messages of the execution retained (Assets §6.1.2) |
+| `chain_id` | The chain of the audit trail of the agent. It is always given: each record that the agent writes has `chain_id`, `chain_seq`, `chain_format` and `hash_chain` |
+| `parties` | As in a `transfer_content` scenario. A party reads the records of this scenario with `arsiaprotocol.audit.read`: `arsiaprotocol.assets.audit.read` does not reach them |
+| `steps` | What happens, in order, as the next table states |
+
+| `step` | Meaning |
+|---|---|
+| `receive` | The request of the execution of index `execution` arrives, and its obligations are resolved (Core §4.3.10) |
+| `pending` | The agent sends the `pending_approval` given in `message` |
+| `decide` | The `approval_decision` given in `message` is admitted to the flow (Actions §3.4) |
+| `expire` | The approval deadline is reached |
+| `acknowledge` | The agent sends the acknowledgment of the asynchronous pattern given in `message` (Actions §4.3) |
+| `respond` | The agent sends the terminal result given in `message`: a `response` or an `error` |
+| `adopt` | The adoption of Actions §5.3, fixed once. Before it the agent kept the hash of a message, and wrote no `plaintext_hash`. `held` names the messages whose whole payload it holds when it adopts the section, and `explanations` those of which it holds the explanation alone |
+| `rotate`, `restart`, `outage`, `restore`, `lose`, `alter`, `erase`, `archive`, `delete`, `recover`, `chain` | As in a `transfer_content` scenario. A `restart` can come before a later `receive`: a request that has not arrived is not something that the agent keeps. `outage` and `lose` also concern an explanation that the agent kept apart from its payload |
+
+A message that the agent sends encrypted is given as the complete signed envelope that was sent, whose `payload` is a
+JWE for the encryption key of its recipient in `keypairs.json` (Core §5.3), together with `payload`, the object that the
+agent encrypted. The other messages are given with the members that count here. The `at` of a step is the instant at
+which the agent processes it, which is the `processed_at` of a record that it writes then; the `ts` of the message is
+the `timestamp` of that record. In a valid vector each message that the agent sends is as the protocol requires it: a
+terminal `response` has the explanation that is required of it (Actions §5.1), and each `pending_approval` and each
+terminal result reports the resolution of its request, with the same members and the same JSON values (Core §4.4.8).
+
+No record is written by default. The agent writes the four records of an oversight cycle (Actions §3.5); the record of
+the request and that of the terminal response or error when the effective audit obligation is true (Actions §3.7, item
+4) or the ActionDescriptor has `audit_required` (Actions §2.1); the record of the terminal response alone when an
+explanation is required of it and no other rule requires that record (Actions §5.3); and a record that it writes by its
+own option, when the step has `record` `true`. A message that the agent sends with an explanation is a message of
+Actions §5.3 once one of its records documents it.
+
+`expect` is that of a `transfer_content` scenario, with the records of this one: `expect.records` gives of each record
+its `event_type`, its `intent`, its `payload_type`, its `correlation_id` and its `timestamp`, with the two hashes, the
+instants and the four chain members. `expect.unrecorded` lists the `id` of the messages that the agent sent with an
+explanation and that no record documents: Actions §5.3 requires nothing to be kept of them, and what the agent keeps of
+them under another section is not given by this procedure. `expect.adoption` states for each earlier message what was
+kept of it: `payload`, `explanation` or `hash`. Besides the answers of a `transfer_content` scenario, an `earlier`
+answer can have `kept` `explanation` and `verified` `false`, with the `explanation` that was kept apart from its
+payload; and a `lost` answer has `of` `explanation` when what is lost is an explanation: one that already had to be
+preserved and of which nothing was kept, or one that the agent kept apart and no longer holds, when no determination
+erased it.
+
+An invalid vector of this scenario states, in `observed`, the records and the answers of an agent that lacks one rule,
+in the form of `expect` above; its `expect.problems` states what is wrong in them, and its `data` is the first record of
+the chain as that agent wrote it. In INV-463 the fault is in a message that the scenario gives, and `observed` is what a
+conformant agent would show for the rest.
+
 An `outbound_request` scenario states which requests may leave an implementation (Core §6.6,
 §8.4). It is the side of the requester. Unless an answer of the scenario says otherwise, each `GET` of a
 protected resource (Core §6.7) is authorised, with a token and, when the token is bound, a new proof, and is listed without its
@@ -383,7 +439,16 @@ INV-451 use again unchanged. The other is the AssetTransferReversal of ITV-875, 
 `message` of its reversal step. Both are signed, and their signatures verify with the
 catalog keys of their `kid`.
 
-This note is informative. It states how the eight strings were built, so that an
+Six more are messages of the `explanation_content` scenarios, which an executing agent
+sends encrypted: the `pending_approval` and the `response` of ITV-890, which INV-453 and
+INV-454 use again unchanged, and, in ITV-893, the `response` of its third execution and
+the `pending_approval` of its fourth, of its fifth and of its sixth, which INV-465 uses
+again unchanged.
+Each is given in the `message` of its step, with the object that the agent encrypted in
+the `payload` of that step. They are signed by the executing agent, and their signatures
+verify with the catalog key of their `kid`.
+
+This note is informative. It states how the fourteen strings were built, so that an
 implementation can rebuild them and compare the output of its JOSE library with the
 corpus byte for byte. `<ID>` stands for a vector ID, for example `ITV-742`.
 
@@ -408,6 +473,12 @@ The ciphertext depends on the exact octets of the plaintext. Each vector uses th
 | INV-249 | none | Not encrypted anew: the JWE of ITV-742 with the first octet of its ciphertext XORed with `0x01`. The protected header, the IV and the tag are those of ITV-742 |
 | ITV-874, the request | `ITV-874` | The RFC 8785 form of its payload, which is the `payload` of the first answer in `expect.answers` (393 octets) |
 | ITV-875, the reversal | `ITV-875` | The RFC 8785 form of its payload, which is the `payload` of the first answer in `expect.answers` (256 octets) |
+| ITV-890, the `pending_approval` | `ITV-890 pending_approval` | The RFC 8785 form of the `payload` of its step (2429 octets) |
+| ITV-890, the `response` | `ITV-890 response` | The RFC 8785 form of the `payload` of its step (2397 octets) |
+| ITV-893, the `response` of its third execution | `ITV-893 response 3` | The RFC 8785 form of the `payload` of its step (1806 octets) |
+| ITV-893, the `pending_approval` of its fourth execution | `ITV-893 pending_approval 4` | The RFC 8785 form of the `payload` of its step (2429 octets) |
+| ITV-893, the `pending_approval` of its fifth execution | `ITV-893 pending_approval 5` | The RFC 8785 form of the `payload` of its step (2429 octets) |
+| ITV-893, the `pending_approval` of its sixth execution | `ITV-893 pending_approval 6` | The RFC 8785 form of the `payload` of its step (2429 octets) |
 
 A `test_metadata.plaintext` object is serialized as JSON text with its members in the
 order they have in the corpus, at every depth, and no whitespace. The texts are ASCII
@@ -416,6 +487,9 @@ and need no escape. This is not the RFC 8785 form: the member order differs.
 The two plaintexts of the `transfer_content` scenarios are the RFC 8785 form of the payload,
 whose members are in the order that RFC 8785 gives. The `reversal_reason` of ITV-875 has
 one character outside ASCII, which that form writes in UTF-8.
+
+So are the six plaintexts of the `explanation_content` scenarios. For them the second
+column gives the whole text that takes the place of `<ID>` in the two strings.
 
 INV-254 encrypts this text as it is, without a final newline:
 

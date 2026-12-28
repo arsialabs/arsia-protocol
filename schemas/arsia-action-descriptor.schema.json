@@ -101,11 +101,11 @@
     },
     "audit_required": {
       "type": "boolean",
-      "description": "When true, every execution of this action MUST generate an audit record in the agent's audit trail (ARSIA-State.md §7). Per ARSIA-Actions.md §2.1 'audit_required'."
+      "description": "When true, every execution of this action MUST be recorded in the agent's audit trail (ARSIA-State.md §7): the record of the request and the record of its terminal response or error. Per ARSIA-Actions.md §2.1 'audit_required'."
     },
     "explainability_required": {
       "type": "boolean",
-      "description": "When true, every response to this action MUST include a payload.explanation object as defined in ARSIA-Actions.md §5.2. Implements EU AI Act Article 13 transparency obligations at the action level. Per ARSIA-Actions.md §2.1 'explainability_required'."
+      "description": "When true, the response that is the terminal result of an execution of this action MUST include a payload.explanation object as defined in ARSIA-Actions.md §5.2; no explanation is required of the acknowledgment of the asynchronous pattern (ARSIA-Actions.md §5.1). Implements EU AI Act Article 13 transparency obligations at the action level. Per ARSIA-Actions.md §2.1 'explainability_required'."
     },
     "max_execution_ms": {
       "type": "integer",
