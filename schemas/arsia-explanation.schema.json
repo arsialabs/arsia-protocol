@@ -3,7 +3,7 @@
   "$id": "https://arsiaprotocol.org/schemas/v2.0/arsia-explanation.schema.json",
   "$comment": "Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda). License terms: see LICENSE.md.",
   "title": "ARSIA Explanation",
-  "description": "Structured account of the agent's reasoning, included in response messages as payload.explanation when the action's explainability_required flag is true. Implements EU AI Act Article 13 transparency obligations. Defined in ARSIA-Actions.md §5.2. Note: when alternatives_considered is present (RECOMMENDED for risk_level ≥ 7), each element supports Article 14(4)(c) by showing what the agent decided and what it considered and rejected.",
+  "description": "Structured account of the agent's reasoning, included as payload.explanation in the response that is the terminal result of an execution, when an explanation is required of it, and in a pending_approval as the preliminary explanation (ARSIA-Actions.md §5.1). No audit record has it: the executing agent keeps the payload that contains it so that it can be recovered and verified (ARSIA-Actions.md §5.3). Implements EU AI Act Article 13 transparency obligations. Defined in ARSIA-Actions.md §5.2. Note: when alternatives_considered is present (RECOMMENDED for risk_level ≥ 7), each element supports Article 14(4)(c) by showing what the agent decided and what it considered and rejected.",
   "type": "object",
   "required": [
     "reasoning",

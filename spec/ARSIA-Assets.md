@@ -2474,6 +2474,10 @@ This retention period applies to:
   reversal is also kept as §6.1.5 requires.
 - All `pending_approval` and `approval_decision` messages related to the transfer.
 
+When a receipt or a `pending_approval` is a message governed by ARSIA-Actions.md §5.3,
+the executing agent also keeps its documented payload as that section requires. For such
+a receipt, retaining its `payload_hash` alone does not satisfy that requirement.
+
 §6.1.5 states what is kept of a request and of a reversal so that their payload can be
 recovered and verified, also when the message was encrypted.
 

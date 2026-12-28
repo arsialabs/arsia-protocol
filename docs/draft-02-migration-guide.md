@@ -961,7 +961,79 @@ catalog edition via the new discovery field `iso4217_edition`.
 - **Conformance.** ASSETS-11 exercises the procedure as your operator provides it. ASSETS-07 expects
   `plaintext_hash` in the record of an encrypted request.
 
-## 23. What did NOT change
+## 23. Explanations kept and recovered (BREAKING behaviour)
+
+- **What changes (Actions §5.3).** Earlier revisions said that the explanation is included in the
+  audit record and that an auditor with `arsiaprotocol.audit.read` retrieves it through the audit
+  trail query endpoint. No audit record has it: a record has the hash of the payload, and the
+  endpoint returns records. If you implement the Actions primitive you now keep the payload of each
+  message in which you give an explanation, so that the explanation can be recovered and verified.
+  Actions §5.3 applies the rules of Assets §6.1.5 (§22) by reference: if you already implement them
+  for transfers, you reuse the same store and the same procedure.
+- **Which messages.** Each `pending_approval` and each `response` that you send with an
+  `explanation` and that one of your audit records documents, whatever the reason for which the
+  explanation was given: required by the ActionDescriptor, required by the resolution of the
+  obligations, recommended, or voluntary. A message without an explanation is not concerned. You
+  keep the whole payload, not the explanation alone: the hash of the record is that of the whole
+  payload. A recovery therefore shows the `result` of the action too, and the authorisation that
+  your operator gives has to cover it.
+- **Which records.** Those that you already write: Record 2 of an oversight cycle and, when the
+  approval expires, the `approval_expired` record, which documents the same `pending_approval`; and
+  the record of the terminal response, which Actions §3.5, §3.7 or `audit_required` requires. Keep
+  the payload of a `pending_approval` once, until you retain neither of its two records.
+- **One record that is new.** When an explanation is required of a terminal response and nothing
+  else requires its record — the audit obligation is not true and the ActionDescriptor has
+  `audit_required` `false`, which a risk level below 5 admits — write the record of that response.
+  Write that record alone: the audit obligation of the request does not become true, the resolution
+  that the response reports keeps its `audit` axis as resolved, and no record of the request is
+  required. A voluntary explanation creates no such record: if you write none, Actions §5.3 requires
+  nothing to be kept of the message; if you write one, the message is kept like any other.
+- **After a denial, an expiry or a failure.** The execution ends with an `error`, which has no
+  explanation. Go on keeping the payload of the `pending_approval` that had one.
+- **Encrypted messages.** You are the sender. Keep the payload that you encrypted: you cannot
+  recover it from the JWE that you sent. The record of such a message has `plaintext_hash`, computed
+  from that payload, and `payload_hash`, computed from the JWE string.
+- **Recovery.** By the procedure of your operator (§22): asked for one record by its `record_id`,
+  with the authorisation to recover payloads and the right to read that record verified before
+  anything is shown, and with the four outcomes. A `record_id` that no record has, a record that
+  documents no such message and a party without the authorisations get the same refusal. The audit
+  trail endpoint returns no payload, and `arsiaprotocol.audit.read` alone does not grant the
+  recovery.
+- **Erasure.** Only under a determination of your operator, with its evidence, and without changing
+  a record, a hash or a stored chain value. The determination has to cover every obligation to keep
+  that applies to the content, including what Assets §6.1.2 has you retain.
+- **The asynchronous pattern (Actions §5.1).** The explanation that `explainability_required`
+  requires is required of the terminal result, not of the acknowledgment with `status` `"accepted"`.
+  You may give an explanation in the acknowledgment. It does not take the place of one that is
+  required of the terminal result, and it is kept only if you write a record of the acknowledgment.
+- **`explanation` is never `null` (Actions §3.2).** Omit the member of a `pending_approval` when you
+  give no preliminary explanation. The message schema already refused `null`.
+- **Audit records of an execution (Actions §2.1).** With `audit_required` `true` you write the
+  record of the request and the record of its terminal response or error. The timestamp of execution
+  is the `ts` of the terminal result: put it in the `timestamp` of the record of that result.
+  `processed_at` is the instant at which you wrote the record.
+- **Adoption.** The section applies from the moment at which you adopt it, a reference of its own
+  that can be the moment at which you adopt Assets §6.1.5. Fix its evidence once: for each earlier
+  message, whether you then held its whole payload, its explanation alone, or the hash alone. Change
+  no earlier record.
+- **Earlier messages.** Keep from the adoption the payload that you hold. Where you kept the hash
+  alone and nothing required more — the explanation was voluntary, or required by the resolution
+  alone — the procedure says so. If you kept the explanation and not the whole payload, go on
+  keeping it, protected like a payload: give it with the statement that the record does not verify
+  it, never as Recovered; answer Unavailable while you cannot give it; and state its loss as a loss
+  if you no longer hold it and no determination erased it. Where the ActionDescriptor required the
+  explanation, earlier revisions already had it preserved: if you kept nothing, state the loss of
+  the explanation. Where another section already had the whole message retained, as Assets §6.1.2
+  does for messages of a transfer, a missing payload is lost, whatever you kept of the explanation.
+  An `approval_expired` record that you write after the adoption for an earlier encrypted
+  `pending_approval` has `plaintext_hash` when you held its whole payload at the adoption, and none
+  when you held the hash alone or the explanation alone.
+- **Conformance level.** These requirements are of the Actions primitive, at the Full level. The
+  Compliance level keeps what it had: it gives the explanations that are required and writes the
+  records of Actions §3.5 and §3.7.
+- **Conformance.** ACTIONS-22 exercises the procedure as your operator provides it.
+
+## 24. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary

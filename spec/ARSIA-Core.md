@@ -1187,7 +1187,10 @@ months", which is a calendar period of six months, not 180 days).
 - **Description:** Whether responses to this message MUST include a
   `payload.explanation` object conforming to ARSIA-Actions.md §5.2. When `true`, the
   response MUST include an explanation with `reasoning`, `confidence`, and `inputs_used`
-  fields. This field provides, at message level, a technical means to support the
+  fields. When the message is the request of an action, that response is the terminal
+  result of its execution (ARSIA-Actions.md §3.9.2): the acknowledgment of the
+  asynchronous pattern is not, and no explanation is required of it (ARSIA-Actions.md
+  §5.1). This field provides, at message level, a technical means to support the
   transparency that EU AI Act Article 13 requires of high-risk systems (from 2 December
   2027 for Annex III systems, Article 113(c)); it is not by itself evidence that a
   system meets Article 13.
@@ -2256,7 +2259,9 @@ object before encryption. The recipient SHOULD include the same field in its aud
 record after decryption. ARSIA-Assets.md §6.1.5 requires it of the `asset_transfer`
 records of an encrypted AssetTransferRequest or AssetTransferReversal, from the
 adoption of that section and with the exception that it states for a message accepted
-earlier. `plaintext_hash` MUST NOT be present when
+earlier. ARSIA-Actions.md §5.3 requires it likewise of the records of the messages in
+which an executing agent gives an explanation. Where neither section applies, the two
+recommendations above stand. `plaintext_hash` MUST NOT be present when
 `security.encrypted` is `false` or absent — in that case, `payload_hash` already
 contains the hash of the plaintext.
 

@@ -428,7 +428,7 @@ interface are defined in ARSIA-State.md §7.
   (ARSIA-Assets.md §6.1.1).
   ARSIA-State.md §7.4 states how they apply to a query.
 - This capability alone does not authorise recovery of the documented payloads governed
-  by ARSIA-Assets.md §6.1.5.
+  by ARSIA-Assets.md §6.1.5. Nor does it authorise recovery of those governed by §5.3.
 
 #### `arsiaprotocol.identity.admin`
 
@@ -868,13 +868,27 @@ semantics.
 
 - **Type:** boolean
 - **REQUIRED.**
-- **Constraints:** When `true`, every execution of this action MUST generate an audit
-  record in the agent's audit trail. The audit record format is defined in
-  ARSIA-State.md §7. The audit record MUST include: the
-  action_id, the requesting agent's identity, the timestamp of execution, the request
-  parameters (or a hash thereof), and the result (or a hash thereof). When `false`,
-  audit logging is OPTIONAL for this action, though the agent's compliance profile
-  MAY still require it.
+- **Constraints:** When `true`, every execution of this action MUST be recorded in the
+  agent's audit trail, in the format that ARSIA-State.md §7 defines. The records of an
+  execution are those of its messages: the record of the request and the record of its
+  terminal response or error (§3.5, §3.7). Between them they MUST state:
+
+  - the action, which the `payload.type` of the request identifies: the `payload_type`
+    of the record of the request. The `payload.type` of a response is not taken for it;
+  - the requesting agent's identity: the `from_agent` of the record of the request;
+  - the timestamp of execution, which is the `ts` of the terminal result (§3.9.2): the
+    record of the terminal response or error has it in `timestamp`, the `ts` of the
+    message that the record documents. `processed_at` is the instant at which a record
+    was written (ARSIA-State.md §7.1), and is not taken for it;
+  - the request parameters and the result, each through the hash of the payload of its
+    message: the `payload_hash` of the record of the request, and that of the record of
+    the terminal response or error. `payload_hash` is the hash of a whole payload
+    (ARSIA-State.md §7.1): a record has no hash of the parameters, or of the result,
+    alone.
+
+  When `false`, audit logging is OPTIONAL for this action, though the agent's compliance
+  profile MAY still require it, and §5.3 requires one record of an execution of which
+  an explanation is required.
 
 #### `retention` — Audit Retention Override
 
@@ -910,11 +924,14 @@ semantics.
 
 - **Type:** boolean
 - **REQUIRED.**
-- **Constraints:** When `true`, every response to this action MUST include a
-  `payload.explanation` object as defined in §5.2. This field implements EU AI Act
-  Article 13 transparency obligations at the action level. When the action goes through
-  human oversight (§3), the `pending_approval` message SHOULD include a preliminary
-  explanation to help the approver make an informed decision.
+- **Constraints:** When `true`, the response that reports the outcome of an execution
+  of this action — the `response` that is its terminal result (§3.9.2) — MUST include a
+  `payload.explanation` object as defined in §5.2. The acknowledgment of the
+  asynchronous pattern (§4.3) is not that response, and no explanation is required of
+  it (§5.1). This field implements EU AI Act Article 13 transparency obligations at the
+  action level. When the action goes through human oversight (§3), the
+  `pending_approval` message SHOULD include a preliminary explanation to help the
+  approver make an informed decision.
 
 #### `max_execution_ms` — Maximum Execution Time
 
@@ -1299,7 +1316,7 @@ The `payload` object MUST have the following structure:
     "risk_level": <integer — the action's risk_level from its ActionDescriptor>,
     "request_payload_hash": "<SHA-256 of the original request's payload>"
   },
-  "explanation": <object or null — preliminary explanation if explainability_required (§5.2)>,
+  "explanation": { <preliminary explanation (§5.2) — omitted when there is none> },
   "obligation_resolution": { <effective obligation resolution — ARSIA-Core.md §4.4.8> }
 }
 ```
@@ -1361,12 +1378,14 @@ the effective requirement and its origin before any effect of the action.
 
 **Field definition for `payload.explanation`:**
 
-**`explanation`** (object or null, OPTIONAL but RECOMMENDED): When the action's
+**`explanation`** (object, OPTIONAL but RECOMMENDED): When the action's
 ActionDescriptor has `explainability_required: true`, this field SHOULD contain a
 preliminary explanation object conforming to §5.2. The preliminary explanation provides
 the approver with the agent's reasoning and confidence before the action executes. This
 supports Article 14(4)(c) — the ability to correctly interpret the AI system's output.
-When `explainability_required` is `false`, this field MAY be `null` or omitted.
+When `explainability_required` is `false`, this field MAY be omitted. The member is an
+explanation object or is absent: `null` is not a value of it. §5.3 states what the
+executing agent keeps of a `pending_approval` that has it.
 
 #### Step 3: Set the approval deadline.
 
@@ -1712,7 +1731,7 @@ each step, and every record also carries the base fields defined there.
 | `to_agent`     | The executing agent's agent-id                               |
 | `payload_type` | The `payload.type` of the request                            |
 | `risk_level`   | The risk_level from the ActionDescriptor                     |
-| `payload_hash` | SHA-256 hash of the canonicalized request payload            |
+| `payload_hash` | The hash of the payload of the request (ARSIA-State.md §7.1) |
 
 This record captures the initiating event — what was requested, by whom, and when.
 
@@ -1728,7 +1747,7 @@ This record captures the initiating event — what was requested, by whom, and w
 | `correlation_id` | The `id` of the original request                           |
 | `root_request_id` | The `id` of the original request                          |
 | `approval_deadline` | The approval deadline timestamp                          |
-| `payload_hash` | SHA-256 hash of the canonicalized pending_approval payload   |
+| `payload_hash` | The hash of the payload of the `pending_approval` (ARSIA-State.md §7.1) |
 
 This record captures the moment the agent paused execution and requested human
 oversight. The presence of this record proves that the agent did not execute the action
@@ -1748,7 +1767,7 @@ autonomously.
 | `decision`     | `"approved"` or `"denied"`                                   |
 | `approver_id`  | The approver's agent-id (from payload.result.approver_id)    |
 | `reason`       | The reason field from the decision (if provided, else null)  |
-| `payload_hash` | SHA-256 hash of the canonicalized approval_decision payload  |
+| `payload_hash` | The hash of the payload of the `approval_decision` (ARSIA-State.md §7.1) |
 
 This record captures who made the oversight decision, what they decided, and why. In the
 case of a deadline expiry (Path 3), this record is replaced by a record with
@@ -1778,7 +1797,7 @@ One Record 3 is written for each `approval_decision` verified and admitted to th
 | `correlation_id` | The `id` of the original request                           |
 | `root_request_id` | The `id` of the original request                          |
 | `outcome`      | `"success"`, `"denied"`, `"expired"`, or `"error"`           |
-| `payload_hash` | SHA-256 hash of the canonicalized response/error payload     |
+| `payload_hash` | The hash of the payload of the response or error (ARSIA-State.md §7.1) |
 
 This record captures the final outcome — whether the action was executed and what
 result was produced.
@@ -1833,8 +1852,20 @@ Request (id: R)
 
 Auditors can traverse this chain in either direction: forward from the request to see
 what happened, or backward from the response to verify that the oversight flow was
-followed. The `payload_hash` fields in each record enable integrity verification: any
-modification to a message after it was audited will produce a different hash.
+followed.
+
+The `payload_hash` of each record identifies the payload of its message as the
+executing agent recorded it: the canonical form of the payload or, when the message was
+encrypted, the JWE string, which it identifies without showing the plaintext
+(ARSIA-State.md §7.1). A payload that is presented later is verified against the
+record: against `payload_hash` when the message was not encrypted, and against
+`plaintext_hash`, when the record has one, when it was (ARSIA-Core.md §5.3.1). A record
+does not have the payload: §5.3 states which payloads the executing agent keeps.
+
+The verification shows that a payload is the one that the agent recorded, within what
+the chain of the record shows (ARSIA-State.md §7.2). It does not show, by itself, who
+sent the message, that it was received, or that a plaintext is the one of the JWE that
+`payload_hash` identifies.
 
 A post-execution review adds the records of §3.9.5; they are not part of the oversight
 cycle counted here.
@@ -2684,19 +2715,28 @@ of their reasoning and decision-making.
 An explanation MUST be provided in the following situations:
 
 1. **Action-level requirement.** When the ActionDescriptor has
-   `explainability_required: true`, every `response` message for that action MUST
-   include a `payload.explanation` object conforming to §5.2.
+   `explainability_required: true`, the `response` that is the terminal result of an
+   execution of that action (§3.9.2) MUST include a `payload.explanation` object
+   conforming to §5.2.
 
 2. **Compliance profile requirement.** When the message's compliance object has
-   `explainability_required: true` (ARSIA-Core.md §4.3.6), the response MUST include
+   `explainability_required: true` (ARSIA-Core.md §4.3.6), that response MUST include
    a `payload.explanation` object regardless of the ActionDescriptor's setting. The
    compliance profile requirement overrides the action-level setting.
 
 3. **Oversight context.** When an action goes through the human oversight flow (§3),
    the `pending_approval` message SHOULD include a preliminary explanation in the
    `payload.explanation` field. This preliminary explanation helps the approver
-   make an informed decision and is distinct from the final explanation in the
-   response.
+   make an informed decision and is distinct from a final explanation in the
+   response: items 1 and 2 state when the response MUST include one.
+
+**The acknowledgment of the asynchronous pattern.** The `response` with which an agent
+acknowledges a long-running action (§4.3), whose `payload.result` has `status`
+`"accepted"`, is not a terminal result (§3.9.2). Items 1 and 2 do not require an
+explanation of it: an explanation that they require is given with the terminal result,
+when the execution has ended. An agent MAY give an explanation in an acknowledgment.
+That explanation does not take the place of one that items 1 or 2 require of the
+terminal result.
 
 An explanation MAY be provided voluntarily in any response, even when not required.
 Agents are encouraged to provide explanations for actions at risk level 5 and above.
@@ -2810,32 +2850,197 @@ included in the `payload` object of response messages as `payload.explanation`.
 
 ### 5.3 Explainability and Audit
 
-When `explainability_required` is `true` for an action:
+An explanation is a member of the payload of the message that carries it. No audit
+record has it: a record has the hash of the payload of its message, not the payload
+(ARSIA-State.md §7.1), and the audit trail query endpoint returns records
+(ARSIA-State.md §7.4). This section states what the executing agent keeps so that an
+explanation that it gave can be recovered and verified.
 
-1. **Audit inclusion.** The explanation object MUST be included in the audit record as
-   part of the payload. Specifically, the `payload_hash` in the audit record (§3.5) is
-   computed over the canonicalized payload that includes the explanation object. This
-   ensures that the explanation is tamper-evident — any modification to the explanation
-   after the fact will invalidate the payload hash.
+This section is part of the Actions primitive, which an implementation at the Full
+conformance level implements (ARSIA-Core.md §12.3). It adds no requirement to the other
+levels: an agent at the Compliance level gives the explanations that §5.1 requires and
+writes the records that §3.5 and §3.7 require, as before.
 
-2. **Audit retrieval.** Auditors with the `arsiaprotocol.audit.read` capability can retrieve
-   the explanation via the audit trail query endpoint (ARSIA-State.md §7). The
-   explanation is stored as part of the full message payload, not as a
-   separate record.
+**Messages of this section.** A message is a message of this section when all of the
+following hold:
 
-3. **Regulatory support.** The combination of the explanation object and the audit
-   trail provides technical records that support compliance with EU AI Act
-   Article 13(1) (statement subject to legal review — Art. 13(1) is a design
-   obligation on the provider of the high-risk system, which no protocol layer can
-   discharge by itself): the explanation object records the basis of the system's
-   operation, and the audit trail preserves the explanation with cryptographic
-   integrity, within the tamper-evidence scope of ARSIA-State.md §7.2.
+1. it is a `pending_approval` (§3.2) or a `response`;
+2. the executing agent sends it;
+3. its payload has an `explanation` (§5.2);
+4. the executing agent writes an audit record that documents it (Records, below).
 
-4. **Preliminary vs. final explanation.** When an action goes through human oversight,
-   two explanations may exist: the preliminary explanation in the `pending_approval`
-   message and the final explanation in the `response` message. Both MUST be preserved
-   in the audit trail. They may differ — the agent may refine its reasoning after
-   receiving approval conditions (§3.3) or additional context.
+The reason for which the explanation was given does not count: it can be required by the
+ActionDescriptor or by the effective resolution of the obligations (§5.1, items 1 and 2;
+ARSIA-Core.md §4.3.10), recommended (§5.1, item 3), or given voluntarily. This section
+does not state when an explanation has to be given: §5.1 does. A message without an
+`explanation` is not a message of this section, which requires nothing to be kept of it.
+
+A *preliminary explanation* is the one that a `pending_approval` has. A *final
+explanation* is the one that the `response` that is the terminal result of the execution
+(§3.9.2) has. This section requires neither: §5.1 states when each is given, and not
+every terminal result has an explanation. When an execution has both, they are given in
+two messages, and can be equal or differ: each is kept with the payload of its own
+message, and verified with the record of that message.
+
+The acknowledgment of the asynchronous pattern (§4.3) is not a terminal result, and no
+explanation is required of it (§5.1). This section requires no record of it. When the
+agent gives an explanation in an acknowledgment and writes a record of it, the
+acknowledgment is a message of this section like any other `response`. Its explanation
+is kept apart from a final explanation that the terminal result has.
+
+An execution that is denied, that expires or that fails ends with an `error` (§3.4,
+§4.3), which has no `explanation`. That outcome changes nothing of a `pending_approval`
+that is a message of this section: the agent MUST go on keeping its payload, as it keeps
+that of any other message of this section.
+
+This section requires nothing of the recipient of a message, of the approver or of a
+broker: each keeps the obligations that this specification already gives it. This
+section removes none of those, and none that another section gives the executing agent.
+What an agent keeps for idempotency (ARSIA-Core.md §10.2), and what ARSIA-Assets.md
+§6.1.2 has it retain, stay as those sections state.
+
+**Records.** The record of a message of this section is the one that the executing
+agent writes for that message (ARSIA-State.md §7.1). For a `pending_approval` it is
+Record 2 of §3.5 and, when the approval expires, also the `approval_expired` record,
+which documents the same message. For a terminal `response` it is Record 4 of §3.5 in
+an oversight cycle, and outside one the record of the terminal response that §3.7,
+item 4, or `audit_required` (§2.1) requires. This section requires no other record of a
+message that already has one.
+
+One record is required by this section alone. When an explanation is REQUIRED of the
+terminal `response` (§5.1, items 1 and 2) and no other rule requires the executing agent
+to write the record of that response — the effective audit obligation is not `true`
+(ARSIA-Core.md §4.3.10.5) and the ActionDescriptor has `audit_required` `false` — the
+executing agent MUST write it, as §3.7, item 4, describes the record of a terminal
+response. The requirement is of that record alone, for the explanation. The agent MUST
+NOT state, because of it, an audit obligation that the resolution does not have: the
+`audit` axis of the resolution that the response reports
+(`payload.obligation_resolution`, ARSIA-Core.md §4.4.8) stays as resolved, no record of
+the request is required, and `audit_required` keeps its meaning (§2.1; ARSIA-Core.md
+§4.3.6.3).
+
+When an explanation is given voluntarily and no rule requires a record of its message,
+this section requires none. A message that no record documents is not a message of this
+section, which then requires nothing to be kept of it. When the agent writes a record
+of such a message, as it MAY, the message is a message of this section, whether or not
+the record was required.
+
+**Documented payload.** The *documented payload* of a record of this section is the
+payload of the message that the record documents: the `payload` object as the executing
+agent sent it or, when it sent the message encrypted (ARSIA-Core.md §5.3), the object
+that it encrypted. It is whole. It has the `explanation` and every other member of that
+payload: in a `response`, the `result` of the action; in a `pending_approval`, its
+`args`; and `obligation_resolution`, whenever the payload has it.
+
+**Rules of the documented payload.** The executing agent MUST keep the documented
+payload of every record of this section, and its operator MUST provide its recovery, as
+ARSIA-Assets.md §6.1.5 states for the documented payload of an `asset_transfer` record.
+The provisions of that section named below apply to a record of this section and to its
+documented payload, whether or not the agent processes asset transfers. Where they say
+"a record of this section", "the agent" and the message that the agent accepts, read a
+record of the present section, the executing agent, and the message of the present
+section that the agent sends.
+
+| Provision of ARSIA-Assets.md §6.1.5 | For this section |
+|-------------------------------------|------------------|
+| Keeping the payload | The period is that of the records of the message: until the `retained_until` of each, with any extension of its retention, and during the period of its archive (ARSIA-State.md §7.3). The records that document one message are Record 2 and the `approval_expired` record of a `pending_approval`: its payload is kept once, until the agent retains neither. The parties on which the agent does not depend are the recipient, the approver and a broker. The agent keeps the payload that it encrypted: to recover it, it depends neither on the JWE that it sent nor on a key of the recipient. |
+| Protection | As stated there, for the zone that the message declares (ARSIA-Routing.md §5). |
+| Verification | As stated there. The executing agent is the sender of the message: it computes `plaintext_hash` from the payload that it encrypted, and `payload_hash` from the JWE string that it sent. `plaintext_hash` is REQUIRED of a record of this section whose message was sent encrypted — Record 2, an `approval_expired` record and the record of a `response` alike —, from the adoption of this section and with the exception that that provision states for an earlier message. It is never present in the record of a message that was not encrypted (ARSIA-Core.md §5.3.1). |
+| Recovery | As stated there, with its five requirements, its four outcomes — Recovered, Refused, Unavailable, Erased — and the statement of a loss. `arsiaprotocol.audit.read` alone does not grant the recovery, and `arsiaprotocol.assets.audit.read` does not read a record of this section. |
+| Erasure | As stated there. A determination has to cover every obligation to keep that applies to the content: that of this section, and that of any other section that has the agent retain the message or its payload, as ARSIA-Assets.md §6.1.2 does for messages of a transfer. |
+| Messages accepted before the adoption | As stated there, for the messages that the agent sent before its adoption of this section, with what Adoption, below, states in the place of the cases of that provision. The migration of ARSIA-State.md §7.1 does not concern a record of this section. |
+
+The opening paragraph of ARSIA-Assets.md §6.1.5 and its definition of the records to
+which it applies state the case of asset transfers. So do the stages of a transfer, the
+escrows, the provider and the prohibitions of ARSIA-Assets.md §1.3, wherever those
+provisions name them. They do not apply to this section.
+
+**What a recovery gives.** A recovery gives the whole documented payload, never the
+explanation alone: it is the whole payload that the record verifies. The payload of a
+`response` has, with the explanation, the `result` of the action, which can reproduce
+data of the request, and every other member of that payload; the payload of a
+`pending_approval` has the description of the action that was held for approval. The
+operator's authorisation to recover the payload of a record of this section is an
+authorisation to all of that content.
+
+A recovery under this section is asked for one record of this section. A `record_id`
+that no record has, a record that is not a record of this section, and a party that
+lacks one of the two authorisations receive the same refusal, which shows nothing else
+(Recovery, Refused). A record of another section — an `asset_transfer` record of
+ARSIA-Assets.md §6.1.5 — is asked for under that section, with the authorisations that
+it requires.
+
+**Adoption.** The *adoption* of this section by an agent is the moment from which the
+agent keeps, as this section requires, the payload of every message of this section. It
+is a reference of its own, which the operator keeps with the evidence that
+ARSIA-Assets.md §6.1.5 states for an adoption, fixed once. It can be the moment at which
+the agent adopts ARSIA-Assets.md §6.1.5, and one evidence then states both. This
+specification defines no date, version, member or endpoint for it, and requires no
+migration of the records. The adoption changes no record: no member, no hash and no
+stored chain value (ARSIA-State.md §7.2).
+
+An *earlier message* is a message that the evidence of the adoption names. For each one
+the evidence states what the agent then held of it: its whole payload, its explanation
+alone, or the hash alone. A message that the agent sends after its adoption is kept as
+this section requires, also when another message of the same execution is an earlier
+one: the terminal `response` of an execution whose `pending_approval` was sent before
+the adoption.
+
+What the evidence states of an earlier message holds for every record of it. An
+`approval_expired` record that the agent writes after its adoption documents an earlier
+`pending_approval`. When the agent held the whole payload of that message at its
+adoption, that record is written as any record after the adoption: when the message was
+encrypted it has `plaintext_hash`, which the agent computes from the payload that it
+holds. When the agent held the hash alone, the record has none, as ARSIA-Assets.md
+§6.1.5 states. When it held the explanation alone, the record has none either: a
+`plaintext_hash` is computed from the whole payload, which the agent does not hold. In
+each case the record that was written before the adoption is not changed.
+
+The treatment of an earlier message follows what the agent had to keep of it before its
+adoption, and what it kept. Where another section already required the whole message to
+be retained, the last item below comes before the others:
+
+- **Payload held.** As ARSIA-Assets.md §6.1.5 states: the payload is kept from the
+  adoption on, and is under this section like any other.
+- **Payload that its record does not verify.** As ARSIA-Assets.md §6.1.5 states, for an
+  earlier message that was sent encrypted and whose record has no `plaintext_hash`.
+- **Hash only.** As ARSIA-Assets.md §6.1.5 states, and only for an earlier message of
+  which no provision required the agent to keep more than the hash: one whose
+  explanation was required by the effective resolution of the obligations alone, or was
+  given voluntarily, and that no other section required to be retained.
+- **Explanation without its payload.** Before the adoption this section required the
+  explanations of an action whose ActionDescriptor had `explainability_required` `true`
+  to be preserved. It did not require, in the terms of the present text, the whole
+  payload of their messages, and it required nothing to be kept of another explanation.
+  When the agent kept the explanation of an earlier message and not its whole payload,
+  that payload is not lost under this section. The procedure states that the message is
+  an earlier one of which the explanation alone was kept. It gives that explanation, if
+  at all, with the statement that the record does not verify it, and MUST NOT give an
+  explanation apart from its payload as Recovered. The agent MUST go on keeping that
+  explanation from its adoption on, as it keeps a payload that it then held: for the
+  same period, with the same protection, and erased only under a determination. A
+  recovery that cannot give it for a time ends as Unavailable. When the agent no longer
+  holds it and no determination erased it, the procedure states the loss of the
+  explanation as a loss, and the agent MUST NOT present that loss as an unavailability,
+  as an erasure or as a message of which only the hash was kept.
+- **Explanation not kept.** When the agent kept nothing of an explanation that this
+  section then required to be preserved, it did not meet that requirement. The
+  procedure states the loss of the explanation as a loss, and the agent MUST NOT answer
+  that only the hash was kept.
+- **Message that had to be retained.** Where another section already required the
+  message to be retained, as ARSIA-Assets.md §6.1.2 did for messages of a transfer to
+  which ARSIA-Assets.md §6.1 applied, a payload that is missing is lost, as
+  ARSIA-Assets.md §6.1.5 states. That holds whatever the agent kept of the explanation:
+  an explanation that it kept apart does not take the place of the payload. The agent
+  MUST NOT answer that only the hash was kept, or that the explanation alone was kept.
+
+**Regulatory support.** The explanation object and the records of this section provide
+technical records that support compliance with EU AI Act Article 13(1) (statement
+subject to legal review — Art. 13(1) is a design obligation on the provider of the
+high-risk system, which no protocol layer can discharge by itself): the explanation
+object records the basis of the system's operation, and the record of its message lets
+the kept explanation be verified, within the tamper-evidence scope of ARSIA-State.md
+§7.2 and with what ARSIA-Core.md §5.3.1 states of the two hashes.
 
 ---
 
@@ -3055,6 +3260,16 @@ tests at the applicable conformance level.
 | **preconditions** | Agent A sent a request with `capabilities` C to Agent B, which executed it asynchronously. Agent D is another agent. |
 | **action**        | The status URL and the `result_url` are requested: (a) by A, with a token issued after the request, whose scope satisfies C; (b) without a token; (c) by A, with an expired token; (d) by D, with a valid token whose scope satisfies C; (e) by A, with a valid token whose scope does not satisfy C; (f) as (a), for an operation that does not exist; (g) as (a), with `POST` instead of `GET`. |
 | **expected**      | (a) The resource is returned. (b) and (c) HTTP 401 with `WWW-Authenticate`. (d) and (f) the same HTTP 404. (e) HTTP 403. (g) HTTP 405 with `Allow: GET`. Every response carries `Cache-Control: no-store`, and no refusal is an ARSIA envelope. A concludes nothing about the outcome from a refusal and does not send the request again because of it. |
+
+### ACTIONS-22: Explanations kept, recovered and verified
+
+| Field             | Value                                                     |
+|-------------------|-----------------------------------------------------------|
+| **test_id**       | `ACTIONS-22`                                              |
+| **description**   | Verify that the executing agent keeps the payload of the messages in which it gives an explanation, and that each explanation is recovered and verified with the record of its own message (§5.3) |
+| **preconditions** | Agent B implements §5.3, and its operator makes its recovery procedure available to the test. The procedure is not an interface of this protocol: the test uses it as the operator provides it. Party P is authorised to recover payloads and to read the records of the test. Party Q has a token that grants `arsiaprotocol.audit.read`, and no authorisation to payloads. E1 is an execution under prior approval, approved, in which B gives a preliminary explanation and a different final one. E2 is one that is denied, E3 one that expires, and E4 one that is approved and whose execution then fails, each with a preliminary explanation. E5 is an execution without prior approval whose audit obligation is `true` and of which an explanation is required. E6 is one of which an explanation is required, whose audit obligation is `false` and whose ActionDescriptor has `audit_required` `false`. E7 is asynchronous: an acknowledgment without an explanation, then a terminal result with one. E8 is as E1, with the `pending_approval` and the `response` sent encrypted (ARSIA-Core.md §5.3). E9 has a voluntary explanation and no audit obligation, and B writes no record of it. After E8, B and the recipient replaced their keys and B was restarted. The operator can make the stored payloads unavailable, and can erase one under a determination. |
+| **action**        | (1) P recovers the payload of Record 2 and of Record 4 of E1 and of E8, of Record 2 of E2 and of E4, of Record 2 and of the `approval_expired` record of E3, and of the record of the response of E5, E6 and E7. (2) Q asks for the payload of Record 4 of E1; P asks for a `record_id` that no record has, and for the record of the request of E1; the audit trail endpoint is queried. (3) The stored payloads are made unavailable and P asks for Record 4 of E1; they are made available and P asks again. (4) The operator erases the payload of the response of E5 under a determination, P asks for it, and the chain of its record is retrieved and verified (ARSIA-State.md §7.4). |
+| **expected**      | (1) Each recovery gives the whole payload with its record: the `explanation` and, in a response, the `result`. The two explanations of E1 differ, and each payload verifies against the `payload_hash` of its own record and not of the other; those records have no `plaintext_hash`. For E8 each payload verifies against the `plaintext_hash` of its record, whose `payload_hash` is the hash of the JWE string. The two records of E3 give the same payload. E2, E3 and E4 end with an `error` and have no final explanation: their preliminary explanation is recovered. The trail of B has the record of the response of E6 and no record of its request is required; the `obligation_resolution` that the response reports has the `audit` axis `false`. The acknowledgment of E7 has no explanation and no record is required of it; the payload recovered is that of the terminal result. E9 has no record, and §5.3 requires nothing to be kept of it: what B keeps of it under another section, such as its terminal envelope for idempotency (ARSIA-Core.md §10.2), is not given by this procedure. (2) The three requests are refused in the same way, without a payload and without a sign of whether the record exists; no query of the endpoint returns a payload, whatever the token. (3) Unavailable, not Erased; then Recovered. (4) Erased, with the evidence of the determination; the record and its stored chain value are unchanged, and the chain verifies. |
 
 ---
 
