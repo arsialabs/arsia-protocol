@@ -3212,8 +3212,11 @@ REQUIRED unless marked OPTIONAL.
 - **Description:** The retention actually applied to this record after resolution
   (declared value if valid, otherwise the profile's `retention_minimum`). Because
   below-minimum declarations are rejected (ARSIA-Core.md §4.3.8 Rule 4), a
-  non-null `effective_retention` always satisfies
-  `retention_anchor + effective_retention >= retention_anchor + retention_minimum`.
+  non-null `effective_retention` satisfies
+  `retention_anchor + effective_retention >= retention_anchor + retention_minimum`
+  from the anchor of the instant at which the request was resolved. A record of the
+  same request that is written later keeps the resolved value, and meets the minimum
+  from its own anchor through `retained_until` (below).
 
 #### `retention_anchor`
 
@@ -3242,6 +3245,14 @@ that resolution (ARSIA-Core.md §4.3.10.7) and MUST NOT diverge from it:
   `retention_anchor` are its result, and `retention_source` follows its fill source:
   `"per-message"` (message), `"profile-minimum"` (the floor applied without a
   declaration), `"platform-default"` (§7.3) or `"none"` (axis with no value);
+- a record that the agent writes for a request after the instant at which it resolved
+  it — the record of a later stage of a transfer, or of the timeout of an escrow
+  (ARSIA-Assets.md §4.3, §6.1.1) — holds the resolution with which the request was
+  accepted. The agent does not evaluate the request again for that record: not with
+  the facts, the sources and the requirements that it has then, and not against the
+  anchor of that record. The result of the `retention` axis of that record alone is
+  its own: its `anchor` is the `processed_at` of the record and its `retained_until`
+  that anchor plus the resolved `duration`. A record that was written is not changed;
 - when the `retention` axis is `conflict` — a rejected declaration (ARSIA-Core.md
   §4.3.8 Rule 4) — the record is the evidence of the rejection, and its
   `effective_retention`, `retention_anchor` and `retention_source` follow the rule of
@@ -3395,9 +3406,18 @@ that resolution (ARSIA-Core.md §4.3.10.7) and MUST NOT diverge from it:
 - **REQUIRED.**
 - **Description:** The date until which this audit record MUST be retained. Computed as
   `retention_anchor + effective_retention` using calendar arithmetic (ARSIA-Core.md
-  §4.3.6.4.1). A record that has a longer minimum of its own — a MiFID II audit record,
-  ARSIA-Assets.md §6.1.2 — has the later of the two instants, and its other retention
-  fields keep the result of the resolution. After this date, the record MAY be archived
+  §4.3.6.4.1). A record that has a longer minimum of its own has the later of the
+  instants, and its other retention fields keep the result of the resolution. There are
+  two such minimums: that of a MiFID II audit record (ARSIA-Assets.md §6.1.2); and, for
+  a record that is written after the request was resolved, each retention floor of the
+  resolution counted from the anchor of that record. Calendar arithmetic can make the
+  second one later: a declared `P181D` meets a `P6M` floor from 28 February 2026, when
+  both end on 28 August, and not from 1 March 2026, when it ends on 29 August and the
+  floor on 1 September. A record of 1 March of a request that was accepted on 28
+  February MUST be retained until 1 September; its `declared_retention` and its
+  `effective_retention` stay `P181D`, and the request stays accepted. This raises no
+  declared retention: a new request with that declaration, resolved from 1 March, is
+  rejected (ARSIA-Core.md §4.3.8 Rule 4). After this date, the record MAY be archived
   (§7.3) or deleted, subject to the archival rules.
 
 #### `data_residency`

@@ -53,7 +53,7 @@
 | CORE-§4.2-01 | 4.2 | REQUIRED | sdk | structural | Conditional fields (correlation_id, expires_at, capabilities) are REQUIRED when their condition holds | arsia-message | — |
 | CORE-§4.2-02 | 4.2 | MUST | sdk | behavioural_negative | Messages missing a conditionally required field MUST be rejected with error invalid_request | arsia-message | — |
 | CORE-§4.2.1-01 | 4.2.1 | REQUIRED | sdk | structural | correlation_id is REQUIRED when intent is response, error, pending_approval, or approval_decision | arsia-message | CTV-04, CTV-05, CTV-08, CTV-09, CTV-10, INV-14 |
-| CORE-§4.2.1-02 | 4.2.1 | MUST | sdk | behavioural_positive | correlation_id MUST equal the id of the message this message directly replies to — its immediate causal parent, not necessarily the request that initiated the interaction nor the message most recently exchanged | — | CTV-04, CTV-10 |
+| CORE-§4.2.1-02 | 4.2.1 | MUST | sdk | behavioural_positive | correlation_id MUST equal the id of the message this message directly replies to — its immediate causal parent, not necessarily the request that initiated the interaction nor the message most recently exchanged; a terminal result that is a subsequent receipt is not a reply: it is a new request, has no correlation_id, and the rule does not require the id of the request that it reports on to be copied into its envelope | — | CTV-04, CTV-10 |
 | CORE-§4.2.1-03 | 4.2.1 | MUST_NOT | sdk | behavioural_negative | Rule 1: a message of a reply intent whose correlation_id matches no message the receiving agent sent and still tracks MUST NOT be processed as a reply; the receiver MUST log the discrepancy, and MUST reject an approval_decision with invalid_request | — | — |
 | CORE-§4.2.1-04 | 4.2.1 | MAY | sdk_enabled | behavioural_negative | Rule 1: a response or error with an unknown correlation_id MAY be discarded silently | — | — |
 | CORE-§4.2.1-05 | 4.2.1 | MUST | sdk | procedural | For an approval_decision, the log that correlation rules 1–3 require is the decision_rejected audit record; a review decision after the first verified one does not reopen the review and is logged as decision_rejected | arsia-audit-record | INV-136, INV-138, ITV-656 |
@@ -76,7 +76,8 @@
 | CORE-§4.2.4-03 | 4.2.4 | MUST | sdk | behavioural_positive | root_request_id MUST equal the id of the request that initiated the interaction, on every message after it, while correlation_id names the immediate causal parent | — | ITV-665, ITV-666 |
 | CORE-§4.2.4-04 | 4.2.4 | MUST | sdk | behavioural_positive | Receivers MUST verify that the root_request_id of a reply equals the root_request_id of the correlated message or, for a direct reply to the initiating request, its id | — | INV-137, ITV-665, ITV-666 |
 | CORE-§4.2.4-05 | 4.2.4 | MUST | sdk | behavioural_negative | On a root_request_id mismatch receivers MUST reject the message with error code invalid_request | — | INV-137 |
-| CORE-§4.2.4-06 | 4.2.4 | MUST | sdk | behavioural_positive | Payload fields that reference the originating request (such as payload.args.original_request_id, Actions §3.2) MUST equal the envelope's root_request_id | — | — |
+| CORE-§4.2.4-06 | 4.2.4 | MUST | sdk | behavioural_positive | Payload fields that reference the originating request (such as payload.args.original_request_id, Actions §3.2) MUST equal the envelope's root_request_id; the rule compares such a field with the root_request_id of the same envelope and concerns only an envelope that has one, which a subsequent receipt does not | — | — |
+| CORE-§4.2.4-07 | 4.2.4 | MUST | sdk | behavioural_negative | root_request_id MUST be absent from a subsequent receipt of a transfer or of a reversal, which is a new request that replies to no message and initiates an interaction of its own, and so is correlation_id, which no message carries without the root (§2.2); the rules for replies do not require the id of the request that the receipt reports on to be copied into its envelope, which names it in payload.args.original_request_id | — | INV-494, INV-495, INV-496 |
 | CORE-§4.3-01 | 4.3 | OPTIONAL | sdk | structural | Envelope optional fields (min_v, idempotency, context, payload, security, compliance) MAY be absent | arsia-message | — |
 | CORE-§4.3-02 | 4.3 | MUST | sdk | structural | Optional fields, when present, MUST conform to their defined format and constraints | arsia-message | ITV-176 |
 | CORE-§4.3.1-01 | 4.3.1 | MUST | sdk | behavioural_negative | Recipients MUST reject with not_implemented if their max version is below min_v | — | ITV-413 |
@@ -135,7 +136,7 @@
 | CORE-§4.3.8-08 | 4.3.8 | MUST | sdk | behavioural_positive | Rule 3: for a request under the high-risk requirement set, the composed oversight set MUST contain a mode other than not_required; a valid mode filled from a profile default counts | arsia-compliance-field | ITV-421, ITV-579, ITV-610, ITV-611 |
 | CORE-§4.3.8-09 | 4.3.8 | MUST | sdk | behavioural_negative | A high-risk request whose composed set has no mode other than not_required, or that explicitly declares not_required, MUST be rejected with invalid_request and details high_risk_missing_oversight (declared, sources) | — | ITV-579, ITV-603, ITV-604, ITV-605, ITV-608, INV-07, ITV-452, ITV-454 |
 | CORE-§4.3.8-10 | 4.3.8 | MUST | sdk | behavioural_positive | Rule 4: MIFID-II profile MUST have effective retention >= 1827 days (profile floor) | arsia-compliance-field | CTV-03, ITV-417 |
-| CORE-§4.3.8-11 | 4.3.8 | MUST | sdk | behavioural_negative | MIFID-II retention below 1827 MUST reject with invalid_request and insufficient_retention | arsia-compliance-field | ITV-417 |
+| CORE-§4.3.8-11 | 4.3.8 | MUST | sdk | behavioural_negative | MIFID-II retention below 1827 MUST reject with invalid_request and insufficient_retention | arsia-compliance-field | ITV-417, ITV-918, ITV-919, INV-491 |
 | CORE-§4.3.8-12 | 4.3.8 | MUST | deployment | procedural | Rule 5: data_residency MUST trigger routing through an in-zone Compliance Broker | — | — |
 | CORE-§4.3.8-13 | 4.3.8 | MUST_NOT | sdk | behavioural_negative | Rule 6: per-message ai_system_classification MUST NOT exceed agent-level classification | — | ITV-418 |
 | CORE-§4.3.8-14 | 4.3.8 | MUST | sdk | behavioural_negative | Classification escalation MUST reject with invalid_request and classification_escalation detail | — | ITV-418 |
@@ -147,10 +148,10 @@
 | CORE-§4.3.10-01 | 4.3.10.4 | MUST | sdk | procedural | Receiving agent MUST resolve a message's obligations in order: fill, collect, compose, evaluate, record (sufficiency evaluated on the composed result) | arsia-obligation-rules | ITV-603, ITV-606, ITV-609, ITV-612, ITV-617, ITV-620, ITV-621 |
 | CORE-§4.3.10-02 | 4.3.10.2 | MUST | sdk | behavioural_positive | Receiving agent MUST retain the raw signed IdentityRecord body bytes, retrievable by signed_body_sha256, while any referencing audit record is retained | — | — |
 | CORE-§4.3.10-03 | 4.3.10.2 | MUST | operational_policy | behavioural_positive | Publishers of a profile catalog and of arsia-obligation-rules.json MUST keep every published revision retrievable by its digest | arsia-obligation-rules | — |
-| CORE-§4.3.10-04 | 4.3.10.6 | MUST | sdk | behavioural_negative | Every rejection produced by compliance evaluation, for a message of any intent, MUST produce an audit record (rejection_cause compliance) correlated with the rejected message, whatever audit_required declares | arsia-audit-record | ITV-600, ITV-603, ITV-622, INV-56, INV-58, INV-62 |
+| CORE-§4.3.10-04 | 4.3.10.6 | MUST | sdk | behavioural_negative | Every rejection produced by compliance evaluation, for a message of any intent, MUST produce an audit record (rejection_cause compliance) correlated with the rejected message, whatever audit_required declares | arsia-audit-record | ITV-600, ITV-603, ITV-622, INV-56, INV-58, INV-62, ITV-916, ITV-918, ITV-919 |
 | CORE-§4.3.10-05 | 4.3.10.7 | MUST | sdk | behavioural_positive | Receiving agent MUST record the resolution inline in obligation_resolution on covered records of accepted requests and on the audit record of every rejection | arsia-audit-record | ITV-600, ITV-601, ITV-55, INV-54 |
 | CORE-§4.3.10-06 | 4.3.10.2 | MUST | operational_policy | behavioural_positive | Publishers of ActionDescriptors and CapabilityPolicies MUST keep published revisions retrievable by digest, and executing agents MUST retain risk-assessment records retrievable by digest, while referenced | — | — |
-| CORE-§4.3.10-07 | 4.3.10.7 | MUST | sdk | behavioural_positive | Executing agent MUST carry the resolution in payload.obligation_resolution of its pending_approval and of the response or error reporting the outcome | arsia-message | ITV-631, ITV-640, ITV-644 |
+| CORE-§4.3.10-07 | 4.3.10.7 | MUST | sdk | behavioural_positive | Executing agent MUST carry the resolution in payload.obligation_resolution of its pending_approval, of the response or error reporting the outcome and of the receipt that ends a transfer or a reversal; it carries the resolution that it computed when it resolved the request, which a later change of an executor-policy source does not change | arsia-message | ITV-631, ITV-640, ITV-644, ITV-900, INV-471 |
 | CORE-§4.3.10-08 | 4.3.10.5 | MUST | sdk | behavioural_negative | The zone a state SET declares in payload.args.data_residency for an entry subject to State §8.3 rule 1 MUST be a subset of the composed residency result; a zone that is not is a conflict on the residency axis, never widened to nor replaced by the composed result | — | ITV-537, ITV-717, ITV-718, INV-207, INV-208, INV-209 |
 | CORE-§4.3.10-09 | 4.3.10.6 | MUST | sdk | structural | The details object of each compliance diagnostic MUST carry exactly the members its rule defines (the diagnostic member, true, and the members listed for it) and MAY also carry localized_description | arsia-message | ITV-729, ITV-730, ITV-731, ITV-732, ITV-733, ITV-734, ITV-735, INV-226, INV-227, INV-228, INV-229, INV-230, INV-231, INV-232, INV-234 |
 | CORE-§4.4-01 | 4.4 | MUST | sdk | structural | Payload object, when present, MUST contain a type field | arsia-message | CTV-07 |
@@ -172,9 +173,11 @@
 | CORE-§4.4.6-08 | 4.4.6 | OPTIONAL | sdk | structural | payload.error.details (object, OPTIONAL) provides structured error context | arsia-message | — |
 | CORE-§4.4.7-01 | 4.4.7 | MUST | sdk | structural | Exactly one of args, result, data, or error MUST be present per message | arsia-message | ITV-423 |
 | CORE-§4.4.7-05 | 4.4.7 | MUST | sdk | behavioural_negative | A payload with more than one content field, or with none, MUST be rejected with invalid_request | arsia-message | ITV-423 |
-| CORE-§4.4.8-01 | 4.4.8 | REQUIRED | sdk | structural | obligation_resolution is REQUIRED on pending_approval and on the response or error reporting the outcome of a resolved action | arsia-message | INV-65, ITV-631, ITV-754, ITV-755, INV-322 |
+| CORE-§4.4.8-01 | 4.4.8 | REQUIRED | sdk | structural | obligation_resolution is REQUIRED on pending_approval and on the response or error reporting the outcome of a resolved action, whatever its payload type | arsia-message | INV-65, ITV-631, ITV-754, ITV-755, INV-322, ITV-907, ITV-909, INV-481, INV-483 |
 | CORE-§4.4.8-02 | 4.4.8 | MUST | sdk | behavioural_positive | A message carrying obligation_resolution MUST be signed by the executing agent, whatever its intent | arsia-message | INV-67, ITV-631 |
 | CORE-§4.4.8-03 | 4.4.8 | MUST | sdk | behavioural_negative | Receiver MUST verify the signature before relying on obligation_resolution and MUST treat an unsigned or unverifiable resolution as absent | — | — |
+| CORE-§4.4.8-04 | 4.4.8 | REQUIRED | sdk | behavioural_positive | obligation_resolution is also REQUIRED on the receipt that ends a transfer or a reversal, whether that receipt is the direct response or a subsequent receipt, which is a request; it is the resolution of the request that the receipt answers, computed once when the agent resolves that request and carried whole and unchanged | arsia-message | ITV-895, ITV-896, ITV-897, ITV-898, INV-467, INV-468, INV-469, INV-470 |
+| CORE-§4.4.8-05 | 4.4.8 | OPTIONAL | sdk_enabled | behavioural_positive | The requirement follows what a message does, not its payload type, and a type reserved to the protocol is not exempt; the member stays OPTIONAL on a message that reports the outcome of no action that its sender resolved — the acknowledgment of the asynchronous pattern, a receipt that does not end the transfer, the acknowledgment of a delivery, an error that rejects a message before its resolution, a relay receipt or error, an event, an approval_decision and the error that answers a rejected decision —, and an agent that performs no resolution has none to report | — | ITV-899 |
 | CORE-§4.5-01 | 4.5 | MAY | sdk | behavioural_positive | Implementations MAY increase the 1 MiB default message size limit | — | — |
 | CORE-§4.5-02 | 4.5 | MUST | sdk | behavioural_positive | Agent max message size MUST be advertised via max_message_bytes in discovery | arsia-discovery-response | — |
 | CORE-§4.5-03 | 4.5 | SHOULD | sdk_enabled | behavioural_positive | Senders SHOULD check recipient max_message_bytes before sending large messages | — | — |
@@ -448,7 +451,7 @@
 | CORE-§10.4-02 | 10.4 | SHOULD | sdk | behavioural_positive | Server SHOULD log discrepancies between header and envelope idempotency key values | — | — |
 | CORE-§11.1-01 | 11.1 | MUST | sdk | structural | Error response envelope intent field MUST be "error" | arsia-message | — |
 | CORE-§11.1-02 | 11.1 | MUST | sdk | behavioural_positive | Error response correlation_id MUST match the id of the original message | arsia-message | — |
-| CORE-§11.1-03 | 11.1 | SHOULD | sdk | behavioural_positive | Error payload.type SHOULD match the original request type, or default to "arsiaprotocol.error" | — | ITV-441 |
+| CORE-§11.1-03 | 11.1 | SHOULD | sdk | behavioural_positive | Error payload.type SHOULD match the original request type, or default to "arsiaprotocol.error" | — | ITV-441, ITV-922 |
 | CORE-§11.1-04 | 11.1 | MUST | sdk | structural | Error response envelope MUST include a payload.error object per §4.4.6 | arsia-message | — |
 | CORE-§11.1-05 | 11.1 | REQUIRED | sdk | structural | payload.error.code (string) is REQUIRED; MUST be a standard error code from §11.2 | arsia-message | — |
 | CORE-§11.1-06 | 11.1 | REQUIRED | sdk | structural | payload.error.description (string) is REQUIRED; human-readable error message | arsia-message | — |
@@ -501,10 +504,10 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 487 |
-| Schema ≠ — | 199 |
-| Vector ≠ — | 218 |
-| Both ≠ — | 104 |
+| Total requirements | 490 |
+| Schema ≠ — | 200 |
+| Vector ≠ — | 221 |
+| Both ≠ — | 105 |
 | Both = — (gaps) | 174 |
 
 ### Per-section breakdown
@@ -514,7 +517,7 @@ Generated: 2026-07-22
 | 1 | 1 | 0 | 0 | 0 | 1 |
 | 2 | 13 | 7 | 5 | 3 | 4 |
 | 3 | 12 | 7 | 3 | 3 | 5 |
-| 4 | 151 | 87 | 92 | 54 | 26 |
+| 4 | 154 | 88 | 95 | 55 | 26 |
 | 5 | 47 | 11 | 34 | 8 | 10 |
 | 6 | 79 | 29 | 40 | 14 | 24 |
 | 7 | 46 | 25 | 10 | 7 | 18 |
@@ -562,3 +565,6 @@ Generated: 2026-07-22
 | order of the refusals of an audit query: 400 for a query that is not valid, before the chain; one 403 for a chain that may not be read whole and for one that does not exist | §6.7 | — | INV-371..385 |
 | plaintext_hash, recommended in general, required by Assets §6.1.5 of the asset_transfer records of an encrypted request or reversal | §5.3.1 | — | ITV-874, ITV-875, INV-444 |
 | the response of which explainability_required requires an explanation is the terminal result of the execution, not the acknowledgment of the asynchronous pattern; plaintext_hash required by Actions §5.3 of the records of the messages with an explanation, the general recommendation standing elsewhere | §4.3.6.6, §5.3.1 | compliance-field (description) | ITV-889, ITV-890 |
+| the resolution with what ends an operation: REQUIRED also on the receipt that ends a transfer or a reversal, in either delivery; the requirement follows what a message does, not its payload type; computed once and never again; a request evaluated once against the retention floors; a subsequent receipt as the outcome over WebSocket | §4.3.10.5, §4.3.10.7, §4.4.8, §8.4 | message (description) | ITV-895..909, INV-467..483 |
+| a request that the resolution rejects is not executed by the agent that submits transfers or holds an escrow, and its one record is that of the rejection; an error is read as an error whatever its payload type | §4.3.10.6, §11.1 | — | ITV-916, ITV-918, ITV-919, ITV-922, INV-488, INV-491 |
+| a subsequent receipt is a new request: it has neither correlation_id nor root_request_id, and the rules for replies do not put the id of its request into its envelope | §4.2.1, §4.2.4 | — | INV-494, INV-495, INV-496 |

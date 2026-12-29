@@ -240,7 +240,7 @@
 | ACT-§3.4-34 | 3.4 | MUST | sdk | behavioural_negative | Signature, key resolution and token are evaluated at the verification instant, not the receipt instant: deadline eligibility does not exempt authentication or a revocation applying when the decision is verified | — | INV-154 |
 | ACT-§3.4-35 | 3.4 | MUST | sdk | behavioural_negative | Path 3 applies only while the pending_approval is still pending, after the decisions received before the deadline are verified; a resolved flow is never resolved again by expiry | — | ITV-705, ITV-706, ITV-707 |
 | ACT-§3.4-36 | 3.4 | MUST | sdk | behavioural_negative | A duplicate or late decision is rejected with invalid_request only when no earlier verification step failed | — | INV-152 |
-| ACT-§3.5-01 | 3.5 | MUST | sdk | procedural | Every oversight cycle MUST generate at least four audit records: request, pending_approval, decision, and response | arsia-audit-record | ITV-93, ITV-105, ITV-581, ITV-582, ITV-583, ITV-584, ITV-585 |
+| ACT-§3.5-01 | 3.5 | MUST | sdk | procedural | Every oversight cycle MUST generate at least four audit records: request, pending_approval, decision, and response, linked by correlation identifiers in a cycle that ends with a final response or error; when the execution ends with a subsequent receipt, which is a request, there is no final response to record, and the fourth record is the asset_transfer record of the stage that the receipt reports, written once and reached by the audit_id of the receipt, which is its record_id | arsia-audit-record | ITV-93, ITV-105, ITV-581, ITV-582, ITV-583, ITV-584, ITV-585 |
 | ACT-§3.5-02 | 3.5 | MUST | sdk | behavioural_positive | The approval_expired record MUST carry the message_id, timestamp, from_agent, to_agent, intent, payload_type and payload_hash of the pending_approval message whose deadline was reached, its correlation_id MUST be the id of that message and its root_request_id the original request | arsia-audit-record | ITV-94, ITV-584, INV-246, INV-247, INV-248 |
 | ACT-§3.5-03 | 3.5 | MUST_NOT | sdk | behavioural_negative | The processed_at of the approval_expired record MUST NOT be earlier than the approval_deadline | arsia-audit-record | ITV-94, ITV-584 |
 | ACT-§3.6-01 | 3.6 | MAY | sdk_enabled | procedural | Implementations MAY require multiple independent approvals for actions with risk_level 10 | — | — |
@@ -254,7 +254,7 @@
 | ACT-§3.6-09 | 3.6 | MUST_NOT | sdk_enabled | behavioural_negative | Executing agent MUST NOT accept duplicate approvals from the same approver | — | ITV-329, ITV-330 |
 | ACT-§3.6-10 | 3.6 | SHOULD | operational_policy | behavioural_positive | Implementations SHOULD default to required_approvals: 1 and escalate only when warranted | — | — |
 | ACT-§3.7-01 | 3.7 | MUST | sdk | procedural | Agent MUST proceed to execution without pending_approval when the effective oversight set does not include required_before_execution | — | ITV-331, ITV-332, ITV-644 |
-| ACT-§3.7-02 | 3.7 | MUST | sdk | behavioural_positive | When the effective audit obligation is true, execution without prior approval MUST generate at least two audit records (request and terminal response or error) | arsia-audit-record | ITV-644 |
+| ACT-§3.7-02 | 3.7 | MUST | sdk | behavioural_positive | When the effective audit obligation is true, execution without prior approval MUST generate at least two audit records (request and terminal response or error); when the execution ends with a subsequent receipt, the second is the asset_transfer record of the stage that the receipt reports | arsia-audit-record | ITV-644 |
 | ACT-§3.7-03 | 3.7 | MUST_NOT | sdk | behavioural_negative | Agent MUST NOT send pending_approval for a request whose effective oversight set does not include required_before_execution | — | ITV-332, ITV-644 |
 | ACT-§3.7-05 | 3.7 | MUST | sdk | procedural | Receiving agent MUST resolve the effective obligations, including executor-policy sources, before any effect of the action | — | ITV-640, ITV-641, ITV-642, ITV-643 |
 | ACT-§3.9-01 | 3.9.1 | MUST | sdk | procedural | With a post-execution mode in the effective set, the executing agent MUST establish its review configuration (review endpoint, escalation destination, review period for required_post_execution) before any effect | — | ITV-645, ITV-646 |
@@ -294,11 +294,12 @@
 | ACT-§4.3-05 | 4.3 | MUST | sdk | behavioural_positive | Agent MUST document partial execution in the audit record when rollback of timed-out side effects is not possible | arsia-audit-record | ITV-337 |
 | ACT-§4.3-06 | 4.3 | SHOULD | sdk_enabled | procedural | Long-running actions exceeding max_execution_ms SHOULD use the asynchronous execution pattern | arsia-message | — |
 | ACT-§4.3-07 | 4.3 | MUST | sdk | structural | Asynchronous status polling status field MUST be one of "running", "completed", or "failed" | arsia-message | ITV-749, ITV-750, ITV-751 |
-| ACT-§4.3-08 | 4.3 | MUST | sdk | behavioural_positive | The retriever of a terminal envelope MUST verify its signature, whatever its intent, and its binding to the execution — from, to, correlation_id and root_request_id — in the envelope form and in the object form | — | ITV-665, ITV-666, ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, INV-302, INV-303, INV-323 |
+| ACT-§4.3-08 | 4.3 | MUST | sdk | behavioural_positive | The retriever of a terminal envelope MUST verify its signature, whatever its intent, and its binding to the execution — from, to and, in a response or an error, correlation_id and root_request_id; a subsequent receipt, which is a request, has neither of the two and is bound by payload.args.original_request_id (Assets §3.2.1) — in the envelope form and in the object form | — | ITV-665, ITV-666, ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, INV-302, INV-303, INV-323, INV-494, INV-495, INV-496 |
 | ACT-§4.3-09 | 4.3 | MUST_NOT | sdk | behavioural_negative | The retriever MUST NOT reject a retrieved terminal result only because its ts lies outside the clock-skew tolerance | — | ITV-665, ITV-666, ITV-754, ITV-755 |
 | ACT-§4.3-10 | 4.3 | MUST | sdk | structural | A status object with status completed or failed MUST include result_url, an endpoint URL at the origin of the status URL that returned it | arsia-message | ITV-750, ITV-751, INV-280, INV-281 |
-| ACT-§4.3-11 | 4.3 | MUST_NOT | sdk | behavioural_negative | The retriever MUST NOT take as the terminal result an envelope that is not a terminal envelope (Core §8.1), nor a response to an action without payload.obligation_resolution (Core §4.4.8) | — | INV-319, INV-320, INV-321, INV-322, INV-330 |
+| ACT-§4.3-11 | 4.3 | MUST_NOT | sdk | behavioural_negative | The retriever MUST NOT take as the terminal result an envelope that is not a terminal envelope (Core §8.1) | — | INV-319, INV-320, INV-321, INV-330 |
 | ACT-§4.3-12 | 4.3 | MUST | sdk | structural | A response whose payload.result carries status accepted is the asynchronous acknowledgment and MUST carry status_url | arsia-message | ITV-748, INV-329 |
+| ACT-§4.3-13 | 4.3 | MUST_NOT | sdk | behavioural_negative | The retriever MUST NOT take as the terminal result a response to an action without payload.obligation_resolution (Core §4.4.8), whatever its payload type, unless that response is a receipt that ends a transfer or a reversal, which ends its operation and is read as Assets §3.2.1 states | — | INV-322, INV-481, INV-483, ITV-906 |
 | ACT-§4.4-01 | 4.4 | MUST | deployment | behavioural_positive | Actions MUST be executed with isolation guarantees commensurate with their risk level | — | — |
 | ACT-§4.4-02 | 4.4 | SHOULD | deployment | behavioural_positive | Risk 0-4 actions SHOULD use an isolated execution context (separate process or container) | — | — |
 | ACT-§4.4-03 | 4.4 | SHOULD | deployment | behavioural_positive | Risk 0-4 actions SHOULD have filesystem access limited to the designated working directory | — | — |
@@ -385,9 +386,9 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 373 |
+| Total requirements | 374 |
 | Schema ≠ — | 172 |
-| Vector ≠ — | 179 |
+| Vector ≠ — | 180 |
 | Both ≠ — | 92 |
 | Both = — (gaps) | 114 |
 
@@ -398,7 +399,7 @@ Generated: 2026-07-22
 | 1 | 72 | 21 | 28 | 10 | 33 |
 | 2 | 82 | 48 | 34 | 22 | 22 |
 | 3 | 113 | 57 | 75 | 39 | 20 |
-| 4 | 58 | 19 | 19 | 11 | 31 |
+| 4 | 59 | 19 | 20 | 11 | 31 |
 | 5 | 39 | 19 | 20 | 8 | 8 |
 | 6 | 9 | 8 | 3 | 2 | 0 |
 
@@ -419,3 +420,6 @@ Generated: 2026-07-22
 | one contract for the status endpoint; result_url on completed and failed; verification of the retrieved envelope in both forms | §3.9.2, §4.3 | arsia-message async-acknowledgment, long-running-status | ITV-748..751, ITV-754, ITV-755, ITV-765, ITV-768, ITV-769, INV-280, INV-281, INV-302, INV-303, INV-319, INV-322, INV-323, INV-325, INV-329, INV-330 |
 | retrieval and restricted action registry authenticated under Core §6.7; reach of assets.audit.read | §1.4, §2.3, §4.3 | — | ITV-777, ITV-778, ITV-783, ITV-785, ITV-786, INV-351..354, INV-360 |
 | the explanations that an executing agent gives: no record has them; the agent keeps the whole payload of each pending_approval and response that it sends with an explanation and that a record documents, by the provisions of Assets §6.1.5 that §5.3 applies; the one record that the section alone requires, with the audit axis unchanged; the acknowledgment of the asynchronous pattern apart from the terminal result; the records of an execution and what they state between them; the explanation member never null; the treatments of an earlier message | §2.1, §3.2, §3.5, §5.1, §5.3, §6 | audit-record, explanation, action-descriptor (descriptions) | ITV-880..894, INV-452..466 |
+| the terminal result of an action without the resolution is not taken as one, whatever its payload type, a receipt that ends a transfer apart; an operation that ends with a subsequent receipt; what an echo returns | §1.4, §3.4, §3.7, §3.9.2, §4.3 | — | ITV-906, INV-322, INV-481, INV-483 |
+| the record of the outcome of an execution that ends with a subsequent receipt, which is a request: the asset_transfer record of its stage, once | §3.4, §3.5, §3.7 | — | — |
+| the binding of a retrieved envelope by its form, and the chain of correlation identifiers as that of a cycle that ends with a final response or error | §3.4, §3.5, §4.3 | — | INV-494, INV-495, INV-496 |

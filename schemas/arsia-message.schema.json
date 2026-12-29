@@ -1358,7 +1358,7 @@
             },
             "obligation_resolution": {
               "$ref": "arsia-audit-record.schema.json#/$defs/obligation-resolution",
-              "description": "Executor provenance — the effective obligation resolution computed by the executing agent (Core §4.4.8). Not a content field."
+              "description": "Executor provenance — the effective obligation resolution computed by the executing agent (Core §4.4.8). Not a content field. REQUIRED of the messages that Core §4.4.8 names, among them the receipt that ends a transfer or a reversal, in either delivery (Assets §3.2.1): which message is one of them depends on the operation, and this schema requires the member of a pending_approval alone."
             }
           },
           "not": {
@@ -2068,7 +2068,7 @@
             },
             "obligation_resolution": {
               "$ref": "arsia-audit-record.schema.json#/$defs/obligation-resolution",
-              "description": "Executor provenance — the effective obligation resolution computed by the executing agent (Core §4.4.8). Not a content field."
+              "description": "Executor provenance — the effective obligation resolution computed by the executing agent (Core §4.4.8). Not a content field. REQUIRED of the messages that Core §4.4.8 names, among them the receipt that ends a transfer or a reversal, in either delivery (Assets §3.2.1): which message is one of them depends on the operation, and this schema requires the member of a pending_approval alone."
             }
           }
         },

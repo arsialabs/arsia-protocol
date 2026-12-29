@@ -660,7 +660,9 @@ notification mechanism is defined in ARSIA-State.md §5.7.
 
 The ARSIA echo capability, used for connectivity checks and conformance testing
 (ARSIA-Core.md §12, Appendix A.1). A request declaring this capability asks the
-recipient to return the request payload unchanged in the response.
+recipient to return the request payload unchanged in the response. What is returned
+unchanged is the content of the payload: a resolution that the recipient reports
+(ARSIA-Core.md §4.4.8) is beside that content, and is no part of what is echoed.
 
 **Constraints:**
 
@@ -1602,11 +1604,21 @@ ARSIA response or error message (ARSIA-Core.md §4.1.6) with `correlation_id` se
 `payload.obligation_resolution` (ARSIA-Core.md §4.4.8); in the asynchronous pattern
 the terminal result of §4.3 carries it.
 
+A transfer or a reversal can end with a subsequent receipt (ARSIA-Assets.md §3.2.1):
+the case that §3.9.2 states. That receipt then reports the outcome to the original
+requester and carries `payload.obligation_resolution`. It is a `request` that the
+executing agent sends, not a `response`: it has neither `correlation_id` nor
+`root_request_id`, and it names the original request in
+`payload.args.original_request_id`. The agent sends no `response` or `error` for that
+outcome besides it.
+
 **Step 4: Record in audit trail.**
 
 The executing agent MUST log all messages in the audit trail: the original request, the
 `pending_approval`, the `approval_decision`, and the final response or error. See §3.5
-for the detailed audit requirements.
+for the detailed audit requirements. When the execution ends with a subsequent receipt
+(Step 3), there is no final response or error to log: the record of its outcome is the
+one that §3.5 states (Record 4).
 
 **Step 5: Open the post-execution review.**
 
@@ -1802,6 +1814,18 @@ One Record 3 is written for each `approval_decision` verified and admitted to th
 This record captures the final outcome — whether the action was executed and what
 result was produced.
 
+**An execution that ends with a subsequent receipt.** A transfer or a reversal can end
+with a subsequent receipt, which is a `request` (§3.9.2; ARSIA-Assets.md §3.2.1). No
+final `response` or `error` exists then, and no record is written for one. The record
+of the outcome is the `asset_transfer` record of the stage that the receipt reports: the
+one whose `record_id` is the `audit_id` of the receipt (ARSIA-Assets.md §3.2.1, §6.1.1).
+It documents the message that ARSIA-Assets.md states for that stage, and its
+`receipt_message_id`, when it has one, is the `id` of the receipt. The receipt replies
+to no message, so no `correlation_id` is derived from it: it names the original request
+in `payload.args.original_request_id`. With Records 1 to 3, which are written as above,
+that record makes the four records of the cycle. It is written once: it is not written
+again as a Record 4, and another delivery of the receipt adds no record.
+
 #### Regulatory support
 
 These four audit records provide technical records that support the operator's
@@ -1841,7 +1865,8 @@ override authority.
 
 #### Correlation chain integrity
 
-All four records are linked by correlation identifiers:
+In a cycle that ends with a final `response` or `error`, all four records are linked by
+correlation identifiers:
 
 ```
 Request (id: R)
@@ -1853,6 +1878,13 @@ Request (id: R)
 Auditors can traverse this chain in either direction: forward from the request to see
 what happened, or backward from the response to verify that the oversight flow was
 followed.
+
+The diagram is that case alone. When the execution ends with a subsequent receipt
+(Record 4, above), Records 1 to 3 are linked as the diagram shows, and the record of the
+outcome is not linked by a correlation identifier: the receipt has none. That record is
+reached from the receipt by its `audit_id`, which is the `record_id` of the record
+(ARSIA-Assets.md §3.2.1). It takes the place of Record 4 in the counts of this section
+and of §3.6, and it is written once.
 
 The `payload_hash` of each record identifies the payload of its message as the
 executing agent recorded it: the canonical form of the payload or, when the message was
@@ -1943,12 +1975,16 @@ sending a `pending_approval` message.
 
 3. The agent executes the action and reports the outcome with a `response` or `error`
    that carries `payload.obligation_resolution` (ARSIA-Core.md §4.4.8), or with the
-   terminal result of §4.3 in the asynchronous pattern.
+   terminal result of §4.3 in the asynchronous pattern. A transfer or a reversal that
+   ends with a subsequent receipt reports it with that receipt (ARSIA-Assets.md §3.2.1).
 
 4. If the effective audit obligation is `true` (ARSIA-Core.md §4.3.10.5), a minimum of
    two audit records MUST be generated: one for the request (`event_type: "request"`)
    and one for the terminal response or error (`event_type: "response"` or
-   `"error"`).
+   `"error"`). When the execution ends with a subsequent receipt (item 3), which is a
+   `request` and not a `response`, the second record is the `asset_transfer` record of
+   the stage that the receipt reports (§3.5, Record 4): no record is written for a
+   response that does not exist, and the outcome is recorded once.
 
 5. If the effective oversight set includes `"required_within_24h"` or
    `"required_post_execution"`, the agent opens the review of §3.9 when execution
@@ -2048,6 +2084,13 @@ results and never open a review. The **execution
 instant** is the `ts` of the terminal result, set when the action reaches its terminal
 state. Delivery delays, retransmission of the same envelope, polling and later
 retrieval change neither the terminal result nor the execution instant.
+
+The execution of a transfer or of a reversal can end with a subsequent receipt, which is
+a `request` (ARSIA-Assets.md §3.2.1). That receipt is then the terminal envelope of the
+operation (ARSIA-Core.md §8.1): it reports the outcome, the execution instant is its
+`ts`, and a review that the effective oversight set requires is opened then, as for any
+execution that ends. The audit records of such an execution are those that
+ARSIA-Assets.md §3.2.1 and §6.1.1 state.
 
 - For `"required_within_24h"`, the deadline is the execution instant plus 24 hours
   (86 400 seconds); no source extends it.
@@ -2614,17 +2657,23 @@ pattern:
    in both forms. It is a persisted, authenticated result, not a newly emitted message.
    The retriever MUST verify its signature, whatever its `intent` (ARSIA-Core.md §5.2),
    and its binding to the execution — `from` equal to the `to` of the original request,
-   `to` equal to its `from`, and `correlation_id` and `root_request_id` equal to its
-   `id` — and the retrieval remains subject to the current authorization of the
+   `to` equal to its `from`, and, in a `response` or an `error`, `correlation_id` and
+   `root_request_id` equal to its `id`; a subsequent receipt, which is a `request`, has
+   neither of the two, and is bound by `payload.args.original_request_id` as
+   ARSIA-Assets.md §3.2.1 defines — and the retrieval remains subject to the current
+   authorization of the
    retriever (ARSIA-Core.md §6.7). The retriever MUST NOT take as the terminal result an
-   envelope that is not one (ARSIA-Core.md §8.1), nor a `response` to an action without
-   `payload.obligation_resolution` (ARSIA-Core.md §4.4.8). The retriever MUST NOT reject
+   envelope that is not one (ARSIA-Core.md §8.1). It MUST NOT take as the terminal result
+   a `response` to an action without `payload.obligation_resolution` (ARSIA-Core.md
+   §4.4.8), whatever its payload type, unless that `response` is a receipt that ends a
+   transfer or a reversal: such a receipt ends its operation, and ARSIA-Assets.md §3.2.1
+   states what the requester concludes of its outcome and of its resolution, each apart.
+   The retriever MUST NOT reject
    the result only because its `ts` lies outside the clock-skew tolerance of
    ARSIA-Core.md §8.3. The `ts` keeps recording the execution instant and is never
    renewed. The outcome of the action is taken from this envelope, never from the status
    object; when the envelope cannot be retrieved or fails verification, the outcome is
-   unknown (ARSIA-Core.md §8.4 rule 5). ARSIA-Assets.md §3.2.1 defines the binding of a
-   subsequent receipt.
+   unknown (ARSIA-Core.md §8.4 rule 5).
 
 ### 4.4 Sandboxing Requirements
 

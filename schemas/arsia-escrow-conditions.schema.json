@@ -26,7 +26,7 @@
         },
         {
           "maxLength": 128,
-          "description": "The ARSIA message payload.type value that triggers the release of the escrowed value when received by the escrow holder from the authorised release_agent. Conforms to the payload.type pattern defined in ARSIA-Core.md §4.4.1. When received, the escrow transitions from ESCROWED to RELEASED (§4.2). Per ARSIA-Assets.md §4.1 'release_trigger'."
+          "description": "The payload.type of the release: the request with which the authorised release_agent asks the escrow holder to release the escrowed value. Conforms to the payload.type pattern defined in ARSIA-Core.md §4.4.1. The escrow transitions from ESCROWED to RELEASED only for a request that passes the verifications of ARSIA-Assets.md §4.2.1. The value MUST NOT be a payload type of the arsiaprotocol. namespace: a request with such a value is rejected at runtime, and this pattern does not express that rule. Per ARSIA-Assets.md §4.1 'release_trigger'."
         }
       ]
     },

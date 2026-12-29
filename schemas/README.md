@@ -7,7 +7,7 @@ JSON Schema Draft 2020-12 validation schemas for all ARSIA Protocol data structu
 
 | Schema | Spec | Validates |
 |--------|------|-----------|
-| [arsia-message.schema.json](arsia-message.schema.json) | Core §4, §4.4.8, §8.1; Actions §3.2, §3.3, §3.9.3, §4.3; Routing §2.3.3 | Full message envelope, including the closed `pending_approval` args, executor provenance (`obligation_resolution`) and the post-execution review payloads |
+| [arsia-message.schema.json](arsia-message.schema.json) | Core §4, §4.4.8, §8.1; Actions §3.2, §3.3, §3.9.3, §4.3; Routing §2.3.3; Assets §3.2.1 | Full message envelope, including the closed `pending_approval` args, executor provenance (`obligation_resolution`) and the post-execution review payloads |
 | [arsia-compliance-field.schema.json](arsia-compliance-field.schema.json) | Core §4.3.6 | Compliance sub-fields |
 | [arsia-common.schema.json](arsia-common.schema.json) | Core | Shared definitions for the protocol schema suite |
 | [arsia-discovery-response.schema.json](arsia-discovery-response.schema.json) | Core §7.1 | Agent metadata from discovery endpoint |
