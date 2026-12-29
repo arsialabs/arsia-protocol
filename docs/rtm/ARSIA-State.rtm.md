@@ -369,6 +369,7 @@
 | STATE-§7.1-40 | 7.1 | MUST | sdk | structural | The agent MUST verify every asset_transfer record that it writes with the schema of the record and, where Assets §6.1 applies by any of its three conditions, with the MiFID schema; the form of a former record is an exception for reading alone, from which a record that is written never benefits, also when the two forms have the same members | arsia-audit-record, arsia-mifid-audit-record | INV-422, INV-423, INV-430, ITV-813 |
 | STATE-§7.1-41 | 7.1 | REQUIRED | sdk | structural | plaintext_hash is REQUIRED of the asset_transfer records of an encrypted AssetTransferRequest or AssetTransferReversal, from the adoption of Assets §6.1.5 and with the exception that it states for a message accepted earlier; a record does not state whether its message was encrypted, so the schema verifies the form of the member and the rule is verified with the message | arsia-audit-record | ITV-874, ITV-875, INV-443 |
 | STATE-§7.1-42 | 7.1 | REQUIRED | sdk | structural | plaintext_hash is REQUIRED, on the terms of Assets §6.1.5, of the records of an encrypted message in which an executing agent gives an explanation — the pending_approval and response records and the approval_expired record of such a pending_approval — for the agents that implement Actions §5.3; where neither requirement applies the member stays OPTIONAL in the record of an encrypted message, and is never present in another | arsia-audit-record | ITV-890, ITV-893, INV-453 |
+| STATE-§7.1-43 | 7.1 | MUST | sdk | behavioural_positive | A record that the agent writes for a request after it resolved it holds the resolution with which the request was accepted, for its own retention anchor, and the request is not evaluated again; that record MUST be retained until each retention floor of the resolution counted from its own anchor, its declared_retention and its effective_retention unchanged, while a new request with the same declaration is still subject to Rule 4 | arsia-audit-record | ITV-901, INV-472, ITV-902, ITV-903 |
 | STATE-§7.2-01 | 7.2 | MUST | deployment | behavioural_positive | Audit records MUST be append-only. | — | STV-07 |
 | STATE-§7.2-02 | 7.2 | MUST_NOT | deployment | behavioural_negative | Once an ArsiaAuditRecord is written, it MUST NOT be modified. | — | — |
 | STATE-§7.2-03 | 7.2 | MUST | sdk | procedural | New audit records MUST be created for status changes; existing records MUST NOT be updated | — | STV-07 |
@@ -498,10 +499,10 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 486 |
-| Schema ≠ — | 200 |
-| Vector ≠ — | 283 |
-| Both ≠ — | 149 |
+| Total requirements | 487 |
+| Schema ≠ — | 201 |
+| Vector ≠ — | 284 |
+| Both ≠ — | 150 |
 | Both = — (gaps) | 152 |
 
 ### Per-section breakdown
@@ -514,7 +515,7 @@ Generated: 2026-07-22
 | 4 | 36 | 5 | 8 | 1 | 24 |
 | 5 | 34 | 9 | 14 | 8 | 19 |
 | 6 | 19 | 14 | 8 | 8 | 5 |
-| 7 | 101 | 59 | 65 | 42 | 19 |
+| 7 | 102 | 60 | 66 | 43 | 19 |
 | 8 | 21 | 10 | 19 | 9 | 1 |
 | 9 | 3 | 2 | 2 | 2 | 1 |
 | 10 | 26 | 4 | 5 | 2 | 19 |
@@ -546,3 +547,4 @@ Generated: 2026-07-22
 | asset_transfer records written before the migration to the members of Assets §6.1.1: kept as they were written, told by their origin, read with it and never written again; former_records | §7.1, §7.4 | audit-record, audit-query-response | ITV-840..848, ITV-850..854, INV-421..437 |
 | plaintext_hash REQUIRED of the asset_transfer records of an encrypted request or reversal, from the adoption of Assets §6.1.5 and with its exception, and what matching values show; the adoption apart from the migration; the payloads of that section not returned by the audit endpoint nor granted by its capabilities | §7.1, §7.4 | audit-record (description) | ITV-874, ITV-875, INV-443 |
 | plaintext_hash REQUIRED also of the records of an encrypted message in which an executing agent gives an explanation, for the agents that implement Actions §5.3; the payloads of that section not returned by the audit endpoint nor granted by its capabilities; which response a profile requires an explanation of when an action is acknowledged before it ends | §6.2, §6.5, §7.1, §7.4 | audit-record (description) | ITV-890, ITV-893, INV-453 |
+| a record written for a request after it was resolved: the resolution of the acceptance for its own anchor, not evaluated again, retained until each floor counted from that anchor | §7.1 | — | ITV-901..903, INV-472 |

@@ -845,6 +845,7 @@ in `payload.args`.
 | `correlation_id` | REQUIRED — MUST equal the `id` of the AssetTransferRequest       |
 | `security`       | REQUIRED — message MUST be signed                                |
 | `compliance`     | SHOULD echo the compliance object from the request               |
+| `payload.obligation_resolution` | REQUIRED when `status` is `"completed"` or `"failed"`; OPTIONAL otherwise (§3.2.1, Resolution of the request) |
 
 **Payload type:** `"arsiaprotocol.assets/transfer-receipt"`
 
@@ -883,11 +884,12 @@ every field is REQUIRED.
     |-------------------|--------------------------------------------------------------|
     | `intent`          | `"request"`                                                  |
     | `from` / `to`     | processor → original requester                               |
-    | `root_request_id` | absent on this new request; instead `payload.args.original_request_id` MUST equal the `id` of the request that the receipt answers — the AssetTransferRequest, or the AssetTransferReversal (§3.3) — tying the receipt to the interaction for audit queries |
+    | `correlation_id`, `root_request_id` | both absent on this new request, which replies to no message (ARSIA-Core.md §4.2.1, §4.2.4); instead `payload.args.original_request_id` MUST equal the `id` of the request that the receipt answers — the AssetTransferRequest, or the AssetTransferReversal (§3.3) — tying the receipt to the interaction for audit queries |
     | `payload.type`    | `"arsiaprotocol.assets/transfer-receipt"`                    |
     | `payload.args`    | the AssetTransferReceipt object (same shape as a receipt's `payload.result`), plus `original_request_id` |
     | `idempotency.key` | `"receipt:{audit_id}"`, with the `audit_id` of the receipt, character by character: each receipt has one key, the same in all its deliveries, so a re-delivery deduplicates (ARSIA-Core.md §10) |
     | `capabilities`    | `["arsiaprotocol.assets.transfer.initiate"]`, or `["arsiaprotocol.assets.transfer.reverse"]` for a reversal (the processor reports on the flow this capability opened) |
+    | `payload.obligation_resolution` | REQUIRED when the receipt ends the transfer or the reversal, OPTIONAL otherwise: the resolution of the request that `original_request_id` names, beside `payload.args` and never inside it (Resolution of the request, below) |
 
     The requester MUST acknowledge with a `response` (empty `result` object is
     sufficient). **Delivery failure:** the processor retries per ARSIA-Core.md §11.3;
@@ -914,7 +916,15 @@ every field is REQUIRED.
     the processor and the requester, `payload.args.original_request_id` equal to the
     `id` of the request, and a valid `payment_reference` (below): the one of the request
     for a transfer, and for a reversal a reference other than the one of the transfer
-    that it reverses. The requester MUST NOT reject it only because its `ts` is outside
+    that it reverses. It MUST also verify that the receipt has the `idempotency.key` and
+    the `capabilities` of the table above: the key `receipt:{audit_id}` of its own
+    `audit_id`, compared exactly, and the one capability of the operation that it
+    reports. A message that lacks one of them is not the subsequent receipt of that
+    operation, and does not end it. Nor is a `request` that has a `correlation_id` or a
+    `root_request_id` (ARSIA-Core.md §2.2, §4.2.4), whichever message that member
+    names: the requester MUST NOT take such a message as the receipt of the operation,
+    in a retrieval or in the answer to a repetition. The requester MUST NOT reject a
+    subsequent receipt only because its `ts` is outside
     the clock-skew tolerance or its `expires_at` has passed: both limit the delivery of
     the message, not its retrieval. A receipt both retrieved and delivered is one
     receipt, identified by its `idempotency.key`: its transition is applied once.
@@ -941,19 +951,34 @@ every field is REQUIRED.
 
   **Error or receipt.** A receipt reports a transfer that the agent submitted to the
   provider. When the agent does not submit the transfer, it MUST answer with an `error`
-  (ARSIA-Core.md §11), never with a receipt:
+  (ARSIA-Core.md §11), never with a receipt. Two situations are told apart:
 
-  - a message that it rejects while it validates it (ARSIA-Core.md §5.2) is not a
-    transfer, and its record is the one of ARSIA-State.md §7.1;
-  - a valid transfer that it refuses before submitting it — for a capability, a policy,
-    a compliance rule, a limit of its own, the state of the transfer, or a provider that
-    it could not reach before sending anything — has the record of the stage of §6.1.1
-    that applies: "Refused with an `error`", or "Denied" or "Expired without a decision"
-    after an approval that was required.
+  - *A message rejected while it is validated.* A message that the agent rejects while
+    it validates it (ARSIA-Core.md §5.2) is not a transfer, and its record is the one of
+    ARSIA-State.md §7.1. If a valid access token does not cover every capability listed
+    in the request, the agent rejects the message during validation with `forbidden`
+    and the details required by ARSIA-Core.md §6.4. This authorization failure alone
+    does not set `rejection_cause` to `"compliance"`. A rejection under ARSIA-Core.md
+    §4.3.10.6 occurs during step 12 of message validation in ARSIA-Core.md §5.2. The
+    agent returns `invalid_request` and records the rejection as ARSIA-State.md §7.1
+    requires, with `event_type` `"error"`, `rejection_cause` `"compliance"` and
+    `correlation_id` equal to the rejected message's `id`. It creates no
+    `asset_transfer` record for that rejection and issues no receipt. The rejected
+    resolution belongs to that record.
+  - *A valid request refused afterwards.* A request that passed validation can still be
+    refused before submission, for example because of a policy or limit applied after
+    validation, the state of the transfer, or a provider the agent could not reach
+    before sending anything. It is a transfer, and it has the record of the stage of
+    §6.1.1 that applies: "Refused with an `error`", or "Denied" or "Expired without a
+    decision" after an approval that was required. A rejection under ARSIA-Core.md
+    §4.3.10.6 is never one of these refusals.
 
-  The code is the one that ARSIA-Core.md §11.2 gives to the condition, or a code of the
-  application: `service_unavailable`, for example, for a provider that could not be
-  reached. A `"failed"` receipt is never sent for a transfer that was not submitted.
+  The stage and the cause of the decision tell the two situations apart, not the code
+  of the `error`: `forbidden` also answers an approval that was denied or that expired
+  (ARSIA-Actions.md §3.4), which is a refusal after validation. The code is the one
+  that ARSIA-Core.md §11.2 gives to the condition, or a code of the application:
+  `service_unavailable`, for example, for a provider that could not be reached. A
+  `"failed"` receipt is never sent for a transfer that was not submitted.
 
   **Undetermined outcome.** Once the agent has submitted a transfer, only the provider's
   confirmation determines its outcome. When the agent cannot determine whether the
@@ -981,6 +1006,94 @@ every field is REQUIRED.
   other record. A failure confirmed by the provider is not undetermined. When the provider
   answers that the transfer will not be executed, the agent sends the `"failed"` receipt
   with that reason.
+
+  **Resolution of the request.** A transfer and a reversal are actions that the agent
+  executes: it resolves the obligations of the request before any effect (ARSIA-Core.md
+  §4.3.10; §5.2), and reports that resolution in `payload.obligation_resolution` as
+  ARSIA-Core.md §4.4.8 requires:
+
+  | Message                                                                 | `payload.obligation_resolution` |
+  |-------------------------------------------------------------------------|---------------------------------|
+  | A `"completed"` or `"failed"` receipt, direct response or subsequent    | REQUIRED                        |
+  | A `"pending"` or `"escrowed"` receipt, direct response or subsequent    | OPTIONAL                        |
+  | The acknowledgment of the asynchronous pattern                          | OPTIONAL                        |
+  | The `pending_approval` (§5.2)                                           | REQUIRED                        |
+  | The `error` that ends a request that the agent had resolved: a refusal before the submission, a denial, an expiry | REQUIRED (ARSIA-Actions.md §3.4, §4.3) |
+  | An `error` that rejects a message that the agent has not resolved (ARSIA-Core.md §5.2, §6.4) | No resolution exists |
+
+  The member is `payload.obligation_resolution` in all of them: beside `result` in a
+  direct response and beside `args` in a subsequent receipt, never inside either.
+
+  It is the resolution of the request that the message answers: the
+  AssetTransferRequest or, for a reversal, the AssetTransferReversal, and not the
+  request of the transfer that it reverses. In a subsequent receipt that request is the
+  one that `original_request_id` names. A subsequent receipt is itself a `request`, which
+  its recipient resolves as it resolves any message (ARSIA-Core.md §4.3.10.4). That is
+  another resolution, made by another agent: it neither replaces nor changes the one
+  that the receipt carries.
+
+  The agent computes the resolution once, when it resolves the request. Whenever a
+  message carries that resolution, it MUST carry it whole and unchanged. That holds
+  whenever the message is issued — after an approval, a restart or a reconciliation, at
+  the release, the return or the timeout of an escrow, and when a receipt is delivered
+  again or retrieved — and where the member is optional as where it is required: the
+  table above states which messages have to carry it. It is one object: the
+  `pending_approval` of a transfer, when there was one, and the receipt that ends it
+  carry the same resolution. A change of the
+  ActionDescriptor, of a policy or of the risk assessment of the agent after it resolved
+  the request MUST NOT change the resolution that it reports, and the agent does not
+  resolve the request again from its present facts, sources or requirements. The audit
+  records of the later stages of the transfer hold that resolution for their own
+  retention anchor (ARSIA-State.md §7.1), which the receipt does not report.
+
+  Three ways of obtaining a receipt are told apart. The status URL returns the terminal
+  envelope that the agent stored, as it was signed. So does a repetition of the request
+  (ARSIA-Core.md §10.3). Another delivery of a subsequent receipt can be a new signed
+  message: it is the same receipt, with the same `audit_id`, `payment_reference`,
+  `idempotency.key`, fields and resolution, and it does not take the place of the
+  envelope that was stored.
+
+  **A receipt that lacks the resolution.** A receipt that ends a transfer or a reversal
+  and has no `payload.obligation_resolution` does not meet this section: its sender
+  failed the requirement above. The requester keeps its conclusions apart.
+
+  - *The outcome.* When the receipt is otherwise as this section requires — a valid
+    envelope whose signature verifies, from the processor to the requester, bound to the
+    request by `correlation_id` and `root_request_id` when it is the direct response or
+    by `original_request_id` alone when it is a subsequent receipt, with a valid
+    `payment_reference` and, when it is a subsequent receipt, with the key and the
+    capability of the table above — it ends the operation with the status that it
+    reports. The requester MUST NOT take the absence of the resolution for an unknown
+    outcome or for a failure of the transfer, and MUST NOT submit the operation again
+    because of it, as a new one or otherwise. It applies the transition once, as for any
+    receipt.
+  - *The resolution.* The receipt does not show which obligations the processor
+    resolved. The requester MUST treat the resolution as absent (ARSIA-Core.md §4.4.8).
+  - *The sender.* Recognising the outcome does not make the receipt one that meets this
+    section: the failure of its sender stands, whatever the outcome.
+
+  This concerns only the absence of the member in a receipt. A receipt whose
+  `payload.obligation_resolution` is present and not valid is not a valid envelope, and
+  one whose signature does not verify is not accepted: neither ends the operation, and
+  its outcome stays unknown (ARSIA-Core.md §8.4 rule 5). A receipt that is not bound to
+  the request, or that lacks its key or its capability, is not the receipt of that
+  operation. No verification of this section is relaxed. The terminal result of any
+  other action stays under ARSIA-Actions.md §4.3, item 5.
+
+  **A receipt that contradicts its resolution.** A receipt that reports a transfer or a
+  reversal submitted to the provider and carries a structurally valid
+  `payload.obligation_resolution` whose `outcome` is `"rejected"` is internally
+  inconsistent: an agent rejects a request that its resolution rejects, and submits
+  nothing (Error or receipt, above). Its sender has failed the requirements of this
+  section. The receipt alone does not show which of its two statements is wrong. If the
+  receipt otherwise passes all verification and binding checks, the requester MUST
+  process the reported status under the ordinary receipt rules. It MUST NOT rely on that
+  resolution as evidence of the obligations under which the operation was submitted, and
+  MUST NOT resubmit the operation because of this inconsistency. Only `"completed"` and
+  `"failed"` end the operation: a `"pending"` or an `"escrowed"` receipt ends nothing
+  with such a resolution either. A resolution that is not valid, a signature that does
+  not verify and a receipt that is not bound to the request stay as stated above:
+  nothing is read of such a receipt.
 
 ##### `payment_reference`
 
@@ -1138,9 +1251,10 @@ every field is REQUIRED.
 #### 3.2.2 Complete AssetTransferReceipt Example
 
 The following example shows a complete AssetTransferReceipt for a completed currency
-transfer:
+transfer. One member is shown by a placeholder: `payload.obligation_resolution`, which
+is the resolution of the request of §3.1.2, an object as ARSIA-State.md §7.1 defines it.
 
-<!-- example: arsia-message.schema.json -->
+<!-- example: arsia-message.schema.json; template=/payload/obligation_resolution -->
 ```json
 {
   "v": "2.0",
@@ -1175,7 +1289,8 @@ transfer:
       "initiated_at": "2026-03-24T14:30:05.123Z",
       "settled_at": "2026-03-24T14:30:11.456Z",
       "audit_id": "c3d4e5f6-7890-4cde-b123-f56789012345"
-    }
+    },
+    "obligation_resolution": "<the resolution of the AssetTransferRequest — ARSIA-Core.md §4.4.8>"
   }
 }
 ```
@@ -1183,9 +1298,10 @@ transfer:
 #### 3.2.3 Failed Transfer Receipt Example
 
 The provider rejected the submitted transfer and stated its reason, so the outcome is
-determined:
+determined. The receipt ends the transfer, and carries the resolution of the request as
+the completed one does; it is shown by the same placeholder:
 
-<!-- example: arsia-message.schema.json -->
+<!-- example: arsia-message.schema.json; template=/payload/obligation_resolution -->
 ```json
 {
   "v": "2.0",
@@ -1213,7 +1329,8 @@ determined:
       "provider_reference": "SEPA-UETR-2026-03-24-fedcba21",
       "failure_reason": "Insufficient funds in payer account — rejected by the provider (ISO 20022 AM04). Provider: agent:europa.payments.sepa.",
       "audit_id": "e5f6a7b8-9012-4ef0-a345-678901234567"
-    }
+    },
+    "obligation_resolution": "<the resolution of the AssetTransferRequest — ARSIA-Core.md §4.4.8>"
   }
 }
 ```
@@ -1407,6 +1524,9 @@ AssetTransferReceipt (§3.2) with the following characteristics:
 - `initiated_at`: the instant at which the agent submitted the reversal to the
   provider, later than the completion of the original transfer.
 - `audit_id`: A NEW audit_id referencing the reversal audit record.
+- `payload.obligation_resolution`: REQUIRED, because a reversal receipt always ends the
+  reversal. It is the resolution of the AssetTransferReversal, and not that of the
+  transfer that it reverses (§3.2.1, Resolution of the request).
 
 **Undetermined reversal.** While the outcome of a reversal is undetermined (§3.2.1,
 Undetermined outcome), the agent answers the AssetTransferReversal with the
@@ -1522,11 +1642,23 @@ every field is REQUIRED.
 - **Type:** string
 - **REQUIRED.**
 - **Maximum length:** 128 characters.
-- **Constraints:** The ARSIA message `payload.type` value that triggers the release of
-  the escrowed value when received by the escrow holder. When the escrow holder (the
-  agent managing the escrow state) receives a message with `payload.type` equal to
-  this value from the authorised `release_agent`, the escrow transitions from
-  `ESCROWED` to `RELEASED` (§4.2).
+- **Constraints:** The `payload.type` of the release: the `request` with which the
+  authorised `release_agent` asks the escrow holder (the agent managing the escrow
+  state) to release the escrowed value. A message of this type does not by itself
+  release anything: the holder releases the value, and the escrow transitions from
+  `ESCROWED` to `RELEASED` (§4.2), only for a request that passes every verification of
+  §4.2.1 — its signature, its sender and its authorisation, the state of the escrow and
+  its timeout.
+
+  The value MUST NOT be a payload type of the `arsiaprotocol.` namespace. A type of that
+  namespace has a contract of its own — a cancellation (§4.2.4), a dispute notification
+  (§4.2.3), a receipt (§3.2), a state operation — and one message cannot be at once that
+  message and a release: the `release_agent` and the payer can be one agent, and the
+  two readings would have opposite effects. The agent MUST reject an AssetTransferRequest
+  whose `release_trigger` is such a type with `invalid_request`, while it validates the
+  message (§3.2.1, Error or receipt): no escrow is created and nothing is submitted.
+  The schema of the EscrowConditions states the pattern of the value, and does not
+  express this rule.
 - **Pattern:** Must conform to the payload.type pattern defined in ARSIA-Core.md §4.4.1.
 - **Examples:**
   - `"com.example.delivery/confirmed"`
@@ -1640,13 +1772,55 @@ escrow never delays the timeout of this one. While the escrow is `DISPUTED` the 
 is suspended (§4.2.3) and this rule does not apply: the `arbitration_agent` resolves
 the dispute by a release or a cancellation also after the original `timeout_at` (§4.1).
 
+**Answers to the messages of an escrow.** A release, a cancellation, a dispute and a
+dispute notification are each a `request` (§4.2.1, §4.2.3, §4.2.4), and each asks its
+recipient for an operation. The recipient MUST answer the sender of that request, as it
+answers any request (ARSIA-Core.md §8.1):
+
+- when it performed the operation, with a `response` whose `payload.type` is that of
+  the request: for a release, exactly the type of the trigger. This specification
+  defines no member of its `result`: an empty object is sufficient;
+- when it rejects the message or refuses the operation, with an `error` whose code is
+  the one that the section, or ARSIA-Core.md §11.2, gives to the condition;
+- for a release or a cancellation whose outcome at the provider is not yet confirmed
+  (§4.2.1, §4.2.4), with the acknowledgment of the asynchronous pattern
+  (ARSIA-Actions.md §4.3, item 1), and then with that `response` as its terminal
+  result.
+
+That answer MUST NOT be an AssetTransferReceipt, and the receipt is never that answer.
+The receipt of a release or of a return reports the transfer. There is one, addressed
+to the agent that sent the AssetTransferRequest and delivered as a subsequent receipt
+(§3.2.1). The two are distinct messages also when one agent sent both requests.
+
+Each carries its own resolution (ARSIA-Core.md §4.4.8). The `response` or `error` that
+is the terminal result of a release, of a cancellation, of a dispute or of a dispute
+notification carries the resolution of that request. The receipt carries the
+resolution of the AssetTransferRequest (§3.2.1, Resolution of the request), never that
+of the message that released, cancelled or disputed the escrow; the two can differ.
+Each record of §4.3 holds the resolution of the message that it documents.
+
+A return by timeout (§4.2.2) answers no message: there is no request and no response,
+and the holder invents neither. Its only message is the receipt.
+
+**Conflict with the state of the escrow.** A release or a cancellation that the state
+of the escrow does not admit — the escrow has reached a terminal state, a financial
+operation is already reserved for it, or its timeout was reached before the message was
+received — MUST be refused with `conflict` (ARSIA-Core.md §11.2). That `conflict` is the
+outcome of the request: it reports a conflict with the state of the escrow, and is not
+the `conflict` with which a recipient answers a repetition while its operation is in
+course (ARSIA-Core.md §10.3). It does not by itself permit the sender to send the
+request again. The codes that these sections give to other causes are unchanged.
+
+The reservation, the reconciliation and the single financial effect of §4.2.1, §4.2.2
+and §4.2.4 are unchanged: an answer reports an operation and never causes one.
+
 #### 4.2.1 ESCROWED → RELEASED
 
-**Trigger.** The `release_agent` (as specified in the EscrowConditions) sends a message
-with `payload.type` matching the `release_trigger` value. The message MUST be signed by
+**Trigger.** The `release_agent` (as specified in the EscrowConditions) sends a `request`
+whose `payload.type` is the `release_trigger` value. The message MUST be signed by
 the `release_agent`'s Ed25519 key. The message MUST include the `payment_reference` of
-the escrowed transfer in its `payload.args` or `metadata` to link the release to the
-specific escrow.
+the escrowed transfer in `payload.args.payment_reference`, which links the release to
+that escrow.
 
 **Validation.** The escrow holder MUST verify:
 
@@ -1660,7 +1834,9 @@ specific escrow.
    applied while the escrow is `DISPUTED`: the timeout is suspended, §4.2.3).
 
 If any validation fails, the release MUST be rejected and the escrow remains in its
-current state (`ESCROWED` or `DISPUTED`).
+current state (`ESCROWED` or `DISPUTED`). A release that fails check 4 or check 5, and
+one received while a financial operation is reserved for the escrow (below), is refused
+with `conflict` (§4.2, Conflict with the state of the escrow).
 
 **Reservation of the release.** Before instructing the provider to release the escrowed
 value, the holder MUST reserve that release as the escrow's financial operation. While
@@ -1677,6 +1853,8 @@ the completed receipt only after the provider confirms the release.
 3. The `settled_at` field in the new receipt records the timestamp of the release, as the
    provider states it; it is absent when the provider does not state it (§3.2.1).
 4. An escrow release audit event is generated (§4.3).
+5. The holder answers the sender of the release as §4.2 states (Answers to the messages
+   of an escrow). The receipt of item 2 is not that answer.
 
 #### 4.2.2 ESCROWED → RETURNED
 
@@ -1713,7 +1891,8 @@ the return.
 3. When the provider has confirmed the return, the escrow transitions to `RETURNED`
    and a new AssetTransferReceipt is generated with `status: "failed"` and
    `failure_reason: "Escrow timeout — funds returned to sender"`. The receipt MUST NOT
-   be issued before the return is confirmed.
+   be issued before the return is confirmed. A timeout has no sender to answer: that
+   receipt is its only message (§4.2).
 4. An escrow timeout audit event is generated (§4.3.3). It documents the
    AssetTransferRequest that created the escrow.
 
@@ -1741,7 +1920,8 @@ The dispute message does not require a specific capability. Either party to the 
 The `arbitration_agent` MUST verify the signature of the message, that the sender is a
 party to the escrow, and that `disputed_by` equals the message's `from`, before
 processing the dispute. Dispute messages from agents that are not a party to the escrow
-MUST be rejected with error code `"forbidden"`.
+MUST be rejected with error code `"forbidden"`. The `arbitration_agent` answers the
+party as §4.2 states (Answers to the messages of an escrow).
 
 The dispute message's `payload.args` MUST include:
 
@@ -1773,7 +1953,7 @@ MUST verify, in this order:
    (§4.2) — otherwise `invalid_request`.
 
 A notification is rejected with the code of the first step or check it fails, and the
-escrow keeps its state.
+escrow keeps its state. The holder answers the `arbitration_agent` as §4.2 states.
 
 **Result.** The escrow becomes `DISPUTED` when the holder has verified the
 notification, with effect from the instant the holder received it; a dispute the
@@ -1792,6 +1972,9 @@ notification:
      `release_agent`) → escrow transitions to `RELEASED`.
    - Sending a `"arsiaprotocol.assets/escrow-cancel"` message → escrow transitions to
      `RETURNED`.
+
+   Either message is answered as a release or a cancellation is (§4.2), with the
+   `arbitration_agent` as its sender.
 
 **Note.** ARSIA logs the dispute event but does not define the arbitration process. The
 protocol provides the signaling infrastructure; the dispute resolution logic is an
@@ -1837,6 +2020,12 @@ answer was lost MUST NOT cause a second financial effect.
 3. An `escrow_returned` audit event is generated (§4.3.3) with an additional
    `cancellation_reason` field.
 4. The escrow transitions to the `RETURNED` terminal state.
+5. The holder answers the sender of the cancellation as §4.2 states (Answers to the
+   messages of an escrow). The receipt of item 2 is not that answer.
+
+A cancellation that the precondition above does not admit, and one received while a
+financial operation is reserved for the escrow, is refused with `conflict` (§4.2,
+Conflict with the state of the escrow).
 
 **Access control.** An agent other than the `from_agent` (the original payer who
 created the escrow) MUST NOT cancel an escrow, except the `arbitration_agent` while
@@ -1929,6 +2118,17 @@ When the return results from a sender cancellation (§4.2.4) rather than a timeo
 record carries `cancellation_reason` in place of `actual_timeout`; `timeout_at` still
 records the original escrow deadline. A record MUST carry exactly one of
 `actual_timeout` and `cancellation_reason`.
+
+`cancellation_reason` is the reason that the cancellation message states: the value of
+`payload.args.cancellation_reason`, when the message has that member and its value is a
+string that is not empty. The message is as valid without it: of the arguments of a
+cancellation, `payload.args` needs `payment_reference` alone (§4.2.4). The signature, the
+authorization, the state of the escrow and the other conditions of that section apply as
+to any cancellation. When the member is absent, is an empty string or is not a string,
+the holder writes a description of the fact in its place — for example `"Cancellation
+requested without a stated reason"` — and MUST NOT attribute to the sender a reason that
+its message does not state. A value that is not a string is not a reason, and is never
+copied into the record.
 
 #### 4.3.4 Escrow Dispute
 
@@ -3176,6 +3376,8 @@ Agent A sends an AssetTransferRequest to Agent B with:
 8. `payload.result.initiated_at` is a valid RFC 3339 timestamp.
 9. `payload.result.audit_id` is a valid UUID v4.
 10. The message is signed (security.sig present and valid).
+11. `payload.obligation_resolution` is present, beside `payload.result`, and is the
+    resolution of the request (§3.2.1).
 
 ### Test ASSETS-02: Missing Idempotency Key Rejected
 
@@ -3233,8 +3435,11 @@ payload type, same key).
 3. `payload.result.status` matches the status from the first response.
 4. `payload.result.payment_reference` matches the first response.
 5. The transfer is NOT executed again — the provider is NOT called a second time.
-6. The response MAY have a different envelope `id` and `ts` (since it is a new
-   response message) but the `payload.result` content MUST be identical.
+6. The response MUST be the envelope that Agent B stored when it answered the first
+   request, exactly (ARSIA-Core.md §10.3): its `id`, its `ts` and its signature are
+   those of the first response.
+7. Its `payload.result` and its `payload.obligation_resolution` MUST be identical to
+   those of the first response.
 
 ### Test ASSETS-04: Escrow Create → Trigger Release → Completed
 
@@ -3291,6 +3496,11 @@ Phase 3:
    (§3.2.1 `settled_at`).
 6. An escrow release audit event is generated with `sub_type: "escrow_released"`.
 7. The `original_audit_id` in the release audit event matches the creation `audit_id`.
+8. Agent B answers Agent D with a `response` whose `payload.type` is
+   `"com.example.delivery/confirmed"`, with the resolution of the release in
+   `payload.obligation_resolution`. That response is not the receipt.
+9. The receipt of item 4 is addressed to Agent A, and its `payload.obligation_resolution`
+   is the resolution of the AssetTransferRequest, not that of the release (§4.2).
 
 ### Test ASSETS-05: Escrow Timeout → Funds Returned
 
@@ -3323,6 +3533,8 @@ Phase 2: No release trigger message is sent. The test waits for the timeout to e
      as a new `request` (§3.2.1): its fields are in `payload.args`.
    - `payload.args.status` is `"failed"`.
    - `payload.args.failure_reason` is `"Escrow timeout — funds returned to sender"`.
+   - `payload.obligation_resolution` is the resolution of the AssetTransferRequest.
+   - Agent B sends no other message for the timeout: it answers no request (§4.2).
 3. An escrow timeout audit event is generated with `sub_type: "escrow_returned"`.
 4. The funds are returned to `from_agent` (verified through the provider or audit
    trail).
@@ -3500,8 +3712,10 @@ URL of the original response.
 1. Agent B answers the request with HTTP 202, `Location` and a `"pending"` receipt.
 2. The status endpoint answers HTTP 202 until the transfer settles, and then returns the
    subsequent receipt, in the envelope form or through `result_url`.
-3. Agent A verifies the signature, `payload.args.original_request_id` and
-   `payment_reference`, and accepts the receipt although its `expires_at` has passed.
+3. Agent A verifies the signature, `payload.args.original_request_id`,
+   `payment_reference`, the key and the capability of the receipt, and accepts it
+   although its `expires_at` has passed. It finds in `payload.obligation_resolution` the
+   resolution of its request.
 4. If Agent B later delivers the same receipt, Agent A does not apply its transition again.
 
 ### Test ASSETS-10: Stages and Queries of a Financial Transfer

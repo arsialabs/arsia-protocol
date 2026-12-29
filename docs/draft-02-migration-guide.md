@@ -442,7 +442,8 @@ catalog edition via the new discovery field `iso4217_edition`.
   identification.
 - **Executor provenance (Core §4.4.8).** A `pending_approval`, and the `response` or
   `error` that reports the outcome of a resolved action (asynchronous terminal result
-  included), carry `payload.obligation_resolution`. A message that carries it must be
+  included), carry `payload.obligation_resolution`. So does the receipt that ends a
+  transfer or a reversal (§24). A message that carries it must be
   signed by the executing agent, and the receiver treats an unverifiable resolution as
   absent. An approval is bound to the presented request by `request_payload_hash`.
 - **Post-execution review (Actions §3.9).** `required_within_24h` and
@@ -579,7 +580,8 @@ catalog edition via the new discovery field `iso4217_edition`.
   both — `from`, `to`, `correlation_id` and `root_request_id` — and never take the outcome from
   the status object. An acknowledgment, a `pending_approval`, a `pending` or `escrowed` receipt
   and a relay receipt are not terminal envelopes, the payload of a terminal envelope is an outcome
-  of the operation requested, and the result of an action carries `obligation_resolution`. A
+  of the operation requested, and the result of an action carries `obligation_resolution`,
+  whatever its payload type. A receipt that ends a transfer is read apart (§24). A
   `response` with the status `accepted` is always an acknowledgment and now requires `status_url`.
   A terminal `error` returned with 200 is the outcome of the operation, also when its code is
   `conflict`, after the same verification. `result_url` is now required on `completed` and on
@@ -807,10 +809,17 @@ catalog edition via the new discovery field `iso4217_edition`.
   Core §11.2 for the condition, such as `service_unavailable` for a provider that you could not
   reach. Two cases stay apart in the audit trail:
   - a message that you reject while you validate it (Core §5.2) is not a transfer: its records are
-    those of State §7.1, and it has no `asset_transfer` record;
-  - a valid transfer that you refuse before submitting it — for a capability, a policy, a
-    compliance rule, a limit of your own, its state, or a provider that you could not reach before
-    sending anything — has the record of the refusal of Assets §6.1.1, with `error_message_id`.
+    those of State §7.1, and it has no `asset_transfer` record. A request whose valid token does
+    not cover every capability that it lists is rejected there, with `forbidden` (Core §6.4), and
+    so is a request that your obligation resolution rejects, with `invalid_request` (Core
+    §4.3.10.6; §24 below). Only the second is a compliance rejection;
+  - a request that passed validation and that you refuse before submitting it — for example
+    because of a policy or limit applied after validation, its state, or a provider that you
+    could not reach before sending anything — has the record of the refusal of Assets §6.1.1,
+    with `error_message_id`.
+
+  Assets §3.2.1 (Error or receipt) states both. The stage and the cause of the decision tell
+  them apart, not the code: `forbidden` also answers a denied or an expired approval.
 - **`failed` means a confirmed failure.** Send `failed` only when the provider confirms that the
   transfer it received was rejected or could not be executed, or when an escrow holder returns
   the value. `failure_reason` states the provider's reason. A timeout is not a reason.
@@ -1033,7 +1042,117 @@ catalog edition via the new discovery field `iso4217_edition`.
   records of Actions §3.5 and §3.7.
 - **Conformance.** ACTIONS-22 exercises the procedure as your operator provides it.
 
-## 24. What did NOT change
+## 24. The resolution that a receipt carries, and the answers of an escrow (BREAKING behaviour)
+
+The envelope and the schemas do not change: the wire version stays `2.0`, and
+`payload.obligation_resolution` is the member that §14 and §15 introduced. What changes is which
+messages have to carry it, and how some requests are answered. An implementation can fail these
+requirements without any change in the shape of its messages.
+
+- **If you process transfers (Core §4.4.8; Assets §3.2, §3.2.1, §3.3.2).** The receipt that ends a
+  transfer or a reversal — `completed` or `failed` — carries the resolution of the request in
+  `payload.obligation_resolution`: beside `result` in the direct response, and beside `args` in a
+  subsequent receipt, which is a `request`. A `pending` or an `escrowed` receipt and the
+  acknowledgment may carry it and need not. The `error` with which you end a request that you had
+  resolved carries it, as before.
+- **Whose resolution, and when it is computed.** It is the resolution of the request that the
+  receipt answers: the one that `original_request_id` names, and for a reversal that of the
+  AssetTransferReversal, not that of the transfer. Compute it once, when you resolve the request,
+  and keep it: the receipt that you issue days later, after an approval, a restart, a
+  reconciliation or the timeout of an escrow, carries that same resolution, whole. Do not resolve
+  the request again when you issue the receipt, and do not let a later change of your
+  ActionDescriptor, of a policy or of your risk assessment change what you report. Whether a
+  message has to carry the resolution and which one it carries are two questions: a message that
+  carries it where it is optional — a `pending` or an `escrowed` receipt, the acknowledgment —
+  carries that same one, whole.
+- **A request that your resolution rejects (Core §4.3.10.6; Assets §3.2.1).** Reject it with
+  `invalid_request` before any effect: reserve and submit nothing, create or change no escrow, and
+  issue no receipt and no response of the operation. Its record is the record of the rejection
+  (State §7.1), not a record of a transfer. This applies to a transfer, to a reversal and to each
+  message of an escrow, at the agent that receives it. The rejection occurs while the message is
+  validated (Core §5.2, step 12): its record has `event_type` `"error"`, `rejection_cause`
+  `"compliance"` and the `id` of the rejected message in `correlation_id`, and holds the rejected
+  resolution. A request whose valid token does not cover every capability that it lists is
+  rejected in that step too, with `forbidden` (Core §6.4): that authorization failure alone is
+  not a compliance rejection. A request that passed validation and that you refuse afterwards,
+  before submitting it, is another case: it has the record of its stage (Assets §6.1.1; §21
+  above).
+- **The envelope of a subsequent receipt (Core §4.2.1, §4.2.4; Assets §3.2.1).** It is a new
+  `request`, which replies to no message. Do not copy the `id` of the request that it reports on
+  into `correlation_id` or `root_request_id`: it has neither, and names that request in
+  `payload.args.original_request_id`. The `response` that acknowledges it replies to the receipt.
+- **Three ways of obtaining a receipt.** The status URL and a repetition of the request return the
+  terminal envelope that you stored, as it was signed (Core §10.3). Another delivery of a
+  subsequent receipt can be a new signed message: the same receipt, with its `audit_id`, its
+  `payment_reference`, its key and the same resolution. It does not replace the stored envelope.
+- **If you receive receipts (Assets §3.2.1; Core §8.4 rule 5).** Verify of a subsequent receipt,
+  besides its signature and its binding, its key — `receipt:{audit_id}`, exactly — and its
+  capability, that of the operation that it reports. A receipt that ends the transfer and has no
+  resolution still ends it: do not take the outcome for unknown or for a failure, and do not
+  submit the operation again. Treat the resolution as absent, and note that the sender failed the
+  requirement: these are three conclusions, and none follows from another. A resolution that is
+  present and not valid makes the envelope invalid, and a signature that does not verify makes it
+  unacceptable: neither ends anything. Over WebSocket, a subsequent receipt that ends the transfer
+  and answers a repetition is the outcome. A `request` that has a `correlation_id` or a
+  `root_request_id` is not a subsequent receipt, whichever message the member names: do not take
+  it for the receipt of your operation.
+- **A receipt that contradicts its resolution (Assets §3.2.1).** A receipt that reports a transfer
+  or a reversal as submitted and carries a valid resolution whose `outcome` is `"rejected"` is
+  inconsistent, and its sender failed: an agent rejects such a request and submits nothing. The
+  receipt does not show which of its two statements is wrong. When it passes every verification
+  and binding check, process the status that it reports as that of any receipt — only `completed`
+  and `failed` end the operation —, do not rely on that resolution as evidence of the obligations
+  under which the operation was submitted, and do not submit the operation again because of it.
+- **What the requirement follows (Core §4.4.8, Scope).** What a message does, not its payload
+  type. The response of a state operation, of an escrow message, of an echo or of a wrapped tool
+  call is the result of an action like any other, and a type reserved to the protocol exempts
+  nothing. The acknowledgment of a delivery — of a subsequent receipt, of an onboarding decision —
+  reports the outcome of no action and needs no resolution. An agent that performs no resolution
+  has none to report.
+- **If you hold escrows (Assets §4.1, §4.2).** Answer each message to its sender: a release, a
+  cancellation, a dispute and a dispute notification each get a `response` of the payload type of
+  the request, with the resolution of that request, or an `error`; a release or a cancellation
+  whose outcome at the provider is not confirmed gets the asynchronous acknowledgment first. That
+  answer is never the receipt. The receipt of the release or of the return goes to the agent that
+  sent the AssetTransferRequest, as a subsequent receipt, with the resolution of that request,
+  also when the same agent sent both. A timeout has no sender to answer.
+- **The messages of an escrow.** The release is a `request`, and names its escrow in
+  `payload.args.payment_reference`: `metadata` is no longer an alternative. Only a `request` is a
+  release, a cancellation or a dispute: a message of another intent that has one of those types
+  causes no transition and is not answered as one. A release or a
+  cancellation that the state of the escrow does not admit is refused with `conflict`. That is the
+  outcome of the request, not the conflict of a repetition in course, and it does not by itself
+  permit sending the request again. Reject an AssetTransferRequest whose `release_trigger` is a
+  payload type of the `arsiaprotocol.` namespace with `invalid_request`. The record of a
+  cancellation has the reason that the message states in `payload.args.cancellation_reason`, when
+  it states one; otherwise — the member absent, empty or not a string — write a description of
+  the fact, attribute no reason to the sender, and never copy a value that is not a string
+  (Assets §4.3.3). Of its arguments a cancellation needs `payment_reference` alone; its signature,
+  its authorization and the state of the escrow are verified as before.
+- **Records of an execution that ends with a subsequent receipt (Actions §3.4, §3.5, §3.7).** That
+  receipt is a `request`: there is no final `response` to record, and you invent none. The record
+  of the outcome is the `asset_transfer` record of the stage that the receipt reports, whose
+  `record_id` is its `audit_id`. Write it once. The chain of correlation identifiers of Actions
+  §3.5 is that of a cycle that ends with a final `response` or `error`: the record of a subsequent
+  receipt is reached by the `audit_id` of the receipt.
+- **If you read a direct receipt (Assets §3.2, §3.2.1).** Its `payload.result` is the receipt
+  alone, and it is bound by `correlation_id` and `root_request_id`: `original_request_id` belongs
+  to the `payload.args` of a subsequent receipt. An `error` is read as an error whatever its
+  payload type.
+- **Records of a later stage (State §7.1; Core §4.3.10.5).** A record that you write for a request
+  after you resolved it holds the resolution with which you accepted it, for its own retention
+  anchor. Do not evaluate the request again from that anchor: with a declared `P181D` under a
+  `P6M` floor, a transfer accepted on 28 February and completed on 1 March stays accepted. Retain
+  that later record until the floor counted from its own anchor, here 1 September; its
+  `effective_retention` stays `P181D`. A new request with that declaration on 1 March is rejected.
+- **Duplicates (ASSETS-03).** The response to a duplicate request is the stored envelope, with its
+  `id`, its `ts` and its signature. An earlier text of the test admitted another `id` and `ts`.
+- **Corpus.** The expectations of the `transfer_outcome` scenarios state the resolution that each
+  answer carries, and five envelopes of receipts carry it and were signed again (ITV-762, ITV-865,
+  INV-305, INV-330, INV-442).
+- **Conformance.** ASSETS-01, ASSETS-03, ASSETS-04, ASSETS-05 and ASSETS-09 state these points.
+
+## 25. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary

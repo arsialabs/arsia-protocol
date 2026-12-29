@@ -802,9 +802,13 @@ and the field is absent, the message is invalid and MUST be rejected with error 
   recently exchanged: an `approval_decision` correlates to the `pending_approval` it
   answers (ARSIA-Actions.md §3.3); a `response` produced after an approval flow
   correlates to the original `request`; and after an `accepted` acknowledgement the
-  terminal result still correlates to that `request` (ARSIA-Actions.md §4.3). This
-  linkage enables hop-by-hop request-response matching and distributed tracing;
-  interaction-level reconstruction uses `root_request_id` (§4.2.4).
+  terminal result still correlates to that `request` (ARSIA-Actions.md §4.3). A
+  terminal result that is a subsequent receipt (ARSIA-Assets.md §3.2.1) is not a
+  reply: it is a new `request`, it has no `correlation_id`, and this rule does not
+  require the `id` of the request that it reports on to be copied into its envelope
+  (§4.2.4). This linkage enables hop-by-hop request-response matching and
+  distributed tracing; interaction-level reconstruction uses `root_request_id`
+  (§4.2.4).
 
   Handling rules for the receiving agent. Rules 1–3 apply to a message of intent
   `response`, `error`, `pending_approval` or `approval_decision` delivered to the
@@ -910,19 +914,32 @@ and the field is absent, the message is invalid and MUST be rejected with error 
   that initiated the interaction. In a two-message interaction (request →
   response), `root_request_id` and `correlation_id` are therefore equal. In
   multi-step interactions (request → pending_approval → approval_decision →
-  response; asset transfers with subsequent receipts; timeouts; errors raised at
-  any step), every message after the initiating request carries the same
-  `root_request_id`, while each message's `correlation_id` points at its immediate
-  causal parent. This allows the original requester — who may never have seen the
-  intermediate messages — to match any message of the interaction to its request,
-  and allows audit queries to retrieve a complete interaction by a single
-  identifier without payload-type-specific knowledge. Receivers MUST verify that
+  response; timeouts; errors raised at any step), every message after the
+  initiating request carries the same `root_request_id`, while each message's
+  `correlation_id` points at its immediate causal parent. This allows the original
+  requester — who may never have seen the intermediate messages — to match any
+  message of the interaction to its request, and allows audit queries to retrieve a
+  complete interaction by a single identifier without payload-type-specific
+  knowledge. Receivers MUST verify that
   the `root_request_id` of a reply equals the `root_request_id` (or, for direct
   replies to the initiating request, the `id`) of the correlated message; on
   mismatch they MUST reject the message with error code `invalid_request`. Payload
   fields that reference the originating request (such as
   `payload.args.original_request_id` in ARSIA-Actions.md §3.2) MUST equal the
   envelope's `root_request_id`.
+
+  A subsequent receipt of a transfer or of a reversal (ARSIA-Assets.md §3.2.1) is
+  not a message of the interaction in this sense. It is a new `request`, which
+  replies to no message and initiates an interaction of its own: `root_request_id`
+  MUST be absent from it, as from any request that initiates an interaction, and so
+  is `correlation_id`, which no message carries without the root (§2.2). The rules
+  of this section and of §4.2.1 for replies do not require the `id` of the request
+  that the receipt reports on to be copied into its envelope. The receipt names
+  that request in `payload.args.original_request_id`; the rule above on payload
+  fields compares such a field with the `root_request_id` of the same envelope, and
+  concerns only an envelope that has one. The `response` that acknowledges the
+  receipt replies to the receipt, and carries the `id` of the receipt in both
+  fields.
 
 ### 4.3 Optional Fields
 
@@ -1672,7 +1689,12 @@ every floor is the composed retention. A declared value below a floor is rejecte
 `retained_until` is latest. When no value is declared and no floor applies, the
 composed retention is the platform default of ARSIA-State.md §7.3 (`P90D`), with fill
 source `platform-default`. Requirements that apply to different retained objects are
-not composed with each other. A rejected declaration is never applied: the audit
+not composed with each other. A declaration is evaluated against the floors once, when
+the request is resolved, from the anchor of the object that is retained then. A record of
+the same request that the agent writes later is another retained object: the request is
+not evaluated again, and that record is retained at least until each floor counted from
+its own anchor (ARSIA-State.md §7.1, `retained_until`). A rejected declaration is never
+applied: the audit
 record of the rejection is retained under the rule for `effective_retention`
 (ARSIA-State.md §7.1), which governs the retention of that evidence and is not an
 acceptance or correction of the rejected value.
@@ -1743,10 +1765,13 @@ are derived from the same resolution as defined in ARSIA-State.md §7.1, which a
 covers the retention of rejection records.
 
 The executing agent MUST also carry the resolution in the `obligation_resolution`
-member of the payload (§4.4.8) of the `pending_approval` it sends and of the
-`response` or `error` with which it reports the outcome of the action, so that its
-signed message records the effective requirements and their sources. The requester's
-envelope is never modified.
+member of the payload (§4.4.8) of the `pending_approval` it sends, of the `response`
+or `error` with which it reports the outcome of the action, and of the receipt that
+ends a transfer or a reversal (ARSIA-Assets.md §3.2.1), so that its signed message
+records the effective requirements and their sources. It carries the resolution that
+it computed when it resolved the request: a later change of one of its
+`executor-policy` sources does not change it. The requester's envelope is never
+modified.
 
 ### 4.4 Payload Structure
 
@@ -1883,14 +1908,50 @@ A payload with no content field at all is likewise rejected with
 - **REQUIRED** on a `pending_approval` (ARSIA-Actions.md §3.2) and on the `response`
   or `error` with which an executing agent reports the outcome of an action it
   resolved (ARSIA-Actions.md §3.4, §3.7, §4.3), including the asynchronous terminal
-  result. OPTIONAL on other messages.
+  result. It is also REQUIRED on the receipt that ends a transfer or a reversal,
+  whether that receipt is the direct response or a subsequent receipt, which is a
+  `request` (ARSIA-Assets.md §3.2.1). OPTIONAL on other messages.
+- **Scope.** The requirement follows what a message does, not its payload type. An
+  *action* is the operation that a `request` asks of its recipient; the *executing
+  agent* is the recipient that performs that operation, or refuses it, after it has
+  resolved the request (§4.3.10). A payload type reserved to the protocol is not
+  exempt: an operation of ARSIA-State.md §3, a transfer, a reversal and the messages
+  of an escrow (ARSIA-Assets.md §3, §4.2), an echo, a health check
+  (ARSIA-Actions.md §1.4) and a wrapped tool call (Appendix B.1) are actions, like
+  those that an application defines. Nor does a payload type that an application
+  defines make a message the outcome of an action. The member is not required of a
+  message that reports the outcome of no action that its sender resolved:
+
+  - the acknowledgment of the asynchronous pattern (ARSIA-Actions.md §4.3), and a
+    receipt that does not end the transfer (ARSIA-Assets.md §3.2.1);
+  - the `response` that acknowledges a `request` whose payload only reports
+    something to its recipient: a subsequent receipt (ARSIA-Assets.md §3.2.1) or an
+    onboarding decision (ARSIA-Identity.md §7.6);
+  - an `error` with which an agent rejects a message that it has not resolved, in the
+    verifications of §5.2 or in the authorization of §6.4;
+  - a relay receipt and a relay error (ARSIA-Routing.md §2.3.3): a broker relays a
+    request and executes none;
+  - an `event`, an `approval_decision`, and the `error` that answers a decision that
+    was rejected (ARSIA-Actions.md §3.4, §3.9.3).
+
+  Core conformance alone does not require compliance field processing (§12.1). An
+  agent that is not required to perform an obligation resolution for an operation and
+  performs none has no resolution to report. When an executing agent resolves the
+  request, the reporting requirements of this section apply. Not required is not
+  forbidden: the member stays OPTIONAL on every message that this paragraph names.
 - **Signature.** A message carrying `obligation_resolution` MUST be signed by the
   executing agent, whatever its intent. Its receiver MUST verify that signature per
   §5.2 before relying on the resolution, and MUST treat an unsigned or unverifiable
   resolution as absent.
 - **Description:** The effective obligation resolution of the request (§4.3.10.7) as
   computed by the executing agent, with its `executor-policy` sources. It is not a
-  content field and does not count towards §4.4.7.
+  content field and does not count towards §4.4.7. The agent computes it once, when
+  it resolves the request, and every message of the operation that carries it
+  carries that resolution, whole and unchanged: it is not computed again when a
+  message is issued, delivered again or retrieved. In a subsequent receipt it is the
+  resolution of the request that `payload.args.original_request_id` names, not that
+  of the receipt, which its recipient resolves as it resolves any message
+  (§4.3.10.4).
 
 ### 4.5 Message Size Limits
 
@@ -3609,7 +3670,9 @@ implementation connects.
    unknown, when a status or result URL is missing or cannot be used under these rules,
    when an answer is incomplete, and when the envelope obtained is not a terminal envelope
    or fails verification. The requester MUST NOT conclude from it that the operation failed
-   or was not executed.
+   or was not executed. A receipt that ends a transfer or a reversal and has no
+   `payload.obligation_resolution` is a terminal envelope: ARSIA-Assets.md §3.2.1 states
+   what the requester concludes from it.
 
    A refusal of the retrieval (§6.7 item 5) leaves the outcome unknown in the same way, and
    does not by itself authorise another transmission of the request. The requester can
@@ -3637,7 +3700,7 @@ implementation connects.
    | HTTP 409 with a valid `conflict` envelope, whose signature verifies (§5.2) and which the recipient addressed to the requester in answer to this request, and with a valid `Retry-After` | The recipient does not have the terminal response yet. The requester follows §11.3. |
    | HTTP 409 in any other case: without an envelope or with one that is incomplete, has another code, answers another request or fails verification; or without a valid `Retry-After` | The outcome is unknown. The answer does not authorise the requester to send the identical request again (§11.3). |
    | Any other answer over HTTP                                        | The outcome is unknown. §11.3 applies to the code of its `error`, while the request is admissible. |
-   | Over WebSocket, the terminal envelope, verified as §8.1 requires, when it is a `response`, or an `error` that shows that it is the outcome of the operation | The outcome of the operation. |
+   | Over WebSocket, the terminal envelope, verified as §8.1 requires, when it is a `response`, a subsequent receipt that ends the transfer or the reversal (ARSIA-Assets.md §3.2.1), which is a `request`, or an `error` that shows that it is the outcome of the operation | The outcome of the operation. |
    | Over WebSocket, an `error`, whatever its code, that does not show whether it rejects the repetition or is the stored outcome of the operation | The outcome is unknown, as stated below. |
    | Any other answer over WebSocket                                   | The outcome is unknown.                                     |
 
@@ -3650,7 +3713,11 @@ implementation connects.
    prior approval that was denied or expired (ARSIA-Actions.md §3.4). The requester can
    use another recovery mechanism of this protocol that is available and authorised.
    This protocol defines no signal over WebSocket that tells the two cases apart
-   (§8.2).
+   (§8.2). A subsequent receipt that ends the transfer can only be the outcome. The
+   recipient returns to the repetition the terminal envelope that it stored; a delivery
+   of the same receipt can be another signed message (ARSIA-Assets.md §3.2.1). Either
+   is verified and bound as that section requires, and the transition of one receipt
+   is applied once.
 
 ---
 

@@ -1,7 +1,7 @@
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Test Vectors
 
-1398 test vectors (537 schema-valid, 359 expected-invalid, 479 runtime-only, 23 raw parse vectors — validator classification) for
+1460 test vectors (537 schema-valid, 360 expected-invalid, 540 runtime-only, 23 raw parse vectors — validator classification) for
 validating ARSIA Protocol implementations. Vectors with a `crypto` block use real Ed25519,
 ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures, and declare the expected
 verification outcome (`crypto.expect_signature`). Signatures outside a crypto block verify with the
@@ -12,7 +12,7 @@ catalog key of their `kid` unless the vector declares a signature negative (see
 
 | File | Description |
 |------|-------------|
-| [arsia-test-vectors.json](arsia-test-vectors.json) | 1398 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
+| [arsia-test-vectors.json](arsia-test-vectors.json) | 1460 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
 | [keypairs.json](keypairs.json) | 55 test signature keypairs: 50 Ed25519, 2 ES256 (P-256), 3 RSA, and one X25519 encryption keypair in `encryption_keypairs`, declared by `use`/`kty`/`crv` and never used for signing (NOT secrets — committed intentionally). Of the 55 signing keypairs, 17 are listed under `draft-02`, 35 were imported from Draft-01.1, and 3 are listed under `generated`. The `provenance` member gives the key IDs and SHA-256 digest for each group, including the separate `encryption` group. One of the generated keys, `agent:arsialabs.demo.arbitrator#key1`, signs the dispute notification ITV-746. `agent:acme.legacy-system#rsa1024` is an RSA key of 1024 bits, deliberately below the 2048-bit minimum of Core §5.1, for the key-size negative ITV-425 only. Derivations are stated in the file |
 
 ## Vector Formats
@@ -23,8 +23,8 @@ fields of every other format, both ways:
 
 | Format | Count | Description |
 |--------|-------|-------------|
-| `message-only` | 407 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
-| `schema-ref` | 964 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
+| `message-only` | 432 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
+| `schema-ref` | 1001 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
 | `hybrid` | 4 | Full message validated against a named schema. Uses `schema_ref` + `message` + `expected` fields. |
 | `raw` | 23 | Exact received bytes, checked only by the Core §5.2 pipeline steps 2–4. Uses `raw_hex` + `expected_parse` fields. |
 
@@ -48,15 +48,15 @@ itself stops the tools.
 
 | Prefix | Category | Count |
 |--------|----------|-------|
-| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 894 |
-| `INV-` | Invalid (all specs) | 466 |
+| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 926 |
+| `INV-` | Invalid (all specs) | 496 |
 | `CTV-` | Core (envelope, intents, compliance, raw parsing) | 20 |
 | `STV-` | State (operations, audit records) | 7 |
 | `ATV-` | Assets (receipts, reversals, escrow) | 6 |
 | `ACTV-` | Actions (explainability, rollback) | 3 |
 | `RTV-` | Routing (broker relay) | 2 |
 
-Next available ID: **ITV-895** / **INV-467** / **CTV-21**
+Next available ID: **ITV-927** / **INV-497** / **CTV-21**
 
 ## Runtime-Only Vectors
 
@@ -74,18 +74,32 @@ holds, not that the vector's message is accepted (the vector may be invalid for 
 reason). `token_binding` and `attestation` scenarios state the
 presented token explicitly.
 
-479 vectors have `skip_schema: true` with a corresponding `skip_reason`.
+540 vectors have `skip_schema: true` with a corresponding `skip_reason`.
 These test runtime constraints (e.g. signature verification, temporal
 checks) that cannot be validated by JSON Schema alone. A skip exempts only the
 runtime expectation: every runtime-only vector is still validated structurally
 against its schema. The `skip_reason` of each one states the runtime rule and the
 section that defines it. `scripts/validate_vectors.py` does not evaluate the runtime
-expectation: an implementation exercises it. 394 of the 479 carry a scenario with an
+expectation: an implementation exercises it. 455 of the 540 carry a scenario with an
 `input` and an `expect` in `test_metadata` (below); 69 carry no `test_metadata`.
 
 ITV-337 illustrates the structure of an audit record. It carries the `message_id` of
 ITV-336, but its `payload_hash` is a fixture value and is not the hash of that message's
 payload. Do not use the pair as a reference for computing `payload_hash`.
+
+ATV-01, ATV-02, ITV-366, ITV-367, ITV-368, ITV-369, ITV-377 and ITV-403 illustrate the
+structure of a receipt that ends a transfer or a reversal. They have no
+`payload.obligation_resolution`, which Assets §3.2.1 requires of such a receipt: the
+message schema, against which they are validated, does not express that requirement,
+and the corpus does not give the request of most of them. Do not use them as references
+for it. The `transfer_outcome`, `escrow_answers` and `outbound_request` scenarios state
+which messages carry the resolution, and whose it is.
+
+ITV-923 to ITV-926 carry a receipt that no conformant agent issues: it reports a transfer or a
+reversal as submitted and carries a resolution that rejects its request. They state what the
+requester of such a receipt concludes (Assets §3.2.1), and are not examples of a receipt to
+issue. INV-494 to INV-496 carry a subsequent receipt with a `correlation_id`, which a new
+`request` does not have.
 
 ### Version handling (Core §4.1.1)
 
@@ -215,10 +229,12 @@ the reversals of a transfer, from what its provider answers (Assets §3.1.1, §3
 | `prior` | Events of the transfer before the operation, as in a `transfer_records` scenario: the completed receipt of a transfer that a reversal names, and its earlier reversals, each with the `payment_reference` of its receipt |
 | `operation`, `operations` | The AssetTransferReversal that the steps concern, or several ones of the same transfer; without either, the operation is the request |
 | `refuse` | The code with which the agent refuses the operation before submitting it, when it does |
+| `executor` | The policy of the agent when the scenario starts, when its resolution depends on one: its `descriptor` (the ActionDescriptor of the operation) and, when it has them, the `claim` of the token and its risk `assessment` (Core §4.3.10.2). Without it the agent has no source that demands prior approval |
+| `resolution_in_every_receipt` | `true` for an agent that gives `payload.obligation_resolution` also with a receipt that does not end the operation, where it is optional |
 | `window` | The days of the provider's windows for a full reversal (`full_days`) and for a partial one (`partial_days`), counted from the `settled_at` of the transfer (Assets §3.3.2); a scenario without it has no window |
 | `eligibility` | What the provider answers each time the agent asks it whether a reversal is within its window, which the agent does when the receipt of the transfer has no `settled_at`: `eligible`, `expired`, `unavailable` (it cannot be asked for the moment) or `undetermined` (a condition of the transfer that will not change keeps it from establishing it) |
 | `provider` | The provider's answers, one at each contact, in order: `unreachable` (nothing reached it), `lost` (its answer is lost, and the agent does not know what it did), or the outcome that it confirms — `completed` with the `amount` processed and, when the provider states it, the `settled_at`; `failed` with its `reason`; `escrowed`. An agent that asks no more leaves the last ones unused |
-| `steps` | What happens, in order, each at its `at`: `request`, the operation; `repeat`, the same request again, with the same idempotency key; `reconcile`, the agent asks the provider about the same operation; `deliver`, the agent delivers again, in a new message, the receipt that a new request delivered. With several `operations`, `of` gives the `id` of the one that the step concerns. `issues` gives the `id` of the message that the agent issues at that step, when it issues one |
+| `steps` | What happens, in order, each at its `at`: `request`, the operation; `repeat`, the same request again, with the same idempotency key; `reconcile`, the agent asks the provider about the same operation; `deliver`, the agent delivers again, in a new message, the receipt that a new request delivered; `policy`, the policy of the agent changes to the `executor` that the step gives. With several `operations`, `of` gives the `id` of the one that the step concerns. `issues` gives the `id` of the message that the agent issues at that step, when it issues one |
 
 `expect.answers` gives the answer to each step: `error` with its `code` and, for a reversal outside
 its window, its `details`; `receipt` with its
@@ -232,6 +248,70 @@ distinct from that of the transfer, conforms too. `expect.status_url` gives what
 the operation answers after each step: 202, 200 with the receipt that ended it, or `null` when the
 operation was answered synchronously. `expect.submissions` gives the amount of each submission to
 the provider, in order. `records` and `audit_ids` are as in a `transfer_records` scenario.
+
+A receipt and an `error` also have `resolution`: the `id` of the request whose resolution the message
+carries in `payload.obligation_resolution`, or `null` when it carries none (Core §4.4.8; Assets
+§3.2.1). `expect.resolutions` gives each of those resolutions, by the `id` of its request, as the agent
+computed it at the step that accepted that request: a receipt that is issued later, delivered again or
+returned to a repetition carries that same object. A `conflict`, an `acknowledgment` and `none` have
+no such member: the agent of these scenarios gives no resolution with the first two, on which the
+member is optional, and `none` is no message. The acknowledgment is stated without its form: an
+envelope, which can carry the resolution, or an HTTP 202 with `Location` alone, which has no payload.
+
+An `error` with `rejected: "compliance"` is that of a request that the resolution rejects (Core
+§4.3.10.6): it has the `details` of the first diagnostic and no `resolution`, since the scenario does
+not state whether that error carries the member. Nothing of such a request is submitted, and it has no
+receipt and no record of a transfer. `expect.rejections`, present when a request is rejected so, gives
+the record of each rejection (State §7.1): the message that it documents and is correlated with, its
+`event_type`, its `rejection_cause` and its first diagnostic. An `error` whose `resolution` is `null`
+rejects a message that the agent did not resolve: a request that is rejected while it is validated.
+
+ITV-895 to ITV-901 state it for each case: the direct response, completed and failed; a subsequent
+receipt, its other delivery and the stored envelope; a reversal, whose resolution is its own; an agent
+that gives the resolution where it is optional; a change of policy after the acceptance; and a later
+retention anchor. ITV-916 states a request that the resolution rejects, and ITV-917 an escrow creation
+that is rejected while it is validated. INV-467 to INV-473, INV-488 and INV-489 each show, in
+`test_metadata.observed.answers`, what another agent answered: the same answers, each with the
+`obligation_resolution` that its message had in the place of `resolution`. Two questions are kept apart
+in them: whether a message has to carry the member, and, whenever a message has it, whether it is the
+resolution of the request that the message answers, whole. The second holds also where the member is
+optional (INV-489). `expect.problems` states what is wrong in them, and `data` is a record of a
+conformant agent for the same scenario: a record of the transfer; for a request that the resolution
+rejects, the record of its rejection; and for one rejected while it is validated, its EscrowConditions.
+
+An `escrow_answers` scenario states what the holder of one escrow, and its arbitration agent, answer
+to the sender of each message, and which receipts of the transfer the holder delivers (Assets §4.1,
+§4.2); `data` is a record of the holder, complete; for a request that the resolution rejects, which
+creates no escrow, the record of its rejection; or the EscrowConditions of a request that is rejected
+while it is validated. `input` has `request`, the AssetTransferRequest that creates the escrow, and
+`created_at`. Each message is given without the envelope members that the scenario does not vary (`v`,
+`ts`, `expires_at`, `security`); its `intent` is `request` unless the message states another one. The
+senders are taken as authorised for the capabilities that their messages declare. `steps` are, in
+order, each at its `at`: `message`, a message that the holder receives and decides — a release, whose
+`payload.type` is the trigger, a cancellation or a dispute notification, each a `request`, or a message
+of another intent that has one of those types; `dispute`, the dispute message of a party to the
+arbitration agent; `timer`, the timeout check of the holder; and `provider`, whose `lose` is the number
+of the coming answers of the provider that are lost.
+
+`expect.creation` is the answer to the request: the `escrowed` receipt, or the `error` with which it
+is rejected. `expect.answers` gives, in order, what is answered to the sender of each message: `to`,
+the `request` that it answers, and `response` with its `type`, `acknowledgment` — the asynchronous
+answer of Actions §4.3 item 1, while the outcome at the provider is not confirmed —, `error` with
+its `code`, or `none` for a message that is no request, which asks for no operation; a `response` that
+follows an acknowledgment has `terminal`. A message that the resolution rejects is answered with the
+`error` that has `rejected: "compliance"`, and `expect.rejections` gives the records of the rejections
+in the order of the steps, both as in a `transfer_outcome` scenario. `expect.receipts` gives the
+receipts of the transfer that follow the creation, each with its status (`receipt`), its addressee and
+its `delivery`, and `disputed` for the one of a dispute. Both have `resolution` as in a
+`transfer_outcome` scenario: an answer carries the resolution of the message that it answers, and the
+receipt that ends the transfer carries that of the AssetTransferRequest. `expect.effects` lists the
+financial effects at the provider, `expect.state` is the state of the escrow, and `expect.records`
+gives, for each record, its `sub_type`, the message that it documents, its `transfer_status`, its
+`cancellation_reason` when it has one, and the message whose resolution it holds. INV-484 to INV-487
+and INV-491 to INV-493 show in `observed` what another holder answered, in the form of `creation`,
+`answers` and `receipts`, all three, with `obligation_resolution` in the place of `resolution`, and
+`expect.problems` states what is wrong in it. As in a `transfer_outcome` scenario, a message that has
+the member where it is optional is compared too (INV-493).
 
 A `transfer_content` scenario states what an agent keeps of the payload of the requests and reversals that its
 `asset_transfer` records document, and what the recovery procedure of its operator answers (Assets §6.1.5); `data` is
@@ -370,7 +450,7 @@ in it is contacted:
 | `answers` | For each request, its answer, or the list of its successive answers |
 | `request` | The request envelope that the sender transmits, when the scenario states its transmissions |
 | `token` | The access token that the sender holds, a synthetic string, and its expiry; `null` when it no longer has one. Without this member, the scenario does not cover authorization |
-| `operation` | What the implementation does: `deliver`, `acknowledged`, `relay`, `agent_key`, `issuer_key`, `token`, `onboard` or `renew`. `request_type` is the payload type of the original request. `at` and `resend_at` are the instants of the delivery and of the first repetition; `retrieve_at` is the instant of the retrieval, or `poll_at` lists that of each poll |
+| `operation` | What the implementation does: `deliver`, `acknowledged`, `relay`, `agent_key`, `issuer_key`, `token`, `onboard` or `renew`. `request_type` is the payload type of the original request, and `escrow_release` states that the request is the release of an escrow, which its type, one of an application, does not show (Assets §4.2). `at` and `resend_at` are the instants of the delivery and of the first repetition; `retrieve_at` is the instant of the retrieval, or `poll_at` lists that of each poll |
 
 `"$message"` and `"$data"` in an answer stand for the vector's own `message` and `data`. Each
 request opens one connection. `expect.requests` is the complete list of requests that leave, in
@@ -385,7 +465,14 @@ authorise a repetition), or `null`. The network has no latency: an answer is rec
 `Retry-After` counts from there. `expect.accepted_id` is the `id` of the terminal envelope
 from which the outcome is taken, or `null`; `expect.outcome` is then `completed`, `failed`,
 `not_executed` (a prior approval denied or expired) or `error` (an error that does not say
-whether the action had started). `expect.refused` is the first refusal, or `null`: the URL or address, and its
+whether the action had started). When that envelope is a receipt that ends its operation,
+`expect.provenance` says what it shows of the resolution of the request: `shown`; `absent`; or
+`contradicted`, for a resolution that is present and valid and whose `outcome` is `rejected`, in a
+receipt that reports the operation as submitted. In the last two cases `expect.sender_failure` states
+what its sender failed (Assets §3.2.1). The outcome is the one that the receipt reports in the three
+cases, and nothing is sent again because of the resolution. These two members belong to the
+scenarios: the protocol defines no member for them.
+`expect.refused` is the first refusal, or `null`: the URL or address, and its
 `rule` — `url` (not an endpoint URL), `destination`, `address`, `redirect`, `divergent`
 (`Location` and `status_url` differ) or `envelope` (the envelope obtained is not the terminal
 envelope of the request). The documents of the onboarding scenarios are reduced to what the rules on
