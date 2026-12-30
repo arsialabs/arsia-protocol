@@ -161761,6 +161761,3517 @@
           "stopped": null
         }
       }
+    },
+    {
+      "id": "ITV-927",
+      "description": "Core §6.4, §11.2: Valid forbidden error for a capability that the access token does not cover. The token is valid and its scope, 'payments.* notes.read', is not empty: the wildcard entry satisfies 'payments.charge' and nothing satisfies 'billing.refund'. The details carry the two arrays: required_capabilities lists every capability of the message, also the one that is covered, and provided_capabilities lists the entries of the scope as they are in the token — the wildcard entry is one entry and is not expanded into the capabilities that it satisfies.",
+      "category": "core",
+      "valid": true,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000927",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:acme.payments",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000927",
+        "root_request_id": "a1650000-0000-4000-8000-000000000927",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "The access token does not cover every capability that the request lists",
+            "details": {
+              "required_capabilities": [
+                "payments.charge",
+                "billing.refund"
+              ],
+              "provided_capabilities": [
+                "payments.*",
+                "notes.read"
+              ]
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.payments#key1",
+          "sig": "UVT1HGwP50Q7QAYe7ebferZRrVzOeooD2eRH0jYYgGoMXmhqQsuH1Op6YcH7A_AkM2lWRCol0UMLVoa2AmB7CA"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000927",
+            "from": "agent:acme.billing",
+            "to": "agent:acme.payments",
+            "capabilities": [
+              "payments.charge",
+              "billing.refund"
+            ],
+            "payload": {
+              "type": "com.acme.payments/charge"
+            }
+          },
+          "scope": "payments.* notes.read",
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "capability"
+          ],
+          "details": {
+            "required_capabilities": [
+              "payments.charge",
+              "billing.refund"
+            ],
+            "provided_capabilities": [
+              "payments.*",
+              "notes.read"
+            ]
+          },
+          "resolution": null,
+          "problems": []
+        }
+      }
+    },
+    {
+      "id": "ITV-928",
+      "description": "Identity §7.7, §8.2; Core §11.2: Valid forbidden error for a risk level above the limit of the capability. The token covers 'test.unit', which the CapabilityPolicy applied allows with max_risk_level 3, and the ActionDescriptor of the invoked action declares risk_level 5. The details carry the three members of the diagnostic: risk_level_exceeded true, max_risk_level 3 — the limit of the rule — and action_risk_level 5 — the level of the descriptor. No capability array is required: no capability is missing.",
+      "category": "identity",
+      "valid": true,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000928",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.server",
+        "to": "agent:contoso.crm",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000928",
+        "root_request_id": "a1650000-0000-4000-8000-000000000928",
+        "payload": {
+          "type": "com.example.test/run",
+          "error": {
+            "code": "forbidden",
+            "description": "The risk level of the action exceeds the limit of the capability",
+            "details": {
+              "risk_level_exceeded": true,
+              "max_risk_level": 3,
+              "action_risk_level": 5
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.server#key1",
+          "sig": "gYJFZUvWkTbdmslpCSFsF-7aUtWNMO9F65m9eGlTiEVwy1i4i4jwNH4p5AXYb-3vnyjXP0bv8WtiSeOrzDSQCA"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000928",
+            "from": "agent:contoso.crm",
+            "to": "agent:arsialabs.demo.server",
+            "capabilities": [
+              "test.unit"
+            ],
+            "payload": {
+              "type": "com.example.test/run"
+            }
+          },
+          "scope": "code.review test.unit",
+          "policy": {
+            "policy_version": "example-risk-limit-3",
+            "token_lifetime_seconds": 3600,
+            "capabilities": [
+              {
+                "capability": "code.review",
+                "status": "allowed",
+                "conditions": "Read-only analysis, no code modification"
+              },
+              {
+                "capability": "test.unit",
+                "status": "allowed",
+                "max_risk_level": 3,
+                "conditions": "Unit tests of a repository"
+              }
+            ]
+          },
+          "descriptor": {
+            "action_id": "com.example.test/run",
+            "category": "system",
+            "description": "Runs the unit tests of a repository.",
+            "risk_level": 5,
+            "reversible": false,
+            "idempotent": true,
+            "required_capabilities": [
+              "test.unit"
+            ],
+            "human_oversight_required": false,
+            "audit_required": true,
+            "explainability_required": false
+          },
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "risk-level"
+          ],
+          "details": {
+            "risk_level_exceeded": true,
+            "max_risk_level": 3,
+            "action_risk_level": 5
+          },
+          "resolution": null,
+          "problems": []
+        }
+      }
+    },
+    {
+      "id": "ITV-929",
+      "description": "State §3.1.3; Core §11.2: Valid forbidden error for a DELETE by an agent that is not the owner of the entry. The token has 'arsiaprotocol.state.write', the capability that the operation requires, so no capability is missing; DELETE is an owner-only operation. State §3.1.3 requires the code and no member of the details: the details object is present and empty, which is sufficient for this cause. The state service validated the token and the capability, resolved the request, and then refused the DELETE because the requester is not the owner of the entry: the error carries that resolution in payload.obligation_resolution (Core §4.4.8).",
+      "category": "state",
+      "valid": true,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000929",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.state-server",
+        "to": "agent:acme.data-agent",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000929",
+        "root_request_id": "a1650000-0000-4000-8000-000000000929",
+        "payload": {
+          "type": "arsiaprotocol.state/delete",
+          "error": {
+            "code": "forbidden",
+            "description": "Only the owner of the entry can delete it",
+            "details": {}
+          },
+          "obligation_resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.state-server#key1",
+          "sig": "WFUnXQF18beNmc6wX2G_6v7yhWskUUr9G2Il18Yax_4ayO3cB8V3mrffuPbEY_j6AklmosjkormZlFPgm5ddCQ"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000929",
+            "from": "agent:acme.data-agent",
+            "to": "agent:arsialabs.demo.state-server",
+            "capabilities": [
+              "arsiaprotocol.state.write"
+            ],
+            "payload": {
+              "type": "arsiaprotocol.state/delete",
+              "args": {
+                "key": "agent:acme.billing/agent/profile"
+              }
+            }
+          },
+          "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+          "entry": {
+            "key": "agent:acme.billing/agent/profile",
+            "owner": "agent:acme.billing"
+          },
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "rule"
+          ],
+          "details": {},
+          "resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          },
+          "problems": []
+        }
+      }
+    },
+    {
+      "id": "ITV-930",
+      "description": "Actions §3.4 Path 2; Core §11.2: Valid forbidden error for a prior approval that was denied, with the two capability arrays beside the diagnostic. oversight_decision is 'denied', approver_id is the approver of the decision and reason is null, because the decision gave none. The arrays are optional for this cause and state the message and the token as they are: the scope covers the capability, and their presence does not show that a capability was missing. The groups of members do not exclude one another. The executing agent had resolved the request, whose ActionDescriptor requires a prior approval: the error carries that resolution in payload.obligation_resolution (Core §4.4.8).",
+      "category": "actions",
+      "valid": true,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000930",
+        "ts": "2026-12-29T10:20:00.000Z",
+        "from": "agent:acme.executor",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000930",
+        "root_request_id": "a1650000-0000-4000-8000-000000000930",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "Action denied by human oversight",
+            "details": {
+              "required_capabilities": [
+                "payments.charge"
+              ],
+              "provided_capabilities": [
+                "payments.charge",
+                "payments.refund"
+              ],
+              "oversight_decision": "denied",
+              "approver_id": "agent:acme.oversight-panel",
+              "reason": null
+            }
+          },
+          "obligation_resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.executor#key1",
+          "sig": "r9k_1W8Skhyex6m2FRY6yFaNq-2iSaIlaxHugGDGqguH2joFLdluehjNkyG1eCZaZmxDF4fR0MBrWu_f-kXiBA"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000930",
+            "from": "agent:acme.billing",
+            "to": "agent:acme.executor",
+            "capabilities": [
+              "payments.charge"
+            ],
+            "payload": {
+              "type": "com.acme.payments/charge"
+            }
+          },
+          "scope": "payments.charge payments.refund",
+          "at": "2026-12-29T10:00:00.000Z",
+          "descriptor": {
+            "action_id": "com.acme.payments/charge",
+            "category": "system",
+            "description": "Test action com.acme.payments/charge",
+            "risk_level": 5,
+            "reversible": false,
+            "idempotent": false,
+            "required_capabilities": [
+              "payments.charge"
+            ],
+            "human_oversight_required": true,
+            "audit_required": true,
+            "explainability_required": false
+          },
+          "approval": {
+            "approval_deadline": "2026-12-29T11:00:00.000Z",
+            "decision": {
+              "approver_id": "agent:acme.oversight-panel",
+              "decision": "denied",
+              "reason": null
+            },
+            "at": "2026-12-29T10:20:00.000Z"
+          }
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "denied"
+          ],
+          "details": {
+            "oversight_decision": "denied",
+            "approver_id": "agent:acme.oversight-panel",
+            "reason": null
+          },
+          "resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          },
+          "problems": []
+        }
+      }
+    },
+    {
+      "id": "ITV-931",
+      "description": "Actions §3.4 Path 3; Core §11.2: Valid forbidden error for an approval deadline that expired with no decision admitted, with the two capability arrays beside the diagnostic. oversight_decision is 'expired' and deadline is the approval_deadline of the pending_approval, reached at the instant of the answer: the error is not built before that deadline. The arrays state the message and the token as they are. The error carries the resolution of the request in payload.obligation_resolution (Core §4.4.8).",
+      "category": "actions",
+      "valid": true,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000931",
+        "ts": "2026-12-29T11:00:00.000Z",
+        "from": "agent:acme.executor",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000931",
+        "root_request_id": "a1650000-0000-4000-8000-000000000931",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "Action approval deadline exceeded",
+            "details": {
+              "required_capabilities": [
+                "payments.charge"
+              ],
+              "provided_capabilities": [
+                "payments.charge",
+                "payments.refund"
+              ],
+              "oversight_decision": "expired",
+              "deadline": "2026-12-29T11:00:00.000Z"
+            }
+          },
+          "obligation_resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.executor#key1",
+          "sig": "f0zszqyKhrLfeY1CKvhWZNy1aF8AO_c4bgaH52JUInljf9l8yA_PFI_K1GSS8ljQDwfyGQV9JaAD1gCJuydsAg"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000931",
+            "from": "agent:acme.billing",
+            "to": "agent:acme.executor",
+            "capabilities": [
+              "payments.charge"
+            ],
+            "payload": {
+              "type": "com.acme.payments/charge"
+            }
+          },
+          "scope": "payments.charge payments.refund",
+          "at": "2026-12-29T10:00:00.000Z",
+          "descriptor": {
+            "action_id": "com.acme.payments/charge",
+            "category": "system",
+            "description": "Test action com.acme.payments/charge",
+            "risk_level": 5,
+            "reversible": false,
+            "idempotent": false,
+            "required_capabilities": [
+              "payments.charge"
+            ],
+            "human_oversight_required": true,
+            "audit_required": true,
+            "explainability_required": false
+          },
+          "approval": {
+            "approval_deadline": "2026-12-29T11:00:00.000Z",
+            "decision": null,
+            "at": "2026-12-29T11:00:00.000Z"
+          }
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "expired"
+          ],
+          "details": {
+            "oversight_decision": "expired",
+            "deadline": "2026-12-29T11:00:00.000Z"
+          },
+          "resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          },
+          "problems": []
+        }
+      }
+    },
+    {
+      "id": "ITV-932",
+      "description": "Identity §7.7; Core §11.1, §11.2: Valid forbidden error for a risk level above the limit of the capability, with the two capability arrays and localized_description beside the diagnostic. The request carried context.locale 'pt-PT'. The arrays list the capability of the message and the two entries of the scope, which covers it.",
+      "category": "identity",
+      "valid": true,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000932",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.server",
+        "to": "agent:contoso.crm",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000932",
+        "root_request_id": "a1650000-0000-4000-8000-000000000932",
+        "payload": {
+          "type": "com.example.test/run",
+          "error": {
+            "code": "forbidden",
+            "description": "The risk level of the action exceeds the limit of the capability",
+            "details": {
+              "required_capabilities": [
+                "test.unit"
+              ],
+              "provided_capabilities": [
+                "code.review",
+                "test.unit"
+              ],
+              "localized_description": "O nível de risco da ação excede o limite da capacidade.",
+              "risk_level_exceeded": true,
+              "max_risk_level": 3,
+              "action_risk_level": 5
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.server#key1",
+          "sig": "59htWeuzpGm10oVDtbcJ8J3F9Q2N5uVwqTjv0KbXzxKOyRgknvHfZ2etR_lusd5PEIjzCATSdJGVXo88r6hrDw"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000932",
+            "from": "agent:contoso.crm",
+            "to": "agent:arsialabs.demo.server",
+            "capabilities": [
+              "test.unit"
+            ],
+            "payload": {
+              "type": "com.example.test/run"
+            },
+            "context": {
+              "locale": "pt-PT"
+            }
+          },
+          "scope": "code.review test.unit",
+          "policy": {
+            "policy_version": "example-risk-limit-3",
+            "token_lifetime_seconds": 3600,
+            "capabilities": [
+              {
+                "capability": "code.review",
+                "status": "allowed",
+                "conditions": "Read-only analysis, no code modification"
+              },
+              {
+                "capability": "test.unit",
+                "status": "allowed",
+                "max_risk_level": 3,
+                "conditions": "Unit tests of a repository"
+              }
+            ]
+          },
+          "descriptor": {
+            "action_id": "com.example.test/run",
+            "category": "system",
+            "description": "Runs the unit tests of a repository.",
+            "risk_level": 5,
+            "reversible": false,
+            "idempotent": true,
+            "required_capabilities": [
+              "test.unit"
+            ],
+            "human_oversight_required": false,
+            "audit_required": true,
+            "explainability_required": false
+          },
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "risk-level"
+          ],
+          "details": {
+            "risk_level_exceeded": true,
+            "max_risk_level": 3,
+            "action_risk_level": 5
+          },
+          "resolution": null,
+          "problems": []
+        }
+      }
+    },
+    {
+      "id": "ITV-933",
+      "description": "State §3.1.3; Core §11.2: Valid forbidden error for a DELETE by an agent that is not the owner of the entry, with the two capability arrays. The cause requires no member; the arrays are optional and state what the message lists and what the scope of the token contains, which includes the capability that the operation requires. The state service validated the token and the capability, resolved the request, and then refused the DELETE because the requester is not the owner of the entry: the error carries that resolution in payload.obligation_resolution (Core §4.4.8).",
+      "category": "state",
+      "valid": true,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000933",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.state-server",
+        "to": "agent:acme.data-agent",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000933",
+        "root_request_id": "a1650000-0000-4000-8000-000000000933",
+        "payload": {
+          "type": "arsiaprotocol.state/delete",
+          "error": {
+            "code": "forbidden",
+            "description": "Only the owner of the entry can delete it",
+            "details": {
+              "required_capabilities": [
+                "arsiaprotocol.state.write"
+              ],
+              "provided_capabilities": [
+                "arsiaprotocol.state.read",
+                "arsiaprotocol.state.write"
+              ]
+            }
+          },
+          "obligation_resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.state-server#key1",
+          "sig": "LUTTl1zGXo3Su4CIhDH0GoxaL1jgBkkXNlULRBOXFkwzBfvxzdwWbae_E2NtVdC4B_uQ1NcYTHp165fWqTvHBQ"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000933",
+            "from": "agent:acme.data-agent",
+            "to": "agent:arsialabs.demo.state-server",
+            "capabilities": [
+              "arsiaprotocol.state.write"
+            ],
+            "payload": {
+              "type": "arsiaprotocol.state/delete",
+              "args": {
+                "key": "agent:acme.billing/agent/profile"
+              }
+            }
+          },
+          "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+          "entry": {
+            "key": "agent:acme.billing/agent/profile",
+            "owner": "agent:acme.billing"
+          },
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "rule"
+          ],
+          "details": {},
+          "resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          },
+          "problems": []
+        }
+      }
+    },
+    {
+      "id": "INV-497",
+      "description": "Core §11.2: INVALID — forbidden error without details. The details object is REQUIRED of every forbidden error, whatever the cause of the refusal.",
+      "category": "core",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000497",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.state-server",
+        "to": "agent:acme.data-agent",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000929",
+        "root_request_id": "a1650000-0000-4000-8000-000000000929",
+        "payload": {
+          "type": "arsiaprotocol.state/delete",
+          "error": {
+            "code": "forbidden",
+            "description": "Only the owner of the entry can delete it"
+          },
+          "obligation_resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.state-server#key1",
+          "sig": "L_blaXbC_2Fsn9vOXqqg3bCgRyqKAqpKry0LM7inLHFkgCKPDJit0dFAIx8yrUzkmY3WC2ACE7jzHc1jdTZCCA"
+        }
+      },
+      "expected_error": "details is required of a forbidden error — Core §11.2"
+    },
+    {
+      "id": "INV-498",
+      "description": "Core §11.2: INVALID — forbidden error whose details carry provided_capabilities without required_capabilities. The two arrays are always present together.",
+      "category": "core",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000498",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:acme.payments",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000927",
+        "root_request_id": "a1650000-0000-4000-8000-000000000927",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "The access token does not cover every capability that the request lists",
+            "details": {
+              "provided_capabilities": [
+                "payments.*",
+                "notes.read"
+              ]
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.payments#key1",
+          "sig": "_w9B4a2hzMadf-TfNRgRn9hVUl1sf6k5mxPClvAsmZda8g05dguKKhM_KhXR3ZuzJLS-u8hKFJw96Q_h4PG6Cg"
+        }
+      },
+      "expected_error": "required_capabilities is required with provided_capabilities — Core §11.2"
+    },
+    {
+      "id": "INV-499",
+      "description": "Core §11.2: INVALID — forbidden error whose details carry required_capabilities without provided_capabilities. The two arrays are always present together.",
+      "category": "core",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000499",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:acme.payments",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000927",
+        "root_request_id": "a1650000-0000-4000-8000-000000000927",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "The access token does not cover every capability that the request lists",
+            "details": {
+              "required_capabilities": [
+                "payments.charge",
+                "billing.refund"
+              ]
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.payments#key1",
+          "sig": "Y_Lvjz5DqKl2JkHRtWSrSGkkGEfF6E8VesAQybn31AumEY1N2GGd66iHvCaqQCsOqyW5UgahkhY5fwmJT-I5AA"
+        }
+      },
+      "expected_error": "provided_capabilities is required with required_capabilities — Core §11.2"
+    },
+    {
+      "id": "INV-500",
+      "description": "Core §11.2; Actions §3.4: INVALID — forbidden error whose oversight_decision is 'approved'. In a forbidden error the member has no value other than 'denied' and 'expired': an approval that was granted refuses nothing.",
+      "category": "actions",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000500",
+        "ts": "2026-12-29T10:20:00.000Z",
+        "from": "agent:acme.executor",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000930",
+        "root_request_id": "a1650000-0000-4000-8000-000000000930",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "Action denied by human oversight",
+            "details": {
+              "required_capabilities": [
+                "payments.charge"
+              ],
+              "provided_capabilities": [
+                "payments.charge",
+                "payments.refund"
+              ],
+              "oversight_decision": "approved",
+              "approver_id": "agent:acme.oversight-panel",
+              "reason": null
+            }
+          },
+          "obligation_resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.executor#key1",
+          "sig": "DYoe8eOXH8VvtAoOjsogpp7l8sLyhMKazpErFLjjGeZuSy7wSDJrZxtuWP_4JuF8wXZa3PRuORl7pRCXkcCfBQ"
+        }
+      },
+      "expected_error": "oversight_decision is neither denied nor expired — Core §11.2"
+    },
+    {
+      "id": "INV-501",
+      "description": "Core §11.2: INVALID — forbidden error with a complete denial and provided_capabilities alone. The arrays stay a pair beside the diagnostic of another cause.",
+      "category": "actions",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000501",
+        "ts": "2026-12-29T10:20:00.000Z",
+        "from": "agent:acme.executor",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000930",
+        "root_request_id": "a1650000-0000-4000-8000-000000000930",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "Action denied by human oversight",
+            "details": {
+              "provided_capabilities": [
+                "payments.charge",
+                "payments.refund"
+              ],
+              "oversight_decision": "denied",
+              "approver_id": "agent:acme.oversight-panel",
+              "reason": null
+            }
+          },
+          "obligation_resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.executor#key1",
+          "sig": "oAEbbUGNdb20FBSBL8moAkOqemVITfYwOeEbInzMUHW9glT6W2ZGDrbyfT12NsIiDyik-04yjY8SEPTAfo5jDw"
+        }
+      },
+      "expected_error": "required_capabilities is required with provided_capabilities — Core §11.2"
+    },
+    {
+      "id": "INV-502",
+      "description": "Core §11.2; Identity §7.7: INVALID — forbidden error whose details carry risk_level_exceeded alone. When one member of the risk-level diagnostic is present, the three are.",
+      "category": "identity",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000502",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.server",
+        "to": "agent:contoso.crm",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000928",
+        "root_request_id": "a1650000-0000-4000-8000-000000000928",
+        "payload": {
+          "type": "com.example.test/run",
+          "error": {
+            "code": "forbidden",
+            "description": "The risk level of the action exceeds the limit of the capability",
+            "details": {
+              "risk_level_exceeded": true
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.server#key1",
+          "sig": "2OzJklGgGPmmDBO7da9rpPuVo5OfTaYc8EFVWkiR8ioeAWSGstTc7PxekBMbuvf8DHUqIeeHWx56ePKR4KRVAQ"
+        }
+      },
+      "expected_error": "max_risk_level and action_risk_level are required with risk_level_exceeded — Core §11.2"
+    },
+    {
+      "id": "INV-503",
+      "description": "Core §11.2; Identity §7.7: INVALID — forbidden error whose details carry max_risk_level and action_risk_level without risk_level_exceeded. When one member of the risk-level diagnostic is present, the three are.",
+      "category": "identity",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000503",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.server",
+        "to": "agent:contoso.crm",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000928",
+        "root_request_id": "a1650000-0000-4000-8000-000000000928",
+        "payload": {
+          "type": "com.example.test/run",
+          "error": {
+            "code": "forbidden",
+            "description": "The risk level of the action exceeds the limit of the capability",
+            "details": {
+              "max_risk_level": 3,
+              "action_risk_level": 5
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.server#key1",
+          "sig": "10iKUzx_TJR15UPP8r-rdjctNgG-d8fqEqqzWvaomAaQB3henmcgXRlK4IxKwYZkw_IC7D9ZNT1CWXzawv7PAg"
+        }
+      },
+      "expected_error": "risk_level_exceeded is required with max_risk_level and action_risk_level — Core §11.2"
+    },
+    {
+      "id": "INV-504",
+      "description": "Core §11.2; Identity §7.7: INVALID — forbidden error whose risk_level_exceeded is false. The member is present only for a limit that was exceeded, and its value is true.",
+      "category": "identity",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000504",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.server",
+        "to": "agent:contoso.crm",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000928",
+        "root_request_id": "a1650000-0000-4000-8000-000000000928",
+        "payload": {
+          "type": "com.example.test/run",
+          "error": {
+            "code": "forbidden",
+            "description": "The risk level of the action exceeds the limit of the capability",
+            "details": {
+              "risk_level_exceeded": false,
+              "max_risk_level": 3,
+              "action_risk_level": 5
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.server#key1",
+          "sig": "bFxUTslkyeLiNW_PNIHunng5u4MmOi6z7t2WmI4wp7NHFuTe7vejAKeI-djhN-63T3CCsM8kYX9ClnOZCQHPCQ"
+        }
+      },
+      "expected_error": "risk_level_exceeded is not true — Core §11.2"
+    },
+    {
+      "id": "INV-505",
+      "description": "Core §11.2; Identity §8.2: INVALID — forbidden error whose max_risk_level is 11. The two levels are integers from 0 to 10.",
+      "category": "identity",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000505",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.server",
+        "to": "agent:contoso.crm",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000928",
+        "root_request_id": "a1650000-0000-4000-8000-000000000928",
+        "payload": {
+          "type": "com.example.test/run",
+          "error": {
+            "code": "forbidden",
+            "description": "The risk level of the action exceeds the limit of the capability",
+            "details": {
+              "risk_level_exceeded": true,
+              "max_risk_level": 11,
+              "action_risk_level": 5
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.server#key1",
+          "sig": "sLBx6ODPHivzVRjfkk_00kjrRi1x90U1HEayZGjoSBNq32Z0ljFyVcjWx22eqsTDLZX8fS8LBN9IQ0LkDR-qBw"
+        }
+      },
+      "expected_error": "max_risk_level is above the maximum of 10 — Core §11.2"
+    },
+    {
+      "id": "INV-506",
+      "description": "Core §11.2; Actions §2.1: INVALID — forbidden error whose action_risk_level is 4.5. The two levels are integers from 0 to 10.",
+      "category": "identity",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000506",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.server",
+        "to": "agent:contoso.crm",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000928",
+        "root_request_id": "a1650000-0000-4000-8000-000000000928",
+        "payload": {
+          "type": "com.example.test/run",
+          "error": {
+            "code": "forbidden",
+            "description": "The risk level of the action exceeds the limit of the capability",
+            "details": {
+              "risk_level_exceeded": true,
+              "max_risk_level": 3,
+              "action_risk_level": 4.5
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.server#key1",
+          "sig": "CpvSeK782qGQMTQM1xwEN0EkOqycIAcwRRPR2wFvsWOUPyF4xoaTDmeCqgFrK3xxrdkwiTd-0NDMIFFEhPKcAw"
+        }
+      },
+      "expected_error": "action_risk_level is not an integer — Core §11.2"
+    },
+    {
+      "id": "INV-507",
+      "description": "INVALID (runtime) — Core §6.4, §11.2: a forbidden error with an empty details object for a capability that the access token does not cover. The schema accepts an empty object, which is sufficient only when the rule that determines the refusal requires no member; here the two arrays are required.",
+      "category": "core",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000507",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:acme.payments",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000507",
+        "root_request_id": "a1650000-0000-4000-8000-000000000507",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "The access token does not cover every capability that the request lists",
+            "details": {}
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.payments#key1",
+          "sig": "JZbyOONj4-9sOLPJHCZ9GwYHgffzlD4uvcrIgOs3UGgz-yRQ173vo66dEaTj_3C6rPu082A3368-NTetmPfdDw"
+        }
+      },
+      "expected_error": "the token does not cover every capability that the message lists: required_capabilities and provided_capabilities are required (Core §6.4)",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000507",
+            "from": "agent:acme.billing",
+            "to": "agent:acme.payments",
+            "capabilities": [
+              "payments.charge",
+              "billing.refund"
+            ],
+            "payload": {
+              "type": "com.acme.payments/charge"
+            }
+          },
+          "scope": "payments.* notes.read",
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "capability"
+          ],
+          "details": {
+            "required_capabilities": [
+              "payments.charge",
+              "billing.refund"
+            ],
+            "provided_capabilities": [
+              "payments.*",
+              "notes.read"
+            ]
+          },
+          "resolution": null,
+          "problems": [
+            "the token does not cover every capability that the message lists: required_capabilities and provided_capabilities are required (Core §6.4)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "INV-508",
+      "description": "INVALID (runtime) — Core §6.4, §11.2: a forbidden error whose provided_capabilities expands the wildcard entry of the scope into capabilities that it satisfies. The scope of the token is 'payments.* notes.read': the array lists those two entries, as they are in the token.",
+      "category": "core",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000508",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:acme.payments",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000508",
+        "root_request_id": "a1650000-0000-4000-8000-000000000508",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "The access token does not cover every capability that the request lists",
+            "details": {
+              "required_capabilities": [
+                "payments.charge",
+                "billing.refund"
+              ],
+              "provided_capabilities": [
+                "payments.charge",
+                "payments.refund",
+                "notes.read"
+              ]
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.payments#key1",
+          "sig": "t4gzgiJDzewOQsaIGrHMiPqLYUG-GV3fMVy3dpi-AHtIekyMaESFRPmrAWFUbTJbo99nBx0vs7gcnmW-kgoJCA"
+        }
+      },
+      "expected_error": "provided_capabilities is not the scope of the token presented (Core §6.4)",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000508",
+            "from": "agent:acme.billing",
+            "to": "agent:acme.payments",
+            "capabilities": [
+              "payments.charge",
+              "billing.refund"
+            ],
+            "payload": {
+              "type": "com.acme.payments/charge"
+            }
+          },
+          "scope": "payments.* notes.read",
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "capability"
+          ],
+          "details": {
+            "required_capabilities": [
+              "payments.charge",
+              "billing.refund"
+            ],
+            "provided_capabilities": [
+              "payments.*",
+              "notes.read"
+            ]
+          },
+          "resolution": null,
+          "problems": [
+            "provided_capabilities is not the scope of the token presented (Core §6.4)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "INV-509",
+      "description": "INVALID (runtime) — Core §6.4, §11.2: a forbidden error whose required_capabilities lists only the capability that is missing. The array lists every capability of the message's capabilities field, also those that the token covers.",
+      "category": "core",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000509",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:acme.payments",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000509",
+        "root_request_id": "a1650000-0000-4000-8000-000000000509",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "The access token does not cover every capability that the request lists",
+            "details": {
+              "required_capabilities": [
+                "billing.refund"
+              ],
+              "provided_capabilities": [
+                "payments.*",
+                "notes.read"
+              ]
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.payments#key1",
+          "sig": "BnSgCnfdf9Q_9WBzEz4TvRrm2O36h9QlpPjU8cl0xa2hfMVwNzC_mZuiYaCSnV-H84JVoxOKIkfJPz4yk0B9Ag"
+        }
+      },
+      "expected_error": "required_capabilities is not the capabilities of the message (Core §6.4)",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000509",
+            "from": "agent:acme.billing",
+            "to": "agent:acme.payments",
+            "capabilities": [
+              "payments.charge",
+              "billing.refund"
+            ],
+            "payload": {
+              "type": "com.acme.payments/charge"
+            }
+          },
+          "scope": "payments.* notes.read",
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "capability"
+          ],
+          "details": {
+            "required_capabilities": [
+              "payments.charge",
+              "billing.refund"
+            ],
+            "provided_capabilities": [
+              "payments.*",
+              "notes.read"
+            ]
+          },
+          "resolution": null,
+          "problems": [
+            "required_capabilities is not the capabilities of the message (Core §6.4)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "INV-510",
+      "description": "INVALID (runtime) — Core §6.1, §6.4, §11.2: a forbidden error whose provided_capabilities is empty, for a token whose scope is 'payments.* notes.read'. A valid token has a scope that is not empty, so an empty array never states the scope of the token presented.",
+      "category": "core",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000510",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:acme.payments",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000510",
+        "root_request_id": "a1650000-0000-4000-8000-000000000510",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "The access token does not cover every capability that the request lists",
+            "details": {
+              "required_capabilities": [
+                "payments.charge",
+                "billing.refund"
+              ],
+              "provided_capabilities": []
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.payments#key1",
+          "sig": "kOjT8gNGWTtc-vr3pbDU6eaATOAWXvduZ3NcPh2YnVmWc2Qux87bVH7s52_sMFrlO6S5ttt2vjUagb0FNGGlBw"
+        }
+      },
+      "expected_error": "provided_capabilities is not the scope of the token presented (Core §6.4)",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000510",
+            "from": "agent:acme.billing",
+            "to": "agent:acme.payments",
+            "capabilities": [
+              "payments.charge",
+              "billing.refund"
+            ],
+            "payload": {
+              "type": "com.acme.payments/charge"
+            }
+          },
+          "scope": "payments.* notes.read",
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "capability"
+          ],
+          "details": {
+            "required_capabilities": [
+              "payments.charge",
+              "billing.refund"
+            ],
+            "provided_capabilities": [
+              "payments.*",
+              "notes.read"
+            ]
+          },
+          "resolution": null,
+          "problems": [
+            "provided_capabilities is not the scope of the token presented (Core §6.4)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "INV-511",
+      "description": "INVALID (runtime) — Identity §7.7, §8.2; Core §11.2: a forbidden error with the risk-level diagnostic for an action whose risk_level equals the limit of the capability (5 and 5). The limit is exceeded only by a greater level: the request is not refused, and the three members, which the schema accepts, state nothing that occurred.",
+      "category": "identity",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000511",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.server",
+        "to": "agent:contoso.crm",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000511",
+        "root_request_id": "a1650000-0000-4000-8000-000000000511",
+        "payload": {
+          "type": "com.example.test/run",
+          "error": {
+            "code": "forbidden",
+            "description": "The risk level of the action exceeds the limit of the capability",
+            "details": {
+              "risk_level_exceeded": true,
+              "max_risk_level": 5,
+              "action_risk_level": 5
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.server#key1",
+          "sig": "12o2KMkUPscVlc0yW2u96k9zbaQrliaKD8hBhmvgNT_EcbJ_Ggr25XP3MOUsTt_gn7tcBh34dhA8pm6OlzlCDQ"
+        }
+      },
+      "expected_error": "no rule refuses this request with forbidden",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000511",
+            "from": "agent:contoso.crm",
+            "to": "agent:arsialabs.demo.server",
+            "capabilities": [
+              "test.unit"
+            ],
+            "payload": {
+              "type": "com.example.test/run"
+            }
+          },
+          "scope": "code.review test.unit",
+          "policy": {
+            "policy_version": "example-risk-limit-5",
+            "token_lifetime_seconds": 3600,
+            "capabilities": [
+              {
+                "capability": "code.review",
+                "status": "allowed",
+                "conditions": "Read-only analysis, no code modification"
+              },
+              {
+                "capability": "test.unit",
+                "status": "allowed",
+                "max_risk_level": 5,
+                "conditions": "Unit tests of a repository"
+              }
+            ]
+          },
+          "descriptor": {
+            "action_id": "com.example.test/run",
+            "category": "system",
+            "description": "Runs the unit tests of a repository.",
+            "risk_level": 5,
+            "reversible": false,
+            "idempotent": true,
+            "required_capabilities": [
+              "test.unit"
+            ],
+            "human_oversight_required": false,
+            "audit_required": true,
+            "explainability_required": false
+          },
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": null,
+          "causes": [],
+          "details": null,
+          "resolution": null,
+          "problems": [
+            "no rule refuses this request with forbidden"
+          ]
+        }
+      }
+    },
+    {
+      "id": "INV-512",
+      "description": "INVALID (runtime) — Identity §7.7, §8.2; Core §11.2: a forbidden error with the risk-level diagnostic for an action whose risk_level is below the limit of the capability (4 against 5). The request is not refused.",
+      "category": "identity",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000512",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.server",
+        "to": "agent:contoso.crm",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000512",
+        "root_request_id": "a1650000-0000-4000-8000-000000000512",
+        "payload": {
+          "type": "com.example.test/run",
+          "error": {
+            "code": "forbidden",
+            "description": "The risk level of the action exceeds the limit of the capability",
+            "details": {
+              "risk_level_exceeded": true,
+              "max_risk_level": 5,
+              "action_risk_level": 4
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.server#key1",
+          "sig": "OjT6OY91sFsXKEyEWyNKl-nIyMjOV5cxV1dCHLNcYNMeCsE27u160wB0akxR3h24uoqOnQ1M80o4ytGCm-DHAQ"
+        }
+      },
+      "expected_error": "no rule refuses this request with forbidden",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000512",
+            "from": "agent:contoso.crm",
+            "to": "agent:arsialabs.demo.server",
+            "capabilities": [
+              "test.unit"
+            ],
+            "payload": {
+              "type": "com.example.test/run"
+            }
+          },
+          "scope": "code.review test.unit",
+          "policy": {
+            "policy_version": "example-risk-limit-5",
+            "token_lifetime_seconds": 3600,
+            "capabilities": [
+              {
+                "capability": "code.review",
+                "status": "allowed",
+                "conditions": "Read-only analysis, no code modification"
+              },
+              {
+                "capability": "test.unit",
+                "status": "allowed",
+                "max_risk_level": 5,
+                "conditions": "Unit tests of a repository"
+              }
+            ]
+          },
+          "descriptor": {
+            "action_id": "com.example.test/run",
+            "category": "system",
+            "description": "Runs the unit tests of a repository.",
+            "risk_level": 4,
+            "reversible": false,
+            "idempotent": true,
+            "required_capabilities": [
+              "test.unit"
+            ],
+            "human_oversight_required": false,
+            "audit_required": true,
+            "explainability_required": false
+          },
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": null,
+          "causes": [],
+          "details": null,
+          "resolution": null,
+          "problems": [
+            "no rule refuses this request with forbidden"
+          ]
+        }
+      }
+    },
+    {
+      "id": "INV-513",
+      "description": "INVALID (runtime) — Identity §7.7; Core §11.2: a forbidden error for a risk level above the limit whose max_risk_level is not the limit of the capability in the policy applied (4 where the rule has 3). The action is refused, and the diagnostic has to state the limit that was applied.",
+      "category": "identity",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000513",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.server",
+        "to": "agent:contoso.crm",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000513",
+        "root_request_id": "a1650000-0000-4000-8000-000000000513",
+        "payload": {
+          "type": "com.example.test/run",
+          "error": {
+            "code": "forbidden",
+            "description": "The risk level of the action exceeds the limit of the capability",
+            "details": {
+              "risk_level_exceeded": true,
+              "max_risk_level": 4,
+              "action_risk_level": 5
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.server#key1",
+          "sig": "KCUZBYnZFS7cU7dAD9xOfOna9ovxhRN0Jkh23BpWEBykPMg9rpVPFybKRG0W4V-Hn_XwTG22TJrdzjUsv4aICA"
+        }
+      },
+      "expected_error": "max_risk_level is not the limit of the capability that was exceeded (Identity §7.7)",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000513",
+            "from": "agent:contoso.crm",
+            "to": "agent:arsialabs.demo.server",
+            "capabilities": [
+              "test.unit"
+            ],
+            "payload": {
+              "type": "com.example.test/run"
+            }
+          },
+          "scope": "code.review test.unit",
+          "policy": {
+            "policy_version": "example-risk-limit-3",
+            "token_lifetime_seconds": 3600,
+            "capabilities": [
+              {
+                "capability": "code.review",
+                "status": "allowed",
+                "conditions": "Read-only analysis, no code modification"
+              },
+              {
+                "capability": "test.unit",
+                "status": "allowed",
+                "max_risk_level": 3,
+                "conditions": "Unit tests of a repository"
+              }
+            ]
+          },
+          "descriptor": {
+            "action_id": "com.example.test/run",
+            "category": "system",
+            "description": "Runs the unit tests of a repository.",
+            "risk_level": 5,
+            "reversible": false,
+            "idempotent": true,
+            "required_capabilities": [
+              "test.unit"
+            ],
+            "human_oversight_required": false,
+            "audit_required": true,
+            "explainability_required": false
+          },
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "risk-level"
+          ],
+          "details": {
+            "risk_level_exceeded": true,
+            "max_risk_level": 3,
+            "action_risk_level": 5
+          },
+          "resolution": null,
+          "problems": [
+            "max_risk_level is not the limit of the capability that was exceeded (Identity §7.7)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "INV-514",
+      "description": "INVALID (runtime) — Actions §3.4 Path 2; Core §11.2: a forbidden error for a denied approval whose approver_id is not the approver of the decision and whose reason is null although the decision gave one. Each member of the diagnostic states the decision that was admitted.",
+      "category": "actions",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000514",
+        "ts": "2026-12-29T10:20:00.000Z",
+        "from": "agent:acme.executor",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000514",
+        "root_request_id": "a1650000-0000-4000-8000-000000000514",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "Action denied by human oversight",
+            "details": {
+              "oversight_decision": "denied",
+              "approver_id": "agent:acme.compliance-officer",
+              "reason": null
+            }
+          },
+          "obligation_resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.executor#key1",
+          "sig": "cTHJHSzpqA2Cl76q9tQ8_O0rp-Fzu0Ux0pE7_xq0N04hfRR-xqcH5E4L66tVXsUHoN3Tt1EYhOBMWBICes8gCg"
+        }
+      },
+      "expected_error": "approver_id is not the approver of the decision (Actions §3.4, Path 2)",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000514",
+            "from": "agent:acme.billing",
+            "to": "agent:acme.executor",
+            "capabilities": [
+              "payments.charge"
+            ],
+            "payload": {
+              "type": "com.acme.payments/charge"
+            }
+          },
+          "scope": "payments.charge payments.refund",
+          "at": "2026-12-29T10:00:00.000Z",
+          "descriptor": {
+            "action_id": "com.acme.payments/charge",
+            "category": "system",
+            "description": "Test action com.acme.payments/charge",
+            "risk_level": 5,
+            "reversible": false,
+            "idempotent": false,
+            "required_capabilities": [
+              "payments.charge"
+            ],
+            "human_oversight_required": true,
+            "audit_required": true,
+            "explainability_required": false
+          },
+          "approval": {
+            "approval_deadline": "2026-12-29T11:00:00.000Z",
+            "decision": {
+              "approver_id": "agent:acme.oversight-panel",
+              "decision": "denied",
+              "reason": "Outside the approved budget"
+            },
+            "at": "2026-12-29T10:20:00.000Z"
+          }
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "denied"
+          ],
+          "details": {
+            "oversight_decision": "denied",
+            "approver_id": "agent:acme.oversight-panel",
+            "reason": "Outside the approved budget"
+          },
+          "resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          },
+          "problems": [
+            "approver_id is not the approver of the decision (Actions §3.4, Path 2)",
+            "reason is not the reason of the decision, or null when it gave none (Actions §3.4, Path 2)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "INV-515",
+      "description": "INVALID (runtime) — Actions §3.4 Path 2; Core §11.2: a forbidden error for a denied approval whose details carry the two capability arrays alone. The arrays are true of the message and of the token, and they are not the members that the cause requires: oversight_decision 'denied', approver_id and reason.",
+      "category": "actions",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000515",
+        "ts": "2026-12-29T10:20:00.000Z",
+        "from": "agent:acme.executor",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000515",
+        "root_request_id": "a1650000-0000-4000-8000-000000000515",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "Action denied by human oversight",
+            "details": {
+              "required_capabilities": [
+                "payments.charge"
+              ],
+              "provided_capabilities": [
+                "payments.charge",
+                "payments.refund"
+              ]
+            }
+          },
+          "obligation_resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.executor#key1",
+          "sig": "rVaHsLd7784v2mgMa75KxXtrmkoHCjs6-H_CyTDBWmmaLqpVUI0JDRtFQuanhqpazr2geeehp_Tw4B_8WyqeBQ"
+        }
+      },
+      "expected_error": "the approval was denied: oversight_decision denied, approver_id and reason are required (Actions §3.4, Path 2)",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000515",
+            "from": "agent:acme.billing",
+            "to": "agent:acme.executor",
+            "capabilities": [
+              "payments.charge"
+            ],
+            "payload": {
+              "type": "com.acme.payments/charge"
+            }
+          },
+          "scope": "payments.charge payments.refund",
+          "at": "2026-12-29T10:00:00.000Z",
+          "descriptor": {
+            "action_id": "com.acme.payments/charge",
+            "category": "system",
+            "description": "Test action com.acme.payments/charge",
+            "risk_level": 5,
+            "reversible": false,
+            "idempotent": false,
+            "required_capabilities": [
+              "payments.charge"
+            ],
+            "human_oversight_required": true,
+            "audit_required": true,
+            "explainability_required": false
+          },
+          "approval": {
+            "approval_deadline": "2026-12-29T11:00:00.000Z",
+            "decision": {
+              "approver_id": "agent:acme.oversight-panel",
+              "decision": "denied",
+              "reason": null
+            },
+            "at": "2026-12-29T10:20:00.000Z"
+          }
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "denied"
+          ],
+          "details": {
+            "oversight_decision": "denied",
+            "approver_id": "agent:acme.oversight-panel",
+            "reason": null
+          },
+          "resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          },
+          "problems": [
+            "the approval was denied: oversight_decision denied, approver_id and reason are required (Actions §3.4, Path 2)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "INV-516",
+      "description": "INVALID (runtime) — Actions §3.4 Path 3; Core §11.2: a forbidden error for an expired approval whose deadline is not the approval_deadline of the pending_approval.",
+      "category": "actions",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000516",
+        "ts": "2026-12-29T11:00:00.000Z",
+        "from": "agent:acme.executor",
+        "to": "agent:acme.billing",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000516",
+        "root_request_id": "a1650000-0000-4000-8000-000000000516",
+        "payload": {
+          "type": "com.acme.payments/charge",
+          "error": {
+            "code": "forbidden",
+            "description": "Action approval deadline exceeded",
+            "details": {
+              "oversight_decision": "expired",
+              "deadline": "2026-12-29T11:05:00.000Z"
+            }
+          },
+          "obligation_resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:acme.executor#key1",
+          "sig": "uc-Xt1XZIXAYYa0O1BoTR6KYDfm6GqJntie9kYrrruEAzIgoqEBr1_3lLBcGrTbvu9aXlRjlqWozvSjFfIiQBg"
+        }
+      },
+      "expected_error": "deadline is not the approval_deadline that was exceeded (Actions §3.4, Path 3)",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000516",
+            "from": "agent:acme.billing",
+            "to": "agent:acme.executor",
+            "capabilities": [
+              "payments.charge"
+            ],
+            "payload": {
+              "type": "com.acme.payments/charge"
+            }
+          },
+          "scope": "payments.charge payments.refund",
+          "at": "2026-12-29T10:00:00.000Z",
+          "descriptor": {
+            "action_id": "com.acme.payments/charge",
+            "category": "system",
+            "description": "Test action com.acme.payments/charge",
+            "risk_level": 5,
+            "reversible": false,
+            "idempotent": false,
+            "required_capabilities": [
+              "payments.charge"
+            ],
+            "human_oversight_required": true,
+            "audit_required": true,
+            "explainability_required": false
+          },
+          "approval": {
+            "approval_deadline": "2026-12-29T11:00:00.000Z",
+            "decision": null,
+            "at": "2026-12-29T11:00:00.000Z"
+          }
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "expired"
+          ],
+          "details": {
+            "oversight_decision": "expired",
+            "deadline": "2026-12-29T11:00:00.000Z"
+          },
+          "resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [
+                  {
+                    "kind": "value",
+                    "value": "required_before_execution",
+                    "source": {
+                      "class": "executor-policy",
+                      "id": "action-descriptor:com.acme.payments/charge",
+                      "sha256": "9422711b7fb083ba3e58703021d10d679290d2fc1b52c11ca9237c74fde5c8a9"
+                    }
+                  }
+                ],
+                "result": [
+                  "required_before_execution"
+                ],
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          },
+          "problems": [
+            "deadline is not the approval_deadline that was exceeded (Actions §3.4, Path 3)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "INV-517",
+      "description": "INVALID (runtime) — Identity §7.7; Actions §3.4; Core §11.2: a forbidden error for a risk level above the limit whose details carry the diagnostic of a denied approval. No approval of the request was denied: a diagnostic states what occurred, and the members that the cause requires are missing.",
+      "category": "identity",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000517",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.server",
+        "to": "agent:contoso.crm",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000517",
+        "root_request_id": "a1650000-0000-4000-8000-000000000517",
+        "payload": {
+          "type": "com.example.test/run",
+          "error": {
+            "code": "forbidden",
+            "description": "The risk level of the action exceeds the limit of the capability",
+            "details": {
+              "oversight_decision": "denied",
+              "approver_id": "agent:acme.oversight-panel",
+              "reason": null
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.server#key1",
+          "sig": "Odal4oAKqbalVCMnx-yZ0gEyAbyMqOPaK70U2aus-6Kvl9affA7iukiGCstyPfkndbbDwQMGKi0NG_HezG4fDw"
+        }
+      },
+      "expected_error": "oversight_decision denied: no approval of this request was denied (Actions §3.4)",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000517",
+            "from": "agent:contoso.crm",
+            "to": "agent:arsialabs.demo.server",
+            "capabilities": [
+              "test.unit"
+            ],
+            "payload": {
+              "type": "com.example.test/run"
+            }
+          },
+          "scope": "code.review test.unit",
+          "policy": {
+            "policy_version": "example-risk-limit-3",
+            "token_lifetime_seconds": 3600,
+            "capabilities": [
+              {
+                "capability": "code.review",
+                "status": "allowed",
+                "conditions": "Read-only analysis, no code modification"
+              },
+              {
+                "capability": "test.unit",
+                "status": "allowed",
+                "max_risk_level": 3,
+                "conditions": "Unit tests of a repository"
+              }
+            ]
+          },
+          "descriptor": {
+            "action_id": "com.example.test/run",
+            "category": "system",
+            "description": "Runs the unit tests of a repository.",
+            "risk_level": 5,
+            "reversible": false,
+            "idempotent": true,
+            "required_capabilities": [
+              "test.unit"
+            ],
+            "human_oversight_required": false,
+            "audit_required": true,
+            "explainability_required": false
+          },
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "risk-level"
+          ],
+          "details": {
+            "risk_level_exceeded": true,
+            "max_risk_level": 3,
+            "action_risk_level": 5
+          },
+          "resolution": null,
+          "problems": [
+            "oversight_decision denied: no approval of this request was denied (Actions §3.4)",
+            "the risk level of the action exceeds the limit of the capability: risk_level_exceeded, max_risk_level and action_risk_level are required (Identity §7.7)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "INV-518",
+      "description": "INVALID (runtime) — State §3.1.3; Identity §7.7; Core §11.2: a forbidden error for a DELETE by an agent that is not the owner whose details carry the risk-level diagnostic. The cause requires no member, and a diagnostic that is present has to state what occurred. The state service had resolved the request before it refused the DELETE, and the error carries that resolution: the diagnostic is its only defect.",
+      "category": "state",
+      "valid": false,
+      "message": {
+        "v": "2.0",
+        "id": "a1650000-0000-4000-9000-000000000518",
+        "ts": "2026-12-29T10:00:00.000Z",
+        "from": "agent:arsialabs.demo.state-server",
+        "to": "agent:acme.data-agent",
+        "intent": "error",
+        "correlation_id": "a1650000-0000-4000-8000-000000000518",
+        "root_request_id": "a1650000-0000-4000-8000-000000000518",
+        "payload": {
+          "type": "arsiaprotocol.state/delete",
+          "error": {
+            "code": "forbidden",
+            "description": "Only the owner of the entry can delete it",
+            "details": {
+              "risk_level_exceeded": true,
+              "max_risk_level": 3,
+              "action_risk_level": 5
+            }
+          },
+          "obligation_resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          }
+        },
+        "security": {
+          "alg": "EdDSA",
+          "kid": "agent:arsialabs.demo.state-server#key1",
+          "sig": "cgfS67qVrfVb1IdCc1L8_3Q0_s981mJDirzpzOSnrre1McCCefecDzMRMx1bFlKblJT3hF128gfSDQZyQ_HgCA"
+        }
+      },
+      "expected_error": "risk_level_exceeded: the risk level of the action exceeds no limit of a capability of the message (Identity §7.7)",
+      "skip_schema": true,
+      "skip_reason": "Runtime constraint — the details of a forbidden error against the operation that it refuses: the cause of the refusal, and each member against the message, the scope of the token, the decision, the deadline, the descriptor and the policy (Core §11.2, §6.4; Actions §3.4; Identity §7.7; State §3.1.3). The schema accepts this envelope",
+      "test_metadata": {
+        "scenario": "forbidden_details",
+        "input": {
+          "request": {
+            "id": "a1650000-0000-4000-8000-000000000518",
+            "from": "agent:acme.data-agent",
+            "to": "agent:arsialabs.demo.state-server",
+            "capabilities": [
+              "arsiaprotocol.state.write"
+            ],
+            "payload": {
+              "type": "arsiaprotocol.state/delete",
+              "args": {
+                "key": "agent:acme.billing/agent/profile"
+              }
+            }
+          },
+          "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+          "entry": {
+            "key": "agent:acme.billing/agent/profile",
+            "owner": "agent:acme.billing"
+          },
+          "at": "2026-12-29T10:00:00.000Z"
+        },
+        "expect": {
+          "answer": "forbidden",
+          "causes": [
+            "rule"
+          ],
+          "details": {},
+          "resolution": {
+            "outcome": "accepted",
+            "profile": {
+              "declared": "none",
+              "applied": "none",
+              "source": null
+            },
+            "facts": [],
+            "axes": {
+              "oversight": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "audit": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "explainability": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              },
+              "retention": {
+                "status": "resolved",
+                "declared": {
+                  "present": false
+                },
+                "fill": {
+                  "value": "P90D",
+                  "source": "platform-default"
+                },
+                "requirements": [],
+                "result": {
+                  "duration": "P90D",
+                  "anchor": "2026-12-29T10:00:00.000Z",
+                  "retained_until": "2027-03-29T10:00:00.000Z"
+                },
+                "override": false,
+                "conflict": null
+              },
+              "residency": {
+                "status": "no-value",
+                "declared": {
+                  "present": false
+                },
+                "fill": null,
+                "requirements": [],
+                "result": null,
+                "override": false,
+                "conflict": null
+              }
+            }
+          },
+          "problems": [
+            "risk_level_exceeded: the risk level of the action exceeds no limit of a capability of the message (Identity §7.7)"
+          ]
+        }
+      }
     }
   ]
 }

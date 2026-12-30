@@ -167,13 +167,13 @@
 | CORE-§4.4.6-02 | 4.4.6 | REQUIRED | sdk | structural | payload.error.code (string) is REQUIRED; must be a standard error code from §11.2 | arsia-message | — |
 | CORE-§4.4.6-03 | 4.4.6 | REQUIRED | sdk | structural | payload.error.description (string) is REQUIRED; human-readable error description | arsia-message | — |
 | CORE-§4.4.6-04 | 4.4.6 | MUST_NOT | sdk | behavioural_negative | Error description MUST NOT contain stack traces, DB queries, or credentials | — | — |
-| CORE-§4.4.6-05 | 4.4.6 | MUST | sdk | structural | Forbidden error details MUST include required_capabilities and provided_capabilities arrays | arsia-message | CTV-05 |
+| CORE-§4.4.6-05 | 4.4.6 | MUST | sdk | structural | A forbidden error for a capability that the access token does not cover MUST include the required_capabilities and provided_capabilities arrays (§6.4); the details of the other causes of the code are those of §11.2 | arsia-message | CTV-05, ITV-927, INV-507 |
 | CORE-§4.4.6-06 | 4.4.6 | MUST | sdk | structural | not_implemented error details MUST include supported_versions | arsia-message | — |
 | CORE-§4.4.6-07 | 4.4.6 | SHOULD | sdk | structural | rate_limited error details SHOULD include retry_after_seconds | arsia-message | — |
 | CORE-§4.4.6-08 | 4.4.6 | OPTIONAL | sdk | structural | payload.error.details (object, OPTIONAL) provides structured error context | arsia-message | — |
 | CORE-§4.4.7-01 | 4.4.7 | MUST | sdk | structural | Exactly one of args, result, data, or error MUST be present per message | arsia-message | ITV-423 |
 | CORE-§4.4.7-05 | 4.4.7 | MUST | sdk | behavioural_negative | A payload with more than one content field, or with none, MUST be rejected with invalid_request | arsia-message | ITV-423 |
-| CORE-§4.4.8-01 | 4.4.8 | REQUIRED | sdk | structural | obligation_resolution is REQUIRED on pending_approval and on the response or error reporting the outcome of a resolved action, whatever its payload type | arsia-message | INV-65, ITV-631, ITV-754, ITV-755, INV-322, ITV-907, ITV-909, INV-481, INV-483 |
+| CORE-§4.4.8-01 | 4.4.8 | REQUIRED | sdk | structural | obligation_resolution is REQUIRED on pending_approval and on the response or error reporting the outcome of a resolved action, whatever its payload type | arsia-message | INV-65, ITV-631, ITV-754, ITV-755, INV-322, ITV-907, ITV-909, INV-481, INV-483, ITV-930, ITV-931, ITV-929, ITV-933 |
 | CORE-§4.4.8-02 | 4.4.8 | MUST | sdk | behavioural_positive | A message carrying obligation_resolution MUST be signed by the executing agent, whatever its intent | arsia-message | INV-67, ITV-631 |
 | CORE-§4.4.8-03 | 4.4.8 | MUST | sdk | behavioural_negative | Receiver MUST verify the signature before relying on obligation_resolution and MUST treat an unsigned or unverifiable resolution as absent | — | — |
 | CORE-§4.4.8-04 | 4.4.8 | REQUIRED | sdk | behavioural_positive | obligation_resolution is also REQUIRED on the receipt that ends a transfer or a reversal, whether that receipt is the direct response or a subsequent receipt, which is a request; it is the resolution of the request that the receipt answers, computed once when the agent resolves that request and carried whole and unchanged | arsia-message | ITV-895, ITV-896, ITV-897, ITV-898, INV-467, INV-468, INV-469, INV-470 |
@@ -269,7 +269,7 @@
 | CORE-§6.4-03 | 6.4 | MUST | sdk | behavioural_positive | Token iat claim MUST be in the past (with the Core §8.3 tolerance (±300 s default, or the profile's clock_skew_seconds)) | — | ITV-435, ITV-447, ITV-448 |
 | CORE-§6.4-04 | 6.4 | MUST | sdk | behavioural_positive | Token sub claim MUST equal the message from field during enforcement | — | ITV-436 |
 | CORE-§6.4-05 | 6.4 | MUST | sdk | behavioural_positive | Token aud claim MUST equal the message to field (receiving agent's identifier) | — | ITV-437 |
-| CORE-§6.4-06 | 6.4 | MUST | sdk | structural | Capability-denied error MUST include required_capabilities and provided_capabilities in details | arsia-message | — |
+| CORE-§6.4-06 | 6.4 | MUST | sdk | structural | Capability-denied error MUST include in details required_capabilities, all the capabilities of the message, and provided_capabilities, those of the token's scope | arsia-message | ITV-927, INV-507, INV-508, INV-509, INV-510 |
 | CORE-§6.4-07 | 6.4 | MUST | sdk | behavioural_negative | The token's scope MUST conform to the grammar of §6.1 as a whole; a token whose scope does not conform MUST be rejected with error code unauthorized before the value is split | arsia-jwt-claims | INV-266, INV-267, INV-268, INV-269, INV-270, INV-271 |
 | CORE-§6.4-08 | 6.4 | MUST_NOT | sdk | behavioural_negative | White space other than the single space MUST NOT be normalised into separators of the scope | arsia-jwt-claims | INV-267, INV-270 |
 | CORE-§6.5-01 | 6.5 | MUST | sdk | behavioural_positive | A receiving agent MUST maintain an explicit issuer trust configuration recording, for each trusted Authorization Server, at minimum its issuer identifier, key origin, audience policy and allowed algorithms | — | — |
@@ -458,18 +458,29 @@
 | CORE-§11.1-07 | 11.1 | OPTIONAL | sdk | structural | payload.error.details (object) is OPTIONAL; provides structured error context | arsia-message | — |
 | CORE-§11.1-08 | 11.1 | MUST | sdk | behavioural_positive | Error description text MUST be written in English | — | — |
 | CORE-§11.1-09 | 11.1 | MUST_NOT | sdk | behavioural_negative | Error description MUST NOT contain stack traces, DB queries, file paths, or credentials | — | — |
-| CORE-§11.1-10 | 11.1 | MAY | sdk | structural | details.localized_description MAY be carried in every details object, including those whose members are otherwise fixed (§4.3.10.6; State §8.4) | arsia-message | ITV-736, ITV-737, ITV-738, INV-233 |
+| CORE-§11.1-10 | 11.1 | MAY | sdk | structural | details.localized_description MAY be carried in every details object, including those whose members are otherwise fixed (§4.3.10.6; State §8.4) | arsia-message | ITV-736, ITV-737, ITV-738, INV-233, ITV-932 |
 | CORE-§11.1.1-01 | 11.1.1 | MAY | sdk_enabled | interoperability | Transport-level HTTP errors (401, 403) MAY use plain JSON without ARSIA envelope or signing; a refusal of a request without an envelope is always one of them (§6.7) | arsia-message | — |
 | CORE-§11.1.1-02 | 11.1.1 | SHOULD | sdk | behavioural_positive | Transport-level error responses SHOULD include at least a status and reason field | arsia-message | — |
 | CORE-§11.2-01 | 11.2 | MUST | sdk | interoperability | Implementations MUST use the standard error codes for their defined conditions | arsia-message | ITV-73, ITV-74, ITV-75, ITV-79, ITV-83, ITV-84, ITV-148, ITV-149, ITV-150, ITV-151, ITV-152, ITV-153, ITV-154, ITV-155, ITV-156, ITV-157, ITV-158, ITV-159, ITV-160, ITV-14 |
 | CORE-§11.2-02 | 11.2 | MAY | sdk | interoperability | Implementations MAY define custom error codes using reverse domain notation | — | — |
 | CORE-§11.2-03 | 11.2 | MUST_NOT | sdk | behavioural_negative | Implementations MUST NOT redefine the meaning of standard ARSIA error codes | — | — |
-| CORE-§11.2-04 | 11.2 | MUST | sdk | structural | Forbidden (403) error details MUST include required_capabilities and provided_capabilities | arsia-message | — |
+| CORE-§11.2-04 | 11.2 | MUST | sdk | structural | When the access token does not cover every capability that the message lists (§6.4), forbidden (403) error details MUST include required_capabilities and provided_capabilities | arsia-message | ITV-927, INV-507 |
 | CORE-§11.2-05 | 11.2 | MUST | sdk | structural | not_implemented (501) error details MUST include supported_versions with min and max | arsia-message | ITV-15, ITV-155 |
 | CORE-§11.2-06 | 11.2 | SHOULD | sdk | structural | not_implemented caused by unsupported payload type SHOULD include unsupported_type in details | arsia-message | ITV-155 |
 | CORE-§11.2-07 | 11.2 | SHOULD | sdk | structural | rate_limited (429) error details SHOULD include retry_after_seconds, limit, remaining, and reset_at | arsia-message | ITV-83, ITV-153, ITV-534 |
 | CORE-§11.2-08 | 11.2 | SHOULD | sdk | structural | payload_too_large (413) error details SHOULD include max_message_bytes and actual_bytes | arsia-message | ITV-84, ITV-152, ITV-535 |
 | CORE-§11.2-09 | 11.2 | MUST | sdk | structural | service_unavailable from data residency violation MUST include data_residency_violation and required_zone | arsia-message | ITV-156 |
+| CORE-§11.2-10 | 11.2 | REQUIRED | sdk | structural | The details object of a forbidden error is REQUIRED, whatever the cause of the refusal | arsia-message | ITV-929, INV-497 |
+| CORE-§11.2-11 | 11.2 | MUST | sdk | behavioural_positive | For a prior approval that was denied (Actions §3.4, Path 2), forbidden error details MUST include oversight_decision with the value denied, approver_id, and reason, which is a string or null | arsia-message | ITV-930, INV-514, INV-515 |
+| CORE-§11.2-12 | 11.2 | MUST | sdk | behavioural_positive | For an approval deadline that expired (Actions §3.4, Path 3), forbidden error details MUST include oversight_decision with the value expired, and deadline | arsia-message | ITV-931, INV-516 |
+| CORE-§11.2-13 | 11.2 | MUST | sdk | behavioural_positive | For a risk level of the action that exceeds the limit of the capability (Identity §7.7), forbidden error details MUST include risk_level_exceeded with the value true, max_risk_level and action_risk_level | arsia-message | ITV-928, ITV-932, INV-517 |
+| CORE-§11.2-14 | 11.2 | MUST | sdk | behavioural_positive | For another rule that requires the code, forbidden error details MUST include the members that the section that determines the refusal requires; an empty object is sufficient only when that rule requires no member | arsia-message | ITV-929, ITV-933, INV-507 |
+| CORE-§11.2-15 | 11.2 | OPTIONAL | sdk | behavioural_positive | The two capability arrays are OPTIONAL in a forbidden error whose cause is not a capability that the access token does not cover; their presence does not show that a capability was missing | arsia-message | ITV-930, ITV-931, ITV-932, ITV-933 |
+| CORE-§11.2-16 | 11.2 | MUST | sdk | structural | The two capability arrays MUST be present together in a forbidden error, also beside the diagnostic of another cause | arsia-message | INV-498, INV-499, INV-501 |
+| CORE-§11.2-17 | 11.2 | MUST | sdk | behavioural_positive | Whenever the arrays are present, required_capabilities MUST list every capability of the message's capabilities field and provided_capabilities the entries of the scope of the token that was presented, as they are in the token: a wildcard entry is listed as that entry and is not expanded into the capabilities that it satisfies | arsia-message | ITV-927, ITV-933, INV-508, INV-509, INV-510 |
+| CORE-§11.2-18 | 11.2 | MUST | sdk | behavioural_negative | oversight_decision is present in a forbidden error only for an approval that was denied or that expired: it has no value other than denied and expired, and the other members MUST be those of that decision or of that deadline | arsia-message | INV-500, INV-514, INV-516, INV-517 |
+| CORE-§11.2-19 | 11.2 | MUST | sdk | behavioural_negative | When one of risk_level_exceeded, max_risk_level and action_risk_level is present in a forbidden error, the three MUST be: risk_level_exceeded true, the two levels integers from 0 to 10, the limit that was applied and the risk level of the action, and action_risk_level greater than max_risk_level | arsia-message | INV-502, INV-503, INV-504, INV-505, INV-506, INV-511, INV-512, INV-513, INV-518 |
+| CORE-§11.2-20 | 11.2 | MAY | sdk | behavioural_positive | The two capability arrays MAY accompany the complete diagnostic of another cause: the groups of members of a forbidden error do not exclude one another | arsia-message | ITV-930, ITV-931, ITV-932 |
 | CORE-§11.3-01 | 11.3 | MUST_NOT | sdk_enabled | behavioural_negative | Agents MUST NOT retry non-retryable errors (4xx except 429) without modifying the request. Exception: HTTP 409 with a valid and verified conflict envelope that answers the request, and with a valid Retry-After, for an idempotent request in progress, retried after the delay, which counts from the reception of the response, while the request is admissible | — | ITV-766, INV-327, INV-336, INV-337 |
 | CORE-§11.3-02 | 11.3 | MUST_NOT | sdk_enabled | behavioural_negative | Agent MUST NOT retry immediately after receiving a rate_limited (429) error | — | — |
 | CORE-§11.3-03 | 11.3 | MUST | sdk_enabled | behavioural_positive | Agent MUST honour the Retry-After header before retrying a rate_limited error | — | — |
@@ -504,10 +515,10 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 490 |
-| Schema ≠ — | 200 |
-| Vector ≠ — | 221 |
-| Both ≠ — | 105 |
+| Total requirements | 501 |
+| Schema ≠ — | 211 |
+| Vector ≠ — | 234 |
+| Both ≠ — | 118 |
 | Both = — (gaps) | 174 |
 
 ### Per-section breakdown
@@ -519,12 +530,12 @@ Generated: 2026-07-22
 | 3 | 12 | 7 | 3 | 3 | 5 |
 | 4 | 154 | 88 | 95 | 55 | 26 |
 | 5 | 47 | 11 | 34 | 8 | 10 |
-| 6 | 79 | 29 | 40 | 14 | 24 |
+| 6 | 79 | 29 | 41 | 15 | 24 |
 | 7 | 46 | 25 | 10 | 7 | 18 |
 | 8 | 53 | 9 | 19 | 7 | 32 |
 | 9 | 21 | 4 | 1 | 1 | 17 |
 | 10 | 20 | 2 | 3 | 0 | 15 |
-| 11 | 33 | 16 | 9 | 7 | 15 |
+| 11 | 44 | 27 | 21 | 19 | 15 |
 | 12 | 5 | 1 | 0 | 0 | 4 |
 | 13 | 4 | 1 | 0 | 0 | 3 |
 | 14 | 2 | 0 | 2 | 0 | 0 |
@@ -568,3 +579,4 @@ Generated: 2026-07-22
 | the resolution with what ends an operation: REQUIRED also on the receipt that ends a transfer or a reversal, in either delivery; the requirement follows what a message does, not its payload type; computed once and never again; a request evaluated once against the retention floors; a subsequent receipt as the outcome over WebSocket | §4.3.10.5, §4.3.10.7, §4.4.8, §8.4 | message (description) | ITV-895..909, INV-467..483 |
 | a request that the resolution rejects is not executed by the agent that submits transfers or holds an escrow, and its one record is that of the rejection; an error is read as an error whatever its payload type | §4.3.10.6, §11.1 | — | ITV-916, ITV-918, ITV-919, ITV-922, INV-488, INV-491 |
 | a subsequent receipt is a new request: it has neither correlation_id nor root_request_id, and the rules for replies do not put the id of its request into its envelope | §4.2.1, §4.2.4 | — | INV-494, INV-495, INV-496 |
+| the details of a forbidden error by the cause of the refusal: the two arrays for a capability that the token does not cover and optional otherwise, always both and as the message and the token have them; the members of a denial, of an expiry and of a risk level above the limit; an empty object only for a rule that requires no member; three conditions that the message alone decides | §4.4.6, §11.2 | message | ITV-927..933, INV-497..518 |

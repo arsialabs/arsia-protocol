@@ -698,7 +698,7 @@ defined in ARSIA-Core.md §11.2:
 |-----------------------|-------------|------------------------------------------|
 | `invalid_request`     | 400         | Malformed or invalid message envelope.   |
 | `unauthorized`        | 401         | Invalid token or failed signature.       |
-| `forbidden`           | 403         | Insufficient capabilities.               |
+| `forbidden`           | 403         | A required capability is missing, or another rule requires this code (ARSIA-Core.md §11.2). |
 | `not_found`           | 404         | Target agent or resource not found.      |
 | `conflict`            | 409         | Idempotency key collision or state conflict. |
 | `payload_too_large`   | 413         | Message exceeds size limit.              |

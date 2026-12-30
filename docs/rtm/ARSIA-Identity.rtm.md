@@ -260,8 +260,8 @@
 | IDENT-§7.7-04 | 7.7 | MUST | sdk | behavioural_negative | Router MUST reject with error unauthorized when the token is invalid, expired, or revoked | — | ITV-485 |
 | IDENT-§7.7-05 | 7.7 | MUST | sdk | behavioural_positive | Router MUST verify that requested message capabilities are a subset of the token scope | arsia-jwt-claims | — |
 | IDENT-§7.7-06 | 7.7 | MUST | sdk | behavioural_negative | Router MUST reject with error forbidden when message requests out-of-scope capabilities | — | ITV-486 |
-| IDENT-§7.7-06a | 7.7 | MUST | sdk | behavioural_positive | Router MUST verify that the invoked action's risk_level does not exceed the capability's max_risk_level constraint | arsia-capability-policy | — |
-| IDENT-§7.7-06b | 7.7 | MUST | sdk | behavioural_negative | Router MUST reject with error forbidden and details.risk_level_exceeded when action risk_level exceeds max_risk_level | — | — |
+| IDENT-§7.7-06a | 7.7 | MUST | sdk | behavioural_positive | Router MUST verify that the invoked action's risk_level does not exceed the capability's max_risk_level constraint | arsia-capability-policy | ITV-928, INV-511, INV-512 |
+| IDENT-§7.7-06b | 7.7 | MUST | sdk | behavioural_negative | Router MUST reject with error forbidden and the details risk_level_exceeded true, max_risk_level and action_risk_level when the action risk_level exceeds the max_risk_level of the capability | arsia-message | ITV-928, ITV-932, INV-502, INV-503, INV-504, INV-505, INV-506, INV-513, INV-517 |
 | IDENT-§7.7-09 | 7.7 | SHOULD | sdk_enabled | interoperability | External agents SHOULD use DPoP-bound tokens when presenting tokens to the infrastructure router | arsia-dpop-proof | — |
 | IDENT-§7.7-10 | 7.7 | MUST | sdk_enabled | behavioural_positive | The router verifies proofs as §3.3 requires: for a DPoP-bound token the verification is mandatory | — | — |
 | IDENT-§7.7-11 | 7.7 | MAY | sdk | informational | External agent MAY re-initiate onboarding to obtain a new token before expiry | — | — |
@@ -288,7 +288,7 @@
 | IDENT-§8.2-02 | 8.2 | MUST | sdk | structural | CapabilityRule MUST specify an exact capability string, no wildcards | arsia-capability-policy | ITV-11 |
 | IDENT-§8.2-03 | 8.2 | REQUIRED | sdk | structural | CapabilityRule status field (string: allowed, oversight_required, or prohibited) is REQUIRED | arsia-capability-policy | — |
 | IDENT-§8.2-04 | 8.2 | OPTIONAL | sdk | structural | CapabilityRule max_risk_level field (integer 0–10) is OPTIONAL | arsia-capability-policy | — |
-| IDENT-§8.2-05 | 8.2 | MUST | sdk | behavioural_negative | Invocation MUST be treated as prohibited when action risk level exceeds max_risk_level | arsia-capability-policy | — |
+| IDENT-§8.2-05 | 8.2 | MUST | sdk | behavioural_negative | Invocation MUST be treated as prohibited when action risk level exceeds max_risk_level | arsia-capability-policy | ITV-928, INV-511, INV-512 |
 | IDENT-§8.2-06 | 8.2 | OPTIONAL | sdk | structural | CapabilityRule conditions field (string, human-readable) is OPTIONAL and not machine-enforced | arsia-capability-policy | — |
 | IDENT-§8.3-01 | 8.3 | MUST | sdk | procedural | Gateway MUST evaluate CapabilityPolicy against the agent's declared capabilities using the evaluation procedure defined in §8.3; output includes max_risk_level constraints per capability | arsia-capability-policy, arsia-capability-descriptor | — |
 | IDENT-§8.3-02 | 8.3 | SHOULD | sdk | behavioural_negative | Gateway SHOULD deny with no_permitted_capabilities when effective capabilities is empty | arsia-onboarding-decision | — |
@@ -326,10 +326,10 @@ Generated: 2026-07-22
 | Metric | Count |
 |--------|------:|
 | Total requirements | 313 |
-| Schema ≠ — | 134 |
-| Vector ≠ — | 126 |
-| Both ≠ — | 62 |
-| Both = — (gaps) | 115 |
+| Schema ≠ — | 135 |
+| Vector ≠ — | 129 |
+| Both ≠ — | 65 |
+| Both = — (gaps) | 114 |
 
 ### Per-section breakdown
 
@@ -341,8 +341,8 @@ Generated: 2026-07-22
 | 4 | 9 | 4 | 2 | 2 | 5 |
 | 5 | 2 | 0 | 1 | 0 | 1 |
 | 6 | 51 | 8 | 21 | 5 | 27 |
-| 7 | 100 | 55 | 53 | 28 | 20 |
-| 8 | 17 | 13 | 4 | 3 | 3 |
+| 7 | 100 | 56 | 55 | 30 | 19 |
+| 8 | 17 | 13 | 5 | 4 | 3 |
 | 9 | 23 | 16 | 5 | 3 | 5 |
 | 10 | 1 | 0 | 0 | 0 | 1 |
 
@@ -364,3 +364,4 @@ Generated: 2026-07-22
 | key-revocation event payload (revoked_kid, effective_at) and its authentication: signing key of from, published, distinct from revoked_kid; immediate invalidation, effective_at never delays it | §2.5 | key-revocation | ITV-699..702, INV-145..151 |
 | connections to the external agent confined to the origin and addresses permitted, in every phase; an origin already established is not replaced | §7.1.4, §7.2 | — | ITV-763, ITV-764, INV-306..311, INV-338 |
 | the method of a DPoP proof is that of the request; probe tokens for CHECK-01, CHECK-04 and Phase 4 | §3.3, §7.3, §7.5, §7.7 | arsia-dpop-proof htm | ITV-34, ITV-776, ITV-780, ITV-784, ITV-788, ITV-789, ITV-794..797, INV-339..346, INV-358, INV-359, INV-364, INV-366..370 |
+| the details of a risk level above the limit of the capability have a definition, and the refusal is executed: a level equal to the limit is within it | §7.7, §8.2 | message | ITV-928, ITV-932, INV-502..506, INV-511..513, INV-517 |
