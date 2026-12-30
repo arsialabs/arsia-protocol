@@ -162,9 +162,9 @@
 | STATE-§3.1.2-30 | 3.1.2 | MUST | sdk | behavioural_negative | An update that fails the retention compatibility rules MUST be rejected before any write with invalid_request and the details of §8.4; value, version and preserved retention are unchanged | arsia-message | ITV-720, ITV-721, ITV-722 |
 | STATE-§3.1.2-31 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | The implementation MUST NOT extend, shorten or re-anchor the preserved retention to accept an update | — | ITV-721, ITV-723 |
 | STATE-§3.1.2-32 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | The implementation MUST NOT ignore the retention value or the floor of an update that is incompatible with the preserved retention | — | ITV-720, ITV-721 |
-| STATE-§3.1.3-01 | 3.1.3 | MUST | sdk | behavioural_positive | The requesting agent MUST be the owning agent of the entry. | — | STV-03, ITV-173 |
+| STATE-§3.1.3-01 | 3.1.3 | MUST | sdk | behavioural_positive | The requesting agent MUST be the owning agent of the entry. | — | STV-03, ITV-173, ITV-929 |
 | STATE-§3.1.3-02 | 3.1.3 | MUST_NOT | sdk | behavioural_negative | Grantees with read_write access MUST NOT DELETE entries; DELETE is owner-only | — | STV-03 |
-| STATE-§3.1.3-03 | 3.1.3 | MUST | sdk | behavioural_positive | DELETE by a non-owner MUST return error code "forbidden" | arsia-message | — |
+| STATE-§3.1.3-03 | 3.1.3 | MUST | sdk | behavioural_positive | DELETE by a non-owner MUST return error code "forbidden" | arsia-message | ITV-929, ITV-933, INV-518 |
 | STATE-§3.1.3-04 | 3.1.3 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD distinguish logical deletion (hidden) from physical removal eligibility | — | ITV-222 |
 | STATE-§3.1.3-05 | 3.1.3 | MUST_NOT | sdk | behavioural_negative | Logically deleted entry data MUST NOT be physically removed until retention expires | — | ITV-222 |
 | STATE-§3.1.3-06 | 3.1.3 | MAY | sdk_enabled | behavioural_positive | Past-retention deleted entries MAY be physically removed immediately | — | — |
@@ -501,8 +501,8 @@ Generated: 2026-07-22
 |--------|------:|
 | Total requirements | 487 |
 | Schema ≠ — | 201 |
-| Vector ≠ — | 284 |
-| Both ≠ — | 150 |
+| Vector ≠ — | 285 |
+| Both ≠ — | 151 |
 | Both = — (gaps) | 152 |
 
 ### Per-section breakdown
@@ -511,7 +511,7 @@ Generated: 2026-07-22
 |---|-------|-----------|-----------|---------|---------|
 | 1 | 38 | 7 | 17 | 4 | 18 |
 | 2 | 83 | 33 | 48 | 23 | 25 |
-| 3 | 114 | 56 | 93 | 49 | 14 |
+| 3 | 114 | 56 | 94 | 50 | 14 |
 | 4 | 36 | 5 | 8 | 1 | 24 |
 | 5 | 34 | 9 | 14 | 8 | 19 |
 | 6 | 19 | 14 | 8 | 8 | 5 |
@@ -548,3 +548,4 @@ Generated: 2026-07-22
 | plaintext_hash REQUIRED of the asset_transfer records of an encrypted request or reversal, from the adoption of Assets §6.1.5 and with its exception, and what matching values show; the adoption apart from the migration; the payloads of that section not returned by the audit endpoint nor granted by its capabilities | §7.1, §7.4 | audit-record (description) | ITV-874, ITV-875, INV-443 |
 | plaintext_hash REQUIRED also of the records of an encrypted message in which an executing agent gives an explanation, for the agents that implement Actions §5.3; the payloads of that section not returned by the audit endpoint nor granted by its capabilities; which response a profile requires an explanation of when an action is acknowledged before it ends | §6.2, §6.5, §7.1, §7.4 | audit-record (description) | ITV-890, ITV-893, INV-453 |
 | a record written for a request after it was resolved: the resolution of the acceptance for its own anchor, not evaluated again, retained until each floor counted from that anchor | §7.1 | — | ITV-901..903, INV-472 |
+| a DELETE by an agent that is not the owner, with the capability that the operation requires, is refused with forbidden and details that require no member | §3.1.3 | — | ITV-929, ITV-933, INV-518 |

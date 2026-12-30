@@ -221,12 +221,12 @@
 | ACT-§3.4-15 | 3.4 | MUST_NOT | sdk | behavioural_negative | Executing agent MUST NOT execute the action when approval_decision decision is "denied" | — | ITV-322 |
 | ACT-§3.4-16 | 3.4 | MUST | sdk | procedural | Executing agent MUST send a forbidden error to the original requester when action is denied | arsia-message | ITV-323 |
 | ACT-§3.4-17 | 3.4 | MUST | sdk | behavioural_positive | Denied-action error code MUST be "forbidden" per ARSIA-Core.md §11.2 | arsia-message | ITV-323 |
-| ACT-§3.4-18 | 3.4 | MUST | sdk | structural | Denied-action error details MUST include oversight_decision: "denied" to distinguish from standard auth failure | arsia-message | ITV-323, ITV-324 |
+| ACT-§3.4-18 | 3.4 | MUST | sdk | structural | Denied-action error details MUST include oversight_decision: "denied" to distinguish from standard auth failure | arsia-message | ITV-323, ITV-324, ITV-930, INV-515 |
 | ACT-§3.4-19 | 3.4 | MUST | sdk | procedural | Executing agent MUST log the oversight denial in the audit trail | arsia-audit-record | — |
 | ACT-§3.4-20 | 3.4 | MUST_NOT | sdk | behavioural_negative | Executing agent MUST NOT execute the action when approval_deadline expires without a valid decision | — | ITV-325 |
 | ACT-§3.4-21 | 3.4 | MUST | sdk | procedural | Executing agent MUST send a forbidden error to the original requester when approval deadline expires | arsia-message | ITV-325, ITV-326 |
 | ACT-§3.4-22 | 3.4 | MUST | sdk | behavioural_positive | Expired-action error code MUST be "forbidden" | arsia-message | ITV-326 |
-| ACT-§3.4-23 | 3.4 | MUST | sdk | structural | Expired-action error details MUST include oversight_decision: "expired" and the exceeded deadline | arsia-message | ITV-326, ITV-327 |
+| ACT-§3.4-23 | 3.4 | MUST | sdk | structural | Expired-action error details MUST include oversight_decision: "expired" and the exceeded deadline | arsia-message | ITV-326, ITV-327, ITV-931, INV-516 |
 | ACT-§3.4-24 | 3.4 | MUST | sdk | procedural | Executing agent MUST log the approval expiry in the audit trail | arsia-audit-record | ITV-94 |
 | ACT-§3.4-25 | 3.4 | MUST_NOT | sdk | behavioural_negative | Executing agent MUST NOT execute an action if approval_decision arrives after the approval_deadline | — | ITV-328, INV-126 |
 | ACT-§3.4-26 | 3.4 | SHOULD | sdk | behavioural_positive | Executing agent SHOULD respond to a late approver with the code the verification determines: invalid_request with deadline_exceeded: true when no earlier step failed | arsia-message | ITV-328 |
@@ -375,8 +375,8 @@
 | ACT-§6-05 | 6 | MUST | sdk | behavioural_positive | pending_approval args MUST include action_id, original_request_id, approval_deadline, approver_capability, context, and risk_level | arsia-message | — |
 | ACT-§6-06 | 6 | MUST | sdk | behavioural_positive | pending_approval correlation_id MUST equal the original request message id | arsia-message | — |
 | ACT-§6-07 | 6 | MUST | sdk | behavioural_positive | pending_approval expires_at envelope field MUST equal the approval_deadline value | — | ITV-339 |
-| ACT-§6-08 | 6 | MUST | sdk | behavioural_positive | Denied-action error details MUST include oversight_decision, approver_id, and denial reason | arsia-message | ITV-323, ITV-324, ITV-340 |
-| ACT-§6-09 | 6 | MUST | sdk | behavioural_positive | Expired-action error details MUST include oversight_decision: "expired" and the exceeded deadline | arsia-message | ITV-326, ITV-327, ITV-341 |
+| ACT-§6-08 | 6 | MUST | sdk | behavioural_positive | Denied-action error details MUST include oversight_decision, approver_id, and denial reason | arsia-message | ITV-323, ITV-324, ITV-340, ITV-930, INV-514, INV-515 |
+| ACT-§6-09 | 6 | MUST | sdk | behavioural_positive | Expired-action error details MUST include oversight_decision: "expired" and the exceeded deadline | arsia-message | ITV-326, ITV-327, ITV-341, ITV-931, INV-516 |
 
 ## Coverage Gaps
 
@@ -423,3 +423,4 @@ Generated: 2026-07-22
 | the terminal result of an action without the resolution is not taken as one, whatever its payload type, a receipt that ends a transfer apart; an operation that ends with a subsequent receipt; what an echo returns | §1.4, §3.4, §3.7, §3.9.2, §4.3 | — | ITV-906, INV-322, INV-481, INV-483 |
 | the record of the outcome of an execution that ends with a subsequent receipt, which is a request: the asset_transfer record of its stage, once | §3.4, §3.5, §3.7 | — | — |
 | the binding of a retrieved envelope by its form, and the chain of correlation identifiers as that of a cycle that ends with a final response or error | §3.4, §3.5, §4.3 | — | INV-494, INV-495, INV-496 |
+| the details of a denied and of an expired approval are executed against the decision and the deadline, also with the two arrays beside them | §3.4, §6 | — | ITV-930, ITV-931, INV-514..516 |

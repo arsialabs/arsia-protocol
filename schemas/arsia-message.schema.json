@@ -27,7 +27,7 @@
     },
     "error-details-forbidden": {
       "type": "object",
-      "description": "Error details for forbidden — Core §6.4, §11.2",
+      "description": "The capability arrays in the details of a forbidden error — Core §6.4, §11.2. REQUIRED when the access token does not cover every capability that the message lists; OPTIONAL for another cause of the code, and then also both. Either array requires the other. The schema does not compare them with the message and the token: that they list every capability of the message and the entries of the scope of the token presented, a wildcard entry as it is, is a runtime condition.",
       "required": [
         "required_capabilities",
         "provided_capabilities"
@@ -45,7 +45,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Capabilities present in the token's scope"
+          "description": "The entries of the scope of the token that was presented, as they are in the token"
         }
       }
     },
@@ -407,6 +407,33 @@
               "description": "The approval_deadline timestamp that was exceeded"
             }
           ]
+        }
+      }
+    },
+    "error-details-risk-level-exceeded": {
+      "type": "object",
+      "description": "Error details for forbidden caused by a risk level above the limit of the capability — Identity §7.7, §8.2; Core §11.2. The three members are present together. The schema does not compare the two levels, nor the levels with the action and the policy: that action_risk_level is greater than max_risk_level, and that they are the risk_level of the ActionDescriptor and the max_risk_level of the CapabilityRule applied, are runtime conditions.",
+      "required": [
+        "risk_level_exceeded",
+        "max_risk_level",
+        "action_risk_level"
+      ],
+      "properties": {
+        "risk_level_exceeded": {
+          "type": "boolean",
+          "const": true
+        },
+        "max_risk_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "The max_risk_level of the capability in the CapabilityPolicy applied (Identity §8.2)"
+        },
+        "action_risk_level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "The risk_level of the invoked action, from its ActionDescriptor (Actions §2.1)"
         }
       }
     },
@@ -1453,7 +1480,19 @@
                   "then": {
                     "required": [
                       "details"
-                    ]
+                    ],
+                    "properties": {
+                      "details": {
+                        "properties": {
+                          "oversight_decision": {
+                            "enum": [
+                              "denied",
+                              "expired"
+                            ]
+                          }
+                        }
+                      }
+                    }
                   }
                 },
                 {
@@ -1463,8 +1502,17 @@
                         "const": "forbidden"
                       },
                       "details": {
-                        "required": [
-                          "required_capabilities"
+                        "anyOf": [
+                          {
+                            "required": [
+                              "required_capabilities"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "provided_capabilities"
+                            ]
+                          }
                         ]
                       }
                     },
@@ -2060,6 +2108,45 @@
                     "properties": {
                       "details": {
                         "$ref": "#/$defs/error-details-payload-too-large"
+                      }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "code": {
+                        "const": "forbidden"
+                      },
+                      "details": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "risk_level_exceeded"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "max_risk_level"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "action_risk_level"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "details"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "details": {
+                        "$ref": "#/$defs/error-details-risk-level-exceeded"
                       }
                     }
                   }

@@ -1152,7 +1152,70 @@ requirements without any change in the shape of its messages.
   INV-305, INV-330, INV-442).
 - **Conformance.** ASSETS-01, ASSETS-03, ASSETS-04, ASSETS-05 and ASSETS-09 state these points.
 
-## 25. What did NOT change
+## 25. Details of a `forbidden` error, by the cause of the refusal (stricter validation)
+
+The wire version stays `2.0`. No error code, HTTP status or member is added or removed. What changes
+is which members `payload.error.details` has to carry in a `forbidden` error, and some forms that the
+message schema accepted and now refuses.
+
+- **What changes (Core §4.4.6, §11.2).** Core required the `required_capabilities` and
+  `provided_capabilities` arrays of every `forbidden` error. That is the rule of Core §6.4, for a
+  capability that the access token does not cover. Actions §3.4 requires the same code with the
+  members of a denied or of an expired approval, Identity §7.7 with those of a risk level above the
+  limit of the capability, and other sections with none: State §3.1.3 for a DELETE by an agent that
+  is not the owner, Assets §4.1, §4.2.3 and §4.2.4 for the role of the sender in an escrow. A
+  sender that provided the details required for another cause but omitted the capability arrays
+  did not meet Core as it was written.
+- **The details by cause.** `details` is REQUIRED in every `forbidden` error:
+
+  | Cause | Members that `details` must include |
+  |-------|-------------------------------------|
+  | The token does not cover every capability that the message lists (Core §6.4) | `required_capabilities` and `provided_capabilities` |
+  | A prior approval was denied (Actions §3.4, Path 2) | `oversight_decision` `"denied"`, `approver_id`, `reason` (a string or `null`) |
+  | The approval deadline expired (Actions §3.4, Path 3) | `oversight_decision` `"expired"`, `deadline` |
+  | The risk level of the action exceeds the limit of the capability (Identity §7.7) | `risk_level_exceeded` `true`, `max_risk_level`, `action_risk_level` |
+  | Another rule that requires the code | Those that its section requires. When it requires none, an empty object is sufficient |
+
+- **If you send these errors.** Send the two arrays whenever the token does not cover a capability
+  of the message; an empty object does not answer that case. For another cause the arrays are
+  optional. Whenever you send them, send both: `required_capabilities` lists every capability of
+  the message, also those that the token covers, and `provided_capabilities` lists the entries of
+  the scope as they are in the token. Do not expand a wildcard entry into the capabilities that it
+  satisfies. Send a diagnostic only for what occurred, with the values of the decision, of the
+  deadline, of the limit that you applied and of the action. A level that equals the limit is
+  within it, and the request is not refused for it.
+- **If you read them.** The code alone does not identify the cause. The capability arrays may
+  accompany another diagnostic. Use the diagnostic and the context of the operation to determine
+  the cause. If neither establishes it, leave the cause undetermined.
+- **Stricter schema.** In a `forbidden` error the message schema now refuses forms that it
+  accepted: `provided_capabilities` without `required_capabilities`, so that either capability
+  array now requires the other; an `oversight_decision` that is neither
+  `"denied"` nor `"expired"`; and a risk-level diagnostic that lacks one of its three members,
+  whose `risk_level_exceeded` is not `true`, or whose levels are not integers from 0 to 10. A
+  message with one of these forms validated before and does not validate now. The definition
+  `error-details-risk-level-exceeded` is new. The conditions apply to the code `forbidden` alone.
+- **What the schema does not decide.** Which cause occurred, and whether each member states the
+  message, the token, the decision, the deadline, the descriptor and the policy, depends on the
+  operation. An envelope that the schema accepts is not, for that, the error that the operation
+  requires.
+- **Transport.** These are requirements of `payload.error.details` in an ARSIA error envelope. A
+  refusal of a request without an envelope is a transport-level response (Core §6.7, §11.1.1) and
+  is not under them. An `error` that is the terminal envelope of an asynchronous operation is
+  still returned with HTTP 200.
+- **Corpus.** 29 vectors are added and no earlier vector changes: 7 valid errors, one for each
+  cause and for the arrays beside each diagnostic (ITV-927 to ITV-933); 10 forms that the schema
+  refuses (INV-497 to INV-506); and 12 envelopes that the schema accepts and that their operation
+  does not admit (INV-507 to INV-518), in the `forbidden_details` scenario. The valid errors of a
+  denial, of an expiry and of a DELETE that the state service refused carry the resolution of their
+  request, as Core §4.4.8 requires of the error that ends a request that the agent had resolved. Of
+  the earlier errors with the two arrays, 17 are accepted by the exact 2.0 schema and illustrate
+  the structure alone: in six the provided capabilities satisfy every required one, in eight the
+  provided array is not empty and does not cover them, and in three it is empty (ITV-282, ITV-311,
+  ITV-388), which no valid token gives. Two more carry the arrays in a message of the 2.1 minor —
+  ITV-675, valid under the compatibility procedure, and INV-80, invalid —, and are examples of the
+  version rule (Core §4.1.1).
+
+## 26. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary

@@ -1873,10 +1873,11 @@ contain additional fields depending on the message intent.
 
   - **`details`** (object, OPTIONAL): A structured object containing additional
     context about the error. The content of `details` varies by error code. For
-    example, a `forbidden` error MUST include `required_capabilities` and
-    `provided_capabilities` arrays (§6.4). A `not_implemented` error MUST include
-    `supported_versions` (§7.4). A `rate_limited` error SHOULD include
-    `retry_after_seconds`.
+    example, a `forbidden` error for a capability that the access token does not cover
+    MUST include `required_capabilities` and `provided_capabilities` arrays (§6.4);
+    §11.2 states the details of the other causes of that code. A `not_implemented`
+    error MUST include `supported_versions` (§7.4). A `rate_limited` error SHOULD
+    include `retry_after_seconds`.
 
 #### 4.4.7 Mutual Exclusivity of Content Fields
 
@@ -4152,7 +4153,7 @@ application-specific error codes using the reverse domain notation (e.g.,
 |-----------------------|-------------|---------------------------------------------|-----------|
 | `invalid_request`     | 400         | The message envelope is malformed, missing required fields, or contains values that violate the constraints defined in §4. | No |
 | `unauthorized`        | 401         | The access token is missing, expired, malformed, or the digital signature verification failed. | No |
-| `forbidden`           | 403         | The access token is valid but does not include sufficient capabilities for the requested action. | No |
+| `forbidden`           | 403         | The authenticated sender lacks a required capability, or another protocol rule requires refusal with this code. The required error details depend on the cause. | No |
 | `not_found`           | 404         | The target agent or the requested resource does not exist. | No |
 | `conflict`            | 409         | The idempotency key collides with an in-progress request, or a state conflict prevents processing. | No † |
 | `payload_too_large`   | 413         | The message exceeds the recipient's `max_message_bytes` limit (§4.5). | No |
@@ -4179,7 +4180,18 @@ identity verification flows of ARSIA-Identity.md §6.4; they follow the standard
 
 The following error codes have specific requirements for the `details` object:
 
-**`forbidden`:** The `details` object MUST include:
+**`forbidden`:** The `details` object is REQUIRED. The members that it MUST include
+depend on the cause of the refusal:
+
+| Cause of the refusal | Members that `details` MUST include |
+|----------------------|-------------------------------------|
+| The access token does not cover every capability that the message lists (§6.4) | `required_capabilities` and `provided_capabilities` |
+| A prior approval was denied (ARSIA-Actions.md §3.4, Path 2) | `oversight_decision` with the value `"denied"`, `approver_id`, and `reason`, which is a string or `null` |
+| The approval deadline expired (ARSIA-Actions.md §3.4, Path 3) | `oversight_decision` with the value `"expired"`, and `deadline` |
+| The risk level of the action exceeds the limit of the capability (ARSIA-Identity.md §7.7) | `risk_level_exceeded` with the value `true`, `max_risk_level` and `action_risk_level` |
+| Another rule that requires this code, such as the ownership of a state entry (ARSIA-State.md §3.1.3) or the role of the sender in an escrow (ARSIA-Assets.md §4.1, §4.2.3, §4.2.4) | Those that the section that determines the refusal requires. When it requires none, an empty object is sufficient |
+
+For a capability that the token does not cover:
 <!-- example: arsia-message.schema.json#/$defs/error-details-forbidden -->
 ```json
 {
@@ -4187,6 +4199,43 @@ The following error codes have specific requirements for the `details` object:
   "provided_capabilities": ["cap.one"]
 }
 ```
+
+For a risk level that exceeds the limit of the capability:
+<!-- example: arsia-message.schema.json#/$defs/error-details-risk-level-exceeded -->
+```json
+{
+  "risk_level_exceeded": true,
+  "max_risk_level": 3,
+  "action_risk_level": 5
+}
+```
+
+The following rules apply to the `details` of every `forbidden` error, whatever the
+cause of the refusal:
+
+- **The two arrays.** They are REQUIRED when the access token does not cover every
+  capability that the message lists, and OPTIONAL otherwise. They are always present
+  together. `required_capabilities` lists every capability of the message's
+  `capabilities` field, and `provided_capabilities` lists the entries of the scope of
+  the token that was presented (§6.4), as they are in the token: a wildcard entry is
+  listed as that entry and is not expanded into the capabilities that it satisfies.
+  Their presence does not show that a capability was missing.
+- **Each diagnostic states what occurred.** `oversight_decision` is present only for an
+  approval that was denied or that expired: it has no value other than `"denied"` and
+  `"expired"`, and the other members are those of that decision or of that deadline
+  (ARSIA-Actions.md §3.4). When one of `risk_level_exceeded`, `max_risk_level` and
+  `action_risk_level` is present, the three are: `risk_level_exceeded` is `true`, the
+  two levels are integers from 0 to 10 (ARSIA-Actions.md §2.1; ARSIA-Identity.md §8.2),
+  the limit that was applied and the risk level of the action, and `action_risk_level`
+  is greater than `max_risk_level`.
+- **The groups of members do not exclude one another.** The two arrays MAY accompany
+  the complete diagnostic of another cause.
+- **An empty object** is sufficient only when the rule that determines the refusal
+  requires no member.
+- **`localized_description`** is permitted as §11.1 states.
+
+These requirements apply to `payload.error.details` in an ARSIA error envelope. They do
+not apply to a transport-level refusal of a request without an envelope (§6.7, §11.1.1).
 
 **`not_implemented`:** The `details` object MUST include:
 <!-- example: arsia-message.schema.json#/$defs/error-details-not-implemented -->

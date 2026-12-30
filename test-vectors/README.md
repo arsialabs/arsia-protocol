@@ -1,7 +1,7 @@
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Test Vectors
 
-1460 test vectors (537 schema-valid, 360 expected-invalid, 540 runtime-only, 23 raw parse vectors — validator classification) for
+1489 test vectors (544 schema-valid, 370 expected-invalid, 552 runtime-only, 23 raw parse vectors — validator classification) for
 validating ARSIA Protocol implementations. Vectors with a `crypto` block use real Ed25519,
 ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures, and declare the expected
 verification outcome (`crypto.expect_signature`). Signatures outside a crypto block verify with the
@@ -12,7 +12,7 @@ catalog key of their `kid` unless the vector declares a signature negative (see
 
 | File | Description |
 |------|-------------|
-| [arsia-test-vectors.json](arsia-test-vectors.json) | 1460 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
+| [arsia-test-vectors.json](arsia-test-vectors.json) | 1489 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
 | [keypairs.json](keypairs.json) | 55 test signature keypairs: 50 Ed25519, 2 ES256 (P-256), 3 RSA, and one X25519 encryption keypair in `encryption_keypairs`, declared by `use`/`kty`/`crv` and never used for signing (NOT secrets — committed intentionally). Of the 55 signing keypairs, 17 are listed under `draft-02`, 35 were imported from Draft-01.1, and 3 are listed under `generated`. The `provenance` member gives the key IDs and SHA-256 digest for each group, including the separate `encryption` group. One of the generated keys, `agent:arsialabs.demo.arbitrator#key1`, signs the dispute notification ITV-746. `agent:acme.legacy-system#rsa1024` is an RSA key of 1024 bits, deliberately below the 2048-bit minimum of Core §5.1, for the key-size negative ITV-425 only. Derivations are stated in the file |
 
 ## Vector Formats
@@ -23,7 +23,7 @@ fields of every other format, both ways:
 
 | Format | Count | Description |
 |--------|-------|-------------|
-| `message-only` | 432 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
+| `message-only` | 461 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
 | `schema-ref` | 1001 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
 | `hybrid` | 4 | Full message validated against a named schema. Uses `schema_ref` + `message` + `expected` fields. |
 | `raw` | 23 | Exact received bytes, checked only by the Core §5.2 pipeline steps 2–4. Uses `raw_hex` + `expected_parse` fields. |
@@ -48,15 +48,15 @@ itself stops the tools.
 
 | Prefix | Category | Count |
 |--------|----------|-------|
-| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 926 |
-| `INV-` | Invalid (all specs) | 496 |
+| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 933 |
+| `INV-` | Invalid (all specs) | 518 |
 | `CTV-` | Core (envelope, intents, compliance, raw parsing) | 20 |
 | `STV-` | State (operations, audit records) | 7 |
 | `ATV-` | Assets (receipts, reversals, escrow) | 6 |
 | `ACTV-` | Actions (explainability, rollback) | 3 |
 | `RTV-` | Routing (broker relay) | 2 |
 
-Next available ID: **ITV-927** / **INV-497** / **CTV-21**
+Next available ID: **ITV-934** / **INV-519** / **CTV-21**
 
 ## Runtime-Only Vectors
 
@@ -74,13 +74,13 @@ holds, not that the vector's message is accepted (the vector may be invalid for 
 reason). `token_binding` and `attestation` scenarios state the
 presented token explicitly.
 
-540 vectors have `skip_schema: true` with a corresponding `skip_reason`.
+552 vectors have `skip_schema: true` with a corresponding `skip_reason`.
 These test runtime constraints (e.g. signature verification, temporal
 checks) that cannot be validated by JSON Schema alone. A skip exempts only the
 runtime expectation: every runtime-only vector is still validated structurally
 against its schema. The `skip_reason` of each one states the runtime rule and the
 section that defines it. `scripts/validate_vectors.py` does not evaluate the runtime
-expectation: an implementation exercises it. 455 of the 540 carry a scenario with an
+expectation: an implementation exercises it. 467 of the 552 carry a scenario with an
 `input` and an `expect` in `test_metadata` (below); 69 carry no `test_metadata`.
 
 ITV-337 illustrates the structure of an audit record. It carries the `message_id` of
@@ -100,6 +100,22 @@ reversal as submitted and carries a resolution that rejects its request. They st
 requester of such a receipt concludes (Assets §3.2.1), and are not examples of a receipt to
 issue. INV-494 to INV-496 carry a subsequent receipt with a `correlation_id`, which a new
 `request` does not have.
+
+CTV-05, ITV-282, ITV-284, ITV-285, ITV-289, ITV-290, ITV-311, ITV-315, ITV-316, ITV-372, ITV-378,
+ITV-383, ITV-388, ITV-393, ITV-396, ITV-472 and ITV-486 are the 17 earlier `forbidden` errors with
+the two capability arrays that the exact 2.0 schema accepts. They illustrate the structure of the
+details. The corpus gives neither their request nor their token, so they do not show that the arrays
+state them (Core §11.2). The `correlation_id` of CTV-05 is also the `id` of the request of CTV-01,
+and that of ITV-311 the `id` of the `approval_decision` of ITV-309: in both, the parties of that
+message are not those of the message that the error would answer. In ITV-282, ITV-311 and ITV-388
+`provided_capabilities` is empty: a valid token has a scope that is not empty (Core §6.1), so do not
+use them as references for the content of that array. In CTV-05, ITV-284, ITV-285, ITV-315, ITV-316,
+ITV-372, ITV-472 and ITV-486 the provided array is not empty and does not cover the required one. In
+ITV-289, ITV-290, ITV-378, ITV-383, ITV-393 and ITV-396 the provided capabilities satisfy every
+required one: their descriptions state another cause, and the arrays do not prove that cause. Two
+more vectors carry the two arrays in a message of the 2.1 minor: ITV-675, valid under the
+compatibility procedure, and INV-80, invalid. Both are examples of the version rule (Core §4.1.1).
+ITV-927 and INV-507 to INV-510 state the arrays against a request and a scope.
 
 ### Version handling (Core §4.1.1)
 
@@ -479,6 +495,58 @@ envelope of the request). The documents of the onboarding scenarios are reduced 
 connections need: their content is not under test. Hosts use the reserved `.example` names, and
 the globally reachable addresses belong to 192.31.196.0/24, a special-purpose block that the
 IANA registry marks as globally reachable.
+
+A `forbidden_details` scenario states which rule refuses one request with the code `forbidden`, and
+judges the `details` of the error that the vector carries in `message` against that request (Core
+§11.2). `input.request` is the request, without the envelope members that the scenario does not vary,
+`input.at` the instant at which it is received, and `input.scope` the `scope` claim of the token
+presented with it, which is a valid token. The error is the one that answers that request: its
+`correlation_id`, its `from` and its `to`, and its `root_request_id`, which is the `id` of a request
+that initiates the interaction (Core §4.2.4, §11.1). Its `ts` is not before `input.at`: both are
+instants of the clock of the agent that answers.
+
+A scenario also gives what its rule needs:
+
+- `policy`, the CapabilityPolicy that the infrastructure router applies, with `descriptor`, the
+  ActionDescriptor of the invoked action (Identity §7.7). The token is issued for the lifetime that
+  the policy states. The capability of these scenarios is one that the policy allows, so that the
+  limit is what they show: a capability that the policy marks `oversight_required` needs the
+  `arsia_oversight` claim in the token (Identity §7.7, §9.1), which the scenarios do not give. A
+  policy of another limit has another `policy_version` (Identity §8.1).
+- `approval`, with the `approval_deadline` of the `pending_approval`, the `decision` that the
+  executing agent admitted before it (`approver_id`, `decision`, `reason`), or `null`, and `at`, the
+  instant of its answer (Actions §3.4). The scenario gives the `descriptor` of the action, whose
+  `human_oversight_required` is the source of the prior approval. The executing agent resolved the
+  request before it asked for the approval, so the error carries that resolution in
+  `payload.obligation_resolution` (Core §4.4.8). An error that reports an expiry has a `ts` that is
+  not before the deadline.
+- `entry`, the state entry of a DELETE (State §3.1.3): its `key`, which is the key that
+  `payload.args` names, and its `owner`, whose agent identifier is the first segment of that key
+  (State §2.1.1). The request lists `arsiaprotocol.state.write`, and its token covers it. The state
+  service validates the token and the capability, resolves the request, and then refuses the
+  DELETE of an agent that is not the owner of the entry.
+
+`expect.answer` is `forbidden`, or `null` when no rule refuses the request with that code.
+`expect.causes` names what refuses it: `capability` (the token does not cover every capability that
+the message lists), `risk-level`, `denied`, `expired`, or `rule` for a rule that requires no member
+of the details. `expect.details` has the members that the cause requires, and no other. When
+nothing refuses the request, `expect.causes` is empty and `expect.details` is `null` (INV-511,
+INV-512). In the approval and DELETE scenarios, the executing agent resolved the request before
+reporting the refusal. The error carries that resolution in `payload.obligation_resolution`. The
+scenario records the same value in `expect.resolution`. In the other scenarios, `expect.resolution`
+is `null` and the scenario does not check this member. `expect.problems` states, in order, what is
+wrong with the error of the vector. A valid vector has none, and may carry members beside those of
+`expect.details`: the two capability arrays beside a diagnostic, or `localized_description`. An
+invalid one (`skip_schema`) is an envelope that the message schema accepts and that the operation
+does not admit; its `expected_error` is its first problem.
+
+The two are kept apart. The schema decides what the message alone shows: that `details` is present,
+that the two arrays come together, the two values of `oversight_decision` with the members of each,
+and the three members of the risk-level diagnostic with their types and range. The scenario states
+what depends on the operation: the cause of the refusal, and each member against the message, the
+scope, the decision, the deadline, the descriptor and the policy. A level that equals the limit is
+not above it (INV-511). Neither the order nor the repetition of an element of an array is compared.
+These members of `expect` belong to the scenarios: the protocol defines no member for them.
 
 ### Signatures outside a crypto block
 
