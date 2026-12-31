@@ -195,7 +195,7 @@
               }
             }
           ],
-          "description": "Full namespaced key. The owner read from the key MUST be the request's 'from' field (runtime). The scope read from the key MUST be the scope field. The local key, as ARSIA-State.md §2.1.1 reads it, MUST NOT start with the reserved 'arsiaprotocol.' prefix. Per ARSIA-State.md §3.1.2, §2.2."
+          "description": "Full namespaced key. A SET that creates an entry, also again after a deletion, MUST come from the owner read from the key, compared with the request's 'from' field; a SET that updates a live entry comes from that owner or from an agent to which a read_write grant gives the right (runtime; ARSIA-State.md §3.5). The scope read from the key MUST be the scope field. The local key, as ARSIA-State.md §2.1.1 reads it, MUST NOT start with the reserved 'arsiaprotocol.' prefix. Per ARSIA-State.md §3.1.2, §3.5, §2.2."
         },
         "value": {
           "type": [

@@ -12190,7 +12190,7 @@
     },
     {
       "id": "ITV-243",
-      "description": "State §3.3.1: Valid GET for non-owned entry — runtime MUST verify an active grant exists before permitting access. If no matching grant is found, reject with 'forbidden'. Per ARSIA-State.md §3.3.1.",
+      "description": "State §3.3.1: Valid GET for non-owned entry — runtime MUST verify an active grant exists before permitting access. If no matching grant is found, reject with 'forbidden', whether or not an entry exists under the key: the right is decided from the key (ITV-951, ITV-952). Per ARSIA-State.md §3.3.1, §3.5.",
       "schema_ref": "arsia-state-operations.schema.json",
       "expected": "valid",
       "data": {
@@ -13214,7 +13214,7 @@
     },
     {
       "id": "ITV-273",
-      "description": "State §10.2: Valid QUERY — QUERY/GET for inaccessible entries MUST return empty results (not errors) to prevent enumeration attacks. Per ARSIA-State.md §10.2.",
+      "description": "State §10.2: Valid QUERY — a QUERY leaves out the entries that the requesting agent may not read and reports no error for them: its result is empty when it may read none (ITV-968). A GET without a right over the key is answered with 'forbidden', the same whether or not an entry exists. Per ARSIA-State.md §10.2, §3.5.",
       "schema_ref": "arsia-state-operations.schema.json",
       "expected": "valid",
       "data": {
@@ -165998,6 +165998,5169 @@
         }
       },
       "expected_error": "invalid_request"
+    },
+    {
+      "id": "ITV-949",
+      "description": "State §3.5: GET by the owner of the key. The owner read from the key is the requesting agent: the entry is returned. Per ARSIA-State.md §3.5, §3.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-950",
+      "description": "State §3.5: GET by the owner of a key under which nothing was written. The agent may read the key and the key has no live entry: the result is null. Null is returned only to an agent that may read the key. Per ARSIA-State.md §3.5, §3.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-951",
+      "description": "State §3.5: GET by an agent that has the capability and no right over the key, with an entry under the key. The agent is not the owner and no grant gives it the right: the GET is answered with forbidden and an empty details object. The store had resolved the request. Per ARSIA-State.md §3.5, §3.1.1; ARSIA-Core.md §11.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:contoso.crm",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-952",
+      "description": "State §3.5: The same GET with nothing stored under the key. The right is decided from the key before the entry is examined, so the answer is the one of ITV-951: forbidden with an empty details object, and not null. The refusal does not tell whether an entry exists. Per ARSIA-State.md §3.5, §10.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:contoso.crm",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-953",
+      "description": "State §3.5: GET by a grantee. A grant of the owner, with the level read, covers the key and names the requesting agent: the entry is returned. Per ARSIA-State.md §3.5, §3.3.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/led*",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/led*",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-954",
+      "description": "State §3.5: GET by a grantee of a covered key that has no live entry. The agent may read the key: the result is null, as for the owner. Per ARSIA-State.md §3.5.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/led*",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/led*",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:01.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-955",
+      "description": "State §3.5: GET by a grantee at the instant of the valid_until of its grant. A grant gives a right while its valid_until is later than the instant at which the request is processed: at that instant it has expired, and the GET is answered with forbidden. Per ARSIA-State.md §3.5, §3.3.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read",
+                "valid_until": "2026-05-04T09:00:05.000Z"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:05.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read",
+                "valid_until": "2026-05-04T09:00:05.000Z",
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-956",
+      "description": "State §3.5: Two grants cover one key, and one is revoked. The read_write grant is revoked; the read grant, judged on its own, still gives its right: the grantee reads the entry, and its SET is answered with forbidden. Per ARSIA-State.md §3.5, §3.3.1, §3.3.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger",
+          "value": {
+            "total": 11
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/led*",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read_write"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000002"
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "revoke",
+              "args": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:05.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:06.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 11
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/led*",
+                "access_level": "read_write",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000002",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:03.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "revoked": true,
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000002",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              {
+                "event_type": "state_revoke",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": true,
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000002": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-957",
+      "description": "State §3.5: SET by a grantee with the level read_write, for a key that has a live entry. The entry is updated and keeps its owner: owner_agent_id is agent:acme.billing, and the audit event names the grantee as its actor. Per ARSIA-State.md §3.5, §3.1.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger",
+          "value": {
+            "total": 11
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read_write"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 11
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read_write",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 11
+                },
+                "generation": 1,
+                "version": 2,
+                "deleted": false
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-958",
+      "description": "State §3.5: SET by a grantee with the level read_write, for a covered key that has no live entry. A grant never gives the right to create an entry: the SET is answered with forbidden and creates nothing. Per ARSIA-State.md §3.5, §3.1.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger",
+          "value": {
+            "total": 11
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/led*",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read_write"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 11
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/led*",
+                "access_level": "read_write",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:01.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-959",
+      "description": "State §3.5: SET by a grantee, with expected_version, after the owner deleted the entry. The grantee creates no entry again: the SET is answered with forbidden, not with the conflict that tells an agent that may create the entry that the key has no live one. Per ARSIA-State.md §3.5, §3.1.2 rule 4.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger",
+          "value": {
+            "total": 11
+          },
+          "scope": "agent",
+          "pii_classification": "none",
+          "expected_version": 1
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read_write"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "delete",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 11
+                },
+                "scope": "agent",
+                "pii_classification": "none",
+                "expected_version": 1
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read_write",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "deleted": true,
+                "key": "agent:acme.billing/agent/ledger"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": false
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              {
+                "event_type": "state_delete",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-960",
+      "description": "State §3.5: SET by a grantee whose level is read. The right of that agent never permits a SET: it is answered with forbidden, whatever is stored under the key. Per ARSIA-State.md §3.5, §3.3.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger",
+          "value": {
+            "total": 11
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 11
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-961",
+      "description": "State §3.5: SET by an agent without a right, for a key of another agent under which nothing was written. An agent creates entries only in its own namespace: the SET is answered with forbidden. Per ARSIA-State.md §3.5, §3.1.2 rule 1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger",
+          "value": {
+            "total": 1
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:contoso.crm",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 1
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-962",
+      "description": "State §3.5: DELETE by an agent that is not the owner, with nothing stored under the key. The store resolved the request and decides the right from the key: the DELETE is answered with forbidden, as it is when an entry exists, and the error carries the resolution of the request. Per ARSIA-State.md §3.5, §3.1.3; ARSIA-Core.md §4.4.8.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/delete",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:contoso.crm",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "delete",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-963",
+      "description": "State §3.5: DELETE by a grantee with the level read_write. A grant never gives the right to delete: the DELETE is answered with forbidden and the entry stays live. Per ARSIA-State.md §3.5, §3.1.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/delete",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read_write"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "delete",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read_write",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-964",
+      "description": "State §3.5: DELETE by the owner of a key under which nothing was written. The DELETE succeeds with deleted true and the key. Nothing is changed: no entry and no generation is created, and no state_delete event is generated. Per ARSIA-State.md §3.5, §3.1.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/delete",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "delete",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "deleted": true,
+                "key": "agent:acme.billing/agent/ledger"
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-965",
+      "description": "State §3.5: PURGE by the owner of a key under which nothing was written. The implementation holds no generation of the key and the request repeats no purge: there is nothing to purge, and the PURGE is answered with not_found. No generation and no state_purge event is made up. Per ARSIA-State.md §3.5, §3.2.2; ARSIA-Core.md §11.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/purge",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": "not_found",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "not_found",
+              "details": null,
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-966",
+      "description": "State §3.5: PURGE by the owner of a key whose only generation was deleted, and its repetition. The implementation holds a generation that it has not purged: the PURGE follows §3.2.2 without a live entry. The repeated PURGE returns the same purged_at and generates no second event. Per ARSIA-State.md §3.5, §3.2.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/purge",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "delete",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              },
+              "idempotency_key": "purge-1"
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              },
+              "idempotency_key": "purge-2"
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "deleted": true,
+                "key": "agent:acme.billing/agent/ledger"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "purged": true,
+                "key": "agent:acme.billing/agent/ledger",
+                "purged_at": "2026-05-04T09:00:03.000Z"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "purged": true,
+                "key": "agent:acme.billing/agent/ledger",
+                "purged_at": "2026-05-04T09:00:03.000Z"
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": false
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_delete",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_purge",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-967",
+      "description": "State §3.5: PURGE by an agent that is not the owner, with nothing stored under the key. The agent has the capability and no right: the PURGE is answered with forbidden, and not with the not_found that tells the owner that there is nothing to purge. Per ARSIA-State.md §3.5, §3.2.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/purge",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:contoso.crm",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-968",
+      "description": "State §3.5: QUERY for the entries of another agent, by an agent that may read none of them. A QUERY is not refused for the lack of a right over an entry: the entries are left out, entries is empty and total is 0. Per ARSIA-State.md §3.5, §3.1.4.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/query",
+        "args": {
+          "owner_agent_id": "agent:acme.billing"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:contoso.crm",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "query",
+              "args": {
+                "owner_agent_id": "agent:acme.billing"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "entries": [],
+                "total": 0,
+                "limit": 100,
+                "offset": 0
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-969",
+      "description": "State §3.5: QUERY by a grantee whose grant covers one of two entries. The entry that the agent may not read is left out before the result is counted: total is 1. Per ARSIA-State.md §3.5, §3.1.4.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/query",
+        "args": {
+          "owner_agent_id": "agent:acme.billing"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger-2",
+                "value": {
+                  "total": 20
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "query",
+              "args": {
+                "owner_agent_id": "agent:acme.billing"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger-2",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 20
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:03.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "entries": [
+                  {
+                    "key": "agent:acme.billing/agent/ledger",
+                    "owner_agent_id": "agent:acme.billing",
+                    "scope": "agent",
+                    "value": {
+                      "total": 10
+                    },
+                    "generation": 1,
+                    "version": 1,
+                    "deleted": false
+                  }
+                ],
+                "total": 1,
+                "limit": 100,
+                "offset": 0
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              },
+              "agent:acme.billing/agent/ledger-2": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger-2",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-970",
+      "description": "State §3.5: SNAPSHOT by an agent whose grant was in force at as_of and has been revoked since. The rights are those of the instant at which the request is processed: the entry is left out. The result has as_of, entries, timestamp and hash, and no total, limit or offset; the hash is that of the entries returned. Per ARSIA-State.md §3.5, §3.2.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/snapshot",
+        "args": {
+          "as_of": "2026-05-04T09:00:03.000Z"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "revoke",
+              "args": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:05.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.snapshot",
+              "operation": "snapshot",
+              "args": {
+                "as_of": "2026-05-04T09:00:03.000Z"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "revoked": true,
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "as_of": "2026-05-04T09:00:03.000Z",
+                "entries": [],
+                "timestamp": "2026-05-04T09:00:05.000Z",
+                "hash": "sha-256:c650596eeefe7ba788b6385fa875bc3bf57984414ae279be5c8f9d14b5641615"
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              {
+                "event_type": "state_revoke",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-971",
+      "description": "State §3.5: GET of a session-scoped entry by the other agent of its session. The implementation established, from the exchange in which the entry was created, that the requesting agent is the other agent of that session: the entry is returned. The scenario gives that fact with the SET (session_with). Per ARSIA-State.md §3.5, §1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/session/corr-7/draft"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "value": {
+                  "step": 1
+                },
+                "scope": "session",
+                "pii_classification": "none"
+              },
+              "session_with": "agent:acme.payments"
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "session",
+                "value": {
+                  "step": 1
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "session",
+                "value": {
+                  "step": 1
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/session/corr-7/draft": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-972",
+      "description": "State §3.5: GET of a session key by another agent, with nothing stored under the key. The session of an entry is known by the entry: without one, no participation is established, and the agent is answered with forbidden as any agent without a right. Per ARSIA-State.md §3.5, §1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/session/corr-7/draft"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-973",
+      "description": "State §3.5: GET of a session-scoped entry by an agent that holds a grant of its owner and is not of its session. A grant gives no right over a session key: the GET is answered with forbidden. Per ARSIA-State.md §3.5, §1.1, §3.3.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/session/corr-7/draft"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "value": {
+                  "step": 1
+                },
+                "scope": "session",
+                "pii_classification": "none"
+              },
+              "session_with": "agent:contoso.crm"
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/*",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read_write"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "session",
+                "value": {
+                  "step": 1
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/*",
+                "access_level": "read_write",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/session/corr-7/draft": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-974",
+      "description": "State §3.5: GET with a token that does not cover the capability of the operation. The key is a key; the token is refused at the second step, before any right is decided: forbidden with the two capability arrays, the capability of the operation and the entries of the scope. The store had not resolved the request. Per ARSIA-State.md §3.5, §8.2.2; ARSIA-Core.md §6.4, §11.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "orders.read",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "forbidden",
+              "details": {
+                "required_capabilities": [
+                  "arsiaprotocol.state.read"
+                ],
+                "provided_capabilities": [
+                  "orders.read"
+                ]
+              },
+              "result": null,
+              "resolved": false
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-975",
+      "description": "State §3.5: GRANT by an agent that is not the owner read from the pattern. The pattern is one that §3.3.1 admits; its owner is another agent: the GRANT is answered with forbidden, and no grant is issued. Per ARSIA-State.md §3.5, §3.3.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/agent/led*",
+          "grantee_agent_id": "agent:contoso.crm",
+          "access_level": "read"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/led*",
+                "grantee_agent_id": "agent:contoso.crm",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-976",
+      "description": "State §3.5: REVOKE by an agent that did not issue the grant. A grant is revoked by the agent that issued it: the REVOKE of the grantee is answered with forbidden, and the grant stays in force. Per ARSIA-State.md §3.5, §3.3.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/revoke",
+        "args": {
+          "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "revoke",
+              "args": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:01.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-977",
+      "description": "State §3.5: GET by an agent whose identifier is the beginning of that of the grantee. The grant names agent:acme.payments/batch; the requesting agent is agent:acme.payments. The grantee is compared whole: the grant gives that agent nothing, and the GET is answered with forbidden. Per ARSIA-State.md §3.5; ARSIA-Core.md §3.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments/batch",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments/batch"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments/batch"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-978",
+      "description": "State §3.5: SET of a session key by the other agent of its session. Only the owner writes a session-scoped entry: the SET of the other agent is answered with forbidden before an entry exists and while it is live, and the owner creates the entry and updates it. Per ARSIA-State.md §3.5, §1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/session/corr-7/draft",
+          "value": {
+            "step": 3
+          },
+          "scope": "session",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "value": {
+                  "step": 0
+                },
+                "scope": "session",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "value": {
+                  "step": 1
+                },
+                "scope": "session",
+                "pii_classification": "none"
+              },
+              "session_with": "agent:acme.payments"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "value": {
+                  "step": 2
+                },
+                "scope": "session",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "value": {
+                  "step": 3
+                },
+                "scope": "session",
+                "pii_classification": "none"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "session",
+                "value": {
+                  "step": 1
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "session",
+                "value": {
+                  "step": 2
+                },
+                "generation": 1,
+                "version": 2,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/session/corr-7/draft": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-979",
+      "description": "State §3.5: DELETE and PURGE of a session-scoped entry. The other agent of the session reads the entry and deletes and purges nothing: both are answered with forbidden. The owner deletes the entry and purges it. Per ARSIA-State.md §3.5, §3.1.3, §3.2.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/purge",
+        "args": {
+          "key": "agent:acme.billing/session/corr-7/draft"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "value": {
+                  "step": 1
+                },
+                "scope": "session",
+                "pii_classification": "none"
+              },
+              "session_with": "agent:acme.payments"
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "delete",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "delete",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:05.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft"
+              },
+              "idempotency_key": "purge-1"
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "session",
+                "value": {
+                  "step": 1
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "deleted": true,
+                "key": "agent:acme.billing/session/corr-7/draft"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "purged": true,
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "purged_at": "2026-05-04T09:00:05.000Z"
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/session/corr-7/draft": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": false
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_delete",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_purge",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-980",
+      "description": "State §3.5: GET of a global key by an agent that is not the owner read from it. Every agent reads a global key. No state operation writes a global-scoped entry, so nothing is stored under the key of this scenario and the result is null: null is returned because the agent may read the key. Per ARSIA-State.md §3.5, §1.4.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/global/rates"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:contoso.crm",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/global/rates"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-981",
+      "description": "State §3.5: DELETE and PURGE of a global key by the owner read from it. No agent deletes or purges a global-scoped entry through a state operation: both are answered with forbidden, also for the agent whose identifier begins the key. Per ARSIA-State.md §3.5, §1.4.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/purge",
+        "args": {
+          "key": "agent:acme.billing/global/rates"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "delete",
+              "args": {
+                "key": "agent:acme.billing/global/rates"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/global/rates"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-982",
+      "description": "State §3.5: a shared-scoped entry has one owner. A grantee with the level read_write updates the entry, which keeps its owner, and an agent without a grant is answered with forbidden: the scope shared gives no right by itself. Per ARSIA-State.md §3.5, §1.3, §1.5.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/shared/ledger-shared"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/shared/ledger-shared",
+                "value": {
+                  "total": 10
+                },
+                "scope": "shared",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/shared/*",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read_write"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/shared/ledger-shared",
+                "value": {
+                  "total": 11
+                },
+                "scope": "shared",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:contoso.crm",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/shared/ledger-shared"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/shared/ledger-shared",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "shared",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/shared/*",
+                "access_level": "read_write",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/shared/ledger-shared",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "shared",
+                "value": {
+                  "total": 11
+                },
+                "generation": 1,
+                "version": 2,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/shared/ledger-shared": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/shared/ledger-shared",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/shared/ledger-shared",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-983",
+      "description": "State §3.5: SNAPSHOT of a session key by the agent of a later session, at an instant of the earlier one. The key was created in a session with another agent, deleted, and created again in a session with the requesting agent. The other agent of a session reads the generation that was created in its session: the generation of the earlier session is not returned to it, the result has no entry, and its hash is that of no entry. Per ARSIA-State.md §3.5, §1.1, §3.2.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/snapshot",
+        "args": {
+          "as_of": "2026-05-04T09:00:01.000Z"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "value": {
+                  "step": 1
+                },
+                "scope": "session",
+                "pii_classification": "none"
+              },
+              "session_with": "agent:contoso.crm"
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "delete",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "value": {
+                  "step": 2
+                },
+                "scope": "session",
+                "pii_classification": "none"
+              },
+              "session_with": "agent:acme.payments"
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.snapshot",
+              "operation": "snapshot",
+              "args": {
+                "as_of": "2026-05-04T09:00:01.000Z"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "session",
+                "value": {
+                  "step": 1
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "deleted": true,
+                "key": "agent:acme.billing/session/corr-7/draft"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "session",
+                "value": {
+                  "step": 2
+                },
+                "generation": 2,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "as_of": "2026-05-04T09:00:01.000Z",
+                "entries": [],
+                "timestamp": "2026-05-04T09:00:04.000Z",
+                "hash": "sha-256:bf062e871b7a6438dd0976f8666b8a98ee5020195db0b87f54ce6ac582fe9fb8"
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/session/corr-7/draft": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1,
+                  2
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_delete",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-984",
+      "description": "State §3.5: SNAPSHOT of the same key at an instant after it was created again. The owner is returned its two generations, the earlier one as deleted. The agent of the second session is returned the second generation alone, which is live and of its session, and the hash is that of the entry returned. Per ARSIA-State.md §3.5, §1.1, §3.2.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/snapshot",
+        "args": {
+          "as_of": "2026-05-04T09:00:03.000Z"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "value": {
+                  "step": 1
+                },
+                "scope": "session",
+                "pii_classification": "none"
+              },
+              "session_with": "agent:contoso.crm"
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "delete",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "value": {
+                  "step": 2
+                },
+                "scope": "session",
+                "pii_classification": "none"
+              },
+              "session_with": "agent:acme.payments"
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.snapshot",
+              "operation": "snapshot",
+              "args": {
+                "as_of": "2026-05-04T09:00:03.000Z"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:05.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.snapshot",
+              "operation": "snapshot",
+              "args": {
+                "as_of": "2026-05-04T09:00:03.000Z"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "session",
+                "value": {
+                  "step": 1
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "deleted": true,
+                "key": "agent:acme.billing/session/corr-7/draft"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "session",
+                "value": {
+                  "step": 2
+                },
+                "generation": 2,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "as_of": "2026-05-04T09:00:03.000Z",
+                "entries": [
+                  {
+                    "key": "agent:acme.billing/session/corr-7/draft",
+                    "owner_agent_id": "agent:acme.billing",
+                    "scope": "session",
+                    "value": {
+                      "step": 1
+                    },
+                    "generation": 1,
+                    "version": 1,
+                    "deleted": true
+                  },
+                  {
+                    "key": "agent:acme.billing/session/corr-7/draft",
+                    "owner_agent_id": "agent:acme.billing",
+                    "scope": "session",
+                    "value": {
+                      "step": 2
+                    },
+                    "generation": 2,
+                    "version": 1,
+                    "deleted": false
+                  }
+                ],
+                "timestamp": "2026-05-04T09:00:04.000Z",
+                "hash": "sha-256:99e800d5bbacbfc929522021cf13b54b7db379be0a6c008a60f491438e360566"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "as_of": "2026-05-04T09:00:03.000Z",
+                "entries": [
+                  {
+                    "key": "agent:acme.billing/session/corr-7/draft",
+                    "owner_agent_id": "agent:acme.billing",
+                    "scope": "session",
+                    "value": {
+                      "step": 2
+                    },
+                    "generation": 2,
+                    "version": 1,
+                    "deleted": false
+                  }
+                ],
+                "timestamp": "2026-05-04T09:00:05.000Z",
+                "hash": "sha-256:5d3c0fe3426cd6db1551a434584b8d639d3d1b40ac71d5426f177037921b8e2b"
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/session/corr-7/draft": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1,
+                  2
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_delete",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/session/corr-7/draft",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-985",
+      "description": "State §3.5: PURGE revokes the grant of the key. The PURGE of the owner removes the values and revokes the grant that covers the key, with its state_revoke event after the state_purge event. When the owner creates the entry again, the former grantee has no right over it: its GET and its SET are answered with forbidden, until the owner issues a grant again. Per ARSIA-State.md §3.5, §3.2.2 step 6.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger",
+          "value": {
+            "total": 21
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read_write"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              },
+              "idempotency_key": "purge-1"
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 20
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:05.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:06.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 21
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read_write",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "purged": true,
+                "key": "agent:acme.billing/agent/ledger",
+                "purged_at": "2026-05-04T09:00:03.000Z"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 20
+                },
+                "generation": 2,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1,
+                  2
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              {
+                "event_type": "state_purge",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_revoke",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-986",
+      "description": "State §3.5: PURGE revokes a grant of a prefix that covers the key, whole. The grant names a prefix that covers the purged key and another key: it is revoked, and the grantee is refused also for the other key, which was not purged. A grant that covers neither is left in force. Per ARSIA-State.md §3.5, §3.2.2 step 6, §3.3.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger-2"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger-2",
+                "value": {
+                  "total": 20
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/led*",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/other",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000002"
+            },
+            {
+              "at": "2026-05-04T09:00:05.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              },
+              "idempotency_key": "purge-1"
+            },
+            {
+              "at": "2026-05-04T09:00:06.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger-2"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger-2",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 20
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/led*",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:03.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000002",
+                "key_pattern": "agent:acme.billing/agent/other",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:04.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "purged": true,
+                "key": "agent:acme.billing/agent/ledger",
+                "purged_at": "2026-05-04T09:00:05.000Z"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": false
+              },
+              "agent:acme.billing/agent/ledger-2": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger-2",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000002",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              {
+                "event_type": "state_purge",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_revoke",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": true,
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000002": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-987",
+      "description": "State §3.5: PURGE within the retention of the entry, without the determination of the operator. The SET stated a retention of thirty days. The PURGE is answered with invalid_request, within_retention and the instant until which the entry is retained, and removes nothing: the value is still read by the grantee, and its grant is in force. Per ARSIA-State.md §3.5, §3.2.2, §3.1.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none",
+                "retention": "P30D"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              },
+              "idempotency_key": "purge-1"
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.payments",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "invalid_request",
+              "details": {
+                "within_retention": true,
+                "entry_retained_until": "2026-06-03T09:00:01.000Z"
+              },
+              "result": null,
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-988",
+      "description": "State §3.5: PURGE of a generation that was deleted and is still retained. Without the determination the PURGE is refused as that of a live entry, with the same details. With retention_override it removes the values and revokes the grant of the key. Per ARSIA-State.md §3.5, §3.2.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/purge",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger",
+          "retention_override": {
+            "reason": "erasure requested by the data subject",
+            "determination_ref": "DET-2026-0001"
+          }
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none",
+                "retention": "P30D"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "grant",
+              "args": {
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "grantee_agent_id": "agent:acme.payments",
+                "access_level": "read"
+              },
+              "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001"
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "delete",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:04.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger"
+              },
+              "idempotency_key": "purge-1"
+            },
+            {
+              "at": "2026-05-04T09:00:05.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.purge",
+              "operation": "purge",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "retention_override": {
+                  "reason": "erasure requested by the data subject",
+                  "determination_ref": "DET-2026-0001"
+                }
+              },
+              "idempotency_key": "purge-2"
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "key_pattern": "agent:acme.billing/agent/ledger",
+                "access_level": "read",
+                "valid_until": null,
+                "created_at": "2026-05-04T09:00:02.000Z",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "deleted": true,
+                "key": "agent:acme.billing/agent/ledger"
+              },
+              "resolved": true
+            },
+            {
+              "answer": "invalid_request",
+              "details": {
+                "within_retention": true,
+                "entry_retained_until": "2026-06-03T09:00:01.000Z"
+              },
+              "result": null,
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "purged": true,
+                "key": "agent:acme.billing/agent/ledger",
+                "purged_at": "2026-05-04T09:00:05.000Z"
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": false
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_grant",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              },
+              {
+                "event_type": "state_delete",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_purge",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_revoke",
+                "grant_id": "5b0e6f0a-1c2d-4e3f-8a4b-000000000001",
+                "grantor_agent_id": "agent:acme.billing",
+                "grantee_agent_id": "agent:acme.payments"
+              }
+            ],
+            "grants": {
+              "5b0e6f0a-1c2d-4e3f-8a4b-000000000001": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-989",
+      "description": "State §3.5: QUERY with a filter of time. created_after is strict: the entry created at that instant is left out, the one created later is returned, and the total is that of the entries selected. Per ARSIA-State.md §3.5, §3.1.4.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/query",
+        "args": {
+          "created_after": "2026-05-04T09:00:01.000Z"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger-2",
+                "value": {
+                  "total": 20
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "query",
+              "args": {
+                "created_after": "2026-05-04T09:00:01.000Z"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger-2",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 20
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "entries": [
+                  {
+                    "key": "agent:acme.billing/agent/ledger-2",
+                    "owner_agent_id": "agent:acme.billing",
+                    "scope": "agent",
+                    "value": {
+                      "total": 20
+                    },
+                    "generation": 1,
+                    "version": 1,
+                    "deleted": false
+                  }
+                ],
+                "total": 1,
+                "limit": 100,
+                "offset": 0
+              },
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              },
+              "agent:acme.billing/agent/ledger-2": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              },
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger-2",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-990",
+      "description": "State §3.5: SNAPSHOT of an instant before the oldest version that the temporal store retains. The request is answered with invalid_request, snapshot_unavailable and the instant of that version. It is an answer of the fourth step, after the capability. Per ARSIA-State.md §3.5, §3.2.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/snapshot",
+        "args": {
+          "as_of": "2026-05-04T09:00:01.000Z"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.snapshot",
+              "operation": "snapshot",
+              "args": {
+                "as_of": "2026-05-04T09:00:01.000Z"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "invalid_request",
+              "details": {
+                "snapshot_unavailable": true,
+                "oldest_available": "2026-05-04T09:00:02.000Z"
+              },
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-991",
+      "description": "State §3.5: SNAPSHOT of an instant in the future, beyond the tolerance of the clock. The request is answered with invalid_request. Per ARSIA-State.md §3.5, §3.2.1; ARSIA-Core.md §8.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/snapshot",
+        "args": {
+          "as_of": "2026-05-04T09:05:03.000Z"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "value": {
+                  "total": 10
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            },
+            {
+              "at": "2026-05-04T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write arsiaprotocol.state.snapshot",
+              "operation": "snapshot",
+              "args": {
+                "as_of": "2026-05-04T09:05:03.000Z"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "result": {
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "scope": "agent",
+                "value": {
+                  "total": 10
+                },
+                "generation": 1,
+                "version": 1,
+                "deleted": false
+              },
+              "resolved": true
+            },
+            {
+              "answer": "invalid_request",
+              "details": null,
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {
+              "agent:acme.billing/agent/ledger": {
+                "owner": "agent:acme.billing",
+                "generations": [
+                  1
+                ],
+                "live": true
+              }
+            },
+            "events": [
+              {
+                "event_type": "state_set",
+                "key": "agent:acme.billing/agent/ledger",
+                "owner_agent_id": "agent:acme.billing",
+                "actor_agent_id": "agent:acme.billing"
+              }
+            ],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "INV-532",
+      "description": "State §3.5: INVALID — SET of the scope global, with a token that covers the capability. No agent writes a global-scoped entry through a state operation: the SET is answered with forbidden at the third step. The operations schema refuses the scope. Per ARSIA-State.md §3.5, §3.1.2, §1.4.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/global/rates",
+          "value": {
+            "eur": 1
+          },
+          "scope": "global",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "arsiaprotocol.state.read arsiaprotocol.state.write",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/global/rates",
+                "value": {
+                  "eur": 1
+                },
+                "scope": "global",
+                "pii_classification": "none"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "forbidden",
+              "details": {},
+              "result": null,
+              "resolved": true
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "INV-533",
+      "description": "State §3.5: INVALID — GET whose key is not a key, with a token that does not cover the capability of the operation. The message is validated before the token: the answer is invalid_request, not forbidden, and the resolution is not required of it. Per ARSIA-State.md §3.5, §2.1.1; ARSIA-Core.md §5.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/user/profile"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:contoso.crm",
+              "scope": "orders.read",
+              "operation": "get",
+              "args": {
+                "key": "agent:acme.billing/user/profile"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "invalid_request",
+              "details": null,
+              "result": null,
+              "resolved": false
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "INV-534",
+      "description": "State §3.5: INVALID — SET without its value, with a token that does not cover the capability of the operation. The arguments of a request are validated at the first step, before the token: the answer is invalid_request, not forbidden. Per ARSIA-State.md §3.5, §3.1.2; ARSIA-Core.md §5.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/ledger",
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_access",
+        "input": {
+          "audit_required": true,
+          "steps": [
+            {
+              "at": "2026-05-04T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "scope": "orders.read",
+              "operation": "set",
+              "args": {
+                "key": "agent:acme.billing/agent/ledger",
+                "scope": "agent",
+                "pii_classification": "none"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "invalid_request",
+              "details": null,
+              "result": null,
+              "resolved": false
+            }
+          ],
+          "state": {
+            "keys": {},
+            "events": [],
+            "grants": {}
+          }
+        }
+      }
     }
   ]
 }

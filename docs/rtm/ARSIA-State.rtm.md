@@ -10,7 +10,7 @@
 | STATE-§1.1-02 | 1.1 | RECOMMENDED | sdk_enabled | behavioural_positive | A session timeout of 1 hour is RECOMMENDED. | — | — |
 | STATE-§1.1-03 | 1.1 | MUST | sdk | behavioural_positive | When the session ends, all session-scoped entries for that correlation chain MUST be eligible for immediate removal | — | — |
 | STATE-§1.1-04 | 1.1 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD remove session state entries promptly after session termination | — | — |
-| STATE-§1.1-05 | 1.1 | MUST_NOT | sdk_enabled | behavioural_negative | Other agents, including compliance brokers, MUST NOT access session-scoped entries. | — | ITV-180 |
+| STATE-§1.1-05 | 1.1 | MUST_NOT | sdk_enabled | behavioural_negative | Other agents, including compliance brokers, MUST NOT access session-scoped entries. | — | ITV-180, ITV-971, ITV-972, ITV-973, ITV-978, ITV-979, ITV-983, ITV-984 |
 | STATE-§1.1-06 | 1.1 | MUST_NOT | deployment | behavioural_negative | Session state MUST NOT be persisted to durable storage under normal operating conditions | — | — |
 | STATE-§1.1-07 | 1.1 | SHOULD | deployment | behavioural_positive | Session state SHOULD be held in volatile memory (RAM, in-process cache, or equivalent) | — | — |
 | STATE-§1.1-08 | 1.1 | MUST | deployment | procedural | Implementations using durable storage for session state MUST delete those entries upon session termination | — | — |
@@ -20,15 +20,15 @@
 | STATE-§1.1-12 | 1.1 | SHOULD | sdk_enabled | behavioural_positive | Agents SHOULD process personal session state in-memory without materialising to persistent media | — | — |
 | STATE-§1.1-13 | 1.1 | MUST | deployment | behavioural_positive | Session state with personal data MUST NOT be captured in logs, debug dumps, or crash reports | — | — |
 | STATE-§1.2-01 | 1.2 | MUST | deployment | behavioural_positive | Agent-scoped state MUST survive agent restarts, infrastructure migrations, and routine maintenance | — | — |
-| STATE-§1.2-02 | 1.2 | MUST_NOT | sdk_enabled | behavioural_negative | Agents other than the one whose agent_id matches owner_agent_id MUST NOT read or write agent-scoped entries unless an explicit grant has been issued | — | STV-02, ITV-182 |
-| STATE-§1.2-03 | 1.2 | MAY | sdk_enabled | behavioural_positive | Grantee agents MAY access agent-scoped entries per the grant's access_level (read or read-write) | — | ITV-182 |
+| STATE-§1.2-02 | 1.2 | MUST_NOT | sdk_enabled | behavioural_negative | Agents other than the one whose agent_id matches owner_agent_id MUST NOT read or write agent-scoped entries unless an explicit grant has been issued | — | STV-02, ITV-182, ITV-951, ITV-961 |
+| STATE-§1.2-03 | 1.2 | MAY | sdk_enabled | behavioural_positive | Grantee agents MAY access agent-scoped entries per the grant's access_level (read or read-write) | — | ITV-182, ITV-953, ITV-957 |
 | STATE-§1.2-04 | 1.2 | MUST | deployment | behavioural_positive | Agent-scoped state MUST be persisted to durable storage | — | — |
 | STATE-§1.2-05 | 1.2 | MUST_NOT | sdk | behavioural_negative | Agent-scoped entries MUST NOT be physically deleted before retention expires, except via PURGE with a recorded retention override (§3.2.2) | — | ITV-183 |
 | STATE-§1.2-06 | 1.2 | MUST | sdk | procedural | SET and DELETE on agent-scoped entries MUST generate audit events when audit_required is true | — | ITV-184, ITV-185 |
 | STATE-§1.2-07 | 1.2 | MUST | sdk | behavioural_positive | Audit events MUST include operation type, entry key, owner_agent_id, actor, timestamp, generation, and version | arsia-audit-record | ITV-184 |
 | STATE-§1.2-08 | 1.2 | MUST_NOT | sdk | behavioural_negative | Audit events MUST NOT include the entry value unless value-level auditing is required | — | ITV-185 |
 | STATE-§1.2-09 | 1.2 | MUST | deployment | behavioural_positive | Agent-scoped entry storage MUST physically reside within the declared data_residency zone | arsia-state-entry | — |
-| STATE-§1.3-01 | 1.3 | MUST_NOT | sdk | behavioural_negative | Agents without a grant MUST NOT access shared-scoped entries, even by key guessing | — | ITV-186 |
+| STATE-§1.3-01 | 1.3 | MUST_NOT | sdk | behavioural_negative | Agents other than the owner that have no active grant MUST NOT access shared-scoped entries, even by key guessing | — | ITV-186, ITV-982 |
 | STATE-§1.3-02 | 1.3 | MUST | sdk | behavioural_positive | Implementations MUST enforce access control at the operation level, not merely at key discovery | — | ITV-186, ITV-187 |
 | STATE-§1.3-03 | 1.3 | MUST | deployment | behavioural_positive | Shared-scoped state MUST be persisted to durable storage with agent-scoped durability guarantees | — | — |
 | STATE-§1.3-04 | 1.3 | MUST | sdk | procedural | Grant creation, modification, and revocation MUST generate audit events when audit_required is true | — | ITV-188 |
@@ -42,7 +42,7 @@
 | STATE-§1.4-06 | 1.4 | NOT_RECOMMENDED | external | behavioural_positive | Storing personal or pseudonymised data in global state is NOT RECOMMENDED; operator bears GDPR responsibility | — | — |
 | STATE-§1.4-07 | 1.4 | MUST | sdk | behavioural_positive | Global entries with personal data MUST set pii_classification to "personal" or "pseudonymised" | arsia-state-entry | — |
 | STATE-§2.1.1-01 | 2.1.1 | REQUIRED | sdk | structural | StateEntry.key field is REQUIRED | arsia-state-entry | — |
-| STATE-§2.1.1-02 | 2.1.1 | MUST | sdk | behavioural_positive | Implementations MUST reject SET operations where the owner read from the key is not the agent identified in the from field of the request message | — | ITV-195, ITV-941, ITV-942 |
+| STATE-§2.1.1-02 | 2.1.1 | MUST | sdk | behavioural_positive | Implementations MUST reject a SET that would create an entry, also again after a deletion, where the owner read from the key is not the agent identified in the from field of the request message | — | ITV-195, ITV-941, ITV-942, ITV-958, ITV-959, ITV-961 |
 | STATE-§2.1.1-03 | 2.1.1 | MUST | sdk | behavioural_positive | When the second segment of a key is no scope word, it is the resource segment of the owner and the third segment MUST be a scope word, which is the scope | arsia-state-entry, arsia-state-operations | ITV-934, ITV-943, INV-528 |
 | STATE-§2.1.1-04 | 2.1.1 | MAY | sdk_enabled | behavioural_positive | The local key MAY contain additional forward slashes to create a hierarchical structure | — | — |
 | STATE-§2.1.1-05 | 2.1.1 | SHOULD | sdk_enabled | behavioural_positive | Session-scoped entry keys SHOULD include the correlation_id for uniqueness across sessions | — | — |
@@ -62,7 +62,7 @@
 | STATE-§2.1.2-05 | 2.1.2 | MUST | sdk | behavioural_positive | SET MUST be rejected with payload_too_large when serialised value exceeds 1 MiB | — | ITV-194 |
 | STATE-§2.1.2-06 | 2.1.2 | SHOULD | deployment | behavioural_positive | Values with pii_classification "personal" or "pseudonymised" SHOULD be encrypted at rest | — | — |
 | STATE-§2.1.3-01 | 2.1.3 | REQUIRED | sdk | structural | StateEntry.owner_agent_id field is REQUIRED | arsia-state-entry | ITV-195 |
-| STATE-§2.1.3-02 | 2.1.3 | MUST_NOT | sdk | behavioural_negative | owner_agent_id is set at creation and MUST NOT be changed by any operation including SET | — | ITV-195 |
+| STATE-§2.1.3-02 | 2.1.3 | MUST_NOT | sdk | behavioural_negative | owner_agent_id is set at creation and MUST NOT be changed by any operation including SET | — | ITV-195, ITV-957 |
 | STATE-§2.1.4-01 | 2.1.4 | REQUIRED | sdk | structural | StateEntry.scope field is REQUIRED | arsia-state-entry | ITV-21, ITV-22 |
 | STATE-§2.1.4-02 | 2.1.4 | MUST | sdk | behavioural_positive | The scope MUST match the scope segment of the entry's key: it is the scope read from the key (§2.1.1), and a scope word inside the local key is not the scope. | arsia-state-entry, arsia-state-operations | STV-01, ITV-196, ITV-936, INV-520 |
 | STATE-§2.1.4-03 | 2.1.4 | MUST_NOT | sdk | behavioural_negative | The scope is immutable after creation — it MUST NOT be changed by any operation. | — | ITV-196 |
@@ -133,12 +133,12 @@
 | STATE-§2.4-03 | 2.4 | MUST | sdk | behavioural_positive | Each version MUST be associated with generation, version number, value, updated_at timestamp, and actor agent | — | ITV-214, ITV-677 |
 | STATE-§3.1.1-01 | 3.1.1 | MUST | sdk | behavioural_positive | GET payload.args.key MUST be the full namespaced key of the entry to retrieve | arsia-state-operations | STV-02, ITV-172, ITV-180 |
 | STATE-§3.1.1-02 | 3.1.1 | MUST | sdk | behavioural_positive | GET requests MUST carry the arsiaprotocol.state.read capability in the access token | — | STV-02 |
-| STATE-§3.1.1-03 | 3.1.1 | MUST | sdk | behavioural_positive | GET requests MUST come from the entry owner or an agent with a matching active grant | — | STV-02 |
-| STATE-§3.1.1-04 | 3.1.1 | MUST | sdk | behavioural_positive | Session-scoped GET MUST come from one of the two agents in the session (from or to) | — | ITV-215 |
-| STATE-§3.1.1-05 | 3.1.1 | MUST | sdk | behavioural_positive | Denied GET requests MUST return error code "forbidden" | arsia-message | — |
+| STATE-§3.1.1-03 | 3.1.1 | MUST | sdk | behavioural_positive | For agent-scoped and shared-scoped entries, GET requests MUST come from the entry owner or an agent with a matching active grant | — | STV-02, ITV-949, ITV-953 |
+| STATE-§3.1.1-04 | 3.1.1 | MUST | sdk | behavioural_positive | Session-scoped GET MUST come from one of the two agents in the session (from or to) | — | ITV-215, ITV-971, ITV-972 |
+| STATE-§3.1.1-05 | 3.1.1 | MUST | sdk | behavioural_positive | Denied GET requests MUST return error code "forbidden", the same whether or not an entry exists under the key | arsia-message | ITV-951, ITV-952 |
 | STATE-§3.1.1-06 | 3.1.1 | MAY | sdk_enabled | behavioural_positive | Implementations MAY generate GET audit events if the profile requires read-level auditing | — | — |
 | STATE-§3.1.2-01 | 3.1.2 | REQUIRED | sdk | structural | SET payload.args.key field is REQUIRED | arsia-state-operations | ITV-47 |
-| STATE-§3.1.2-02 | 3.1.2 | REQUIRED | sdk | structural | SET payload.args.value field is REQUIRED | arsia-state-operations | ITV-47 |
+| STATE-§3.1.2-02 | 3.1.2 | REQUIRED | sdk | structural | SET payload.args.value field is REQUIRED | arsia-state-operations | ITV-47, INV-534 |
 | STATE-§3.1.2-03 | 3.1.2 | REQUIRED | sdk | structural | SET payload.args.scope field is REQUIRED | arsia-state-operations | ITV-47, ITV-48, ITV-110, ITV-111 |
 | STATE-§3.1.2-04 | 3.1.2 | REQUIRED | sdk | structural | SET payload.args.pii_classification field is REQUIRED | arsia-state-operations | ITV-47, ITV-108, ITV-109 |
 | STATE-§3.1.2-05 | 3.1.2 | OPTIONAL | sdk_enabled | behavioural_positive | SET payload.args.expires_at field is OPTIONAL | arsia-state-operations | ITV-112 |
@@ -147,7 +147,7 @@
 | STATE-§3.1.2-08 | 3.1.2 | OPTIONAL | sdk_enabled | behavioural_positive | SET payload.args.expected_version field is OPTIONAL | arsia-state-operations | ITV-112 |
 | STATE-§3.1.2-09 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | SET scope MUST NOT be "global"; agents cannot create global-scoped entries via SET | arsia-state-operations | ITV-49, ITV-216 |
 | STATE-§3.1.2-10 | 3.1.2 | MUST | sdk | behavioural_positive | SET with scope "global" MUST return error code "forbidden" | — | ITV-216 |
-| STATE-§3.1.2-11 | 3.1.2 | MUST | sdk | behavioural_positive | The agent-id prefix of the key MUST match the from field of the request message: the owner read from the key (§2.1.1) is that agent, compared whole. | — | STV-01, ITV-940, ITV-941, ITV-942 |
+| STATE-§3.1.2-11 | 3.1.2 | MUST | sdk | behavioural_positive | The requesting agent MUST have the right to write the key (§3.5): the owner read from the key creates and updates its entries, a read_write grantee updates a live entry and creates none, and any other SET MUST be rejected with forbidden | — | STV-01, ITV-940, ITV-941, ITV-942, ITV-957, ITV-958, ITV-961 |
 | STATE-§3.1.2-12 | 3.1.2 | MUST | sdk | behavioural_positive | The scope segment of the key MUST match the scope field in payload.args: the field is the scope read from the key (§2.1.1). | arsia-state-operations | STV-01, ITV-219, ITV-936, INV-525, INV-526 |
 | STATE-§3.1.2-13 | 3.1.2 | MUST | sdk | behavioural_positive | SET for personal entries MUST include legal_basis in the compliance envelope | arsia-compliance-field | ITV-217 |
 | STATE-§3.1.2-14 | 3.1.2 | MUST | sdk | behavioural_positive | SET without legal_basis for personal entries MUST be rejected with "invalid_request" | — | ITV-201 |
@@ -169,23 +169,23 @@
 | STATE-§3.1.2-30 | 3.1.2 | MUST | sdk | behavioural_negative | An update that fails the retention compatibility rules MUST be rejected before any write with invalid_request and the details of §8.4; value, version and preserved retention are unchanged | arsia-message | ITV-720, ITV-721, ITV-722 |
 | STATE-§3.1.2-31 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | The implementation MUST NOT extend, shorten or re-anchor the preserved retention to accept an update | — | ITV-721, ITV-723 |
 | STATE-§3.1.2-32 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | The implementation MUST NOT ignore the retention value or the floor of an update that is incompatible with the preserved retention | — | ITV-720, ITV-721 |
-| STATE-§3.1.3-01 | 3.1.3 | MUST | sdk | behavioural_positive | The requesting agent MUST be the owning agent of the entry. | — | STV-03, ITV-173, ITV-929 |
-| STATE-§3.1.3-02 | 3.1.3 | MUST_NOT | sdk | behavioural_negative | Grantees with read_write access MUST NOT DELETE entries; DELETE is owner-only | — | STV-03 |
-| STATE-§3.1.3-03 | 3.1.3 | MUST | sdk | behavioural_positive | DELETE by a non-owner MUST return error code "forbidden" | arsia-message | ITV-929, ITV-933, INV-518 |
+| STATE-§3.1.3-01 | 3.1.3 | MUST | sdk | behavioural_positive | The requesting agent MUST be the owning agent of the entry. | — | STV-03, ITV-173, ITV-929, ITV-962 |
+| STATE-§3.1.3-02 | 3.1.3 | MUST_NOT | sdk | behavioural_negative | Grantees with read_write access MUST NOT DELETE entries; DELETE is owner-only | — | STV-03, ITV-963 |
+| STATE-§3.1.3-03 | 3.1.3 | MUST | sdk | behavioural_positive | DELETE by a non-owner MUST return error code "forbidden", the same whether or not an entry exists under the key | arsia-message | ITV-929, ITV-933, INV-518, ITV-962 |
 | STATE-§3.1.3-04 | 3.1.3 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD distinguish logical deletion (hidden) from physical removal eligibility | — | ITV-222 |
 | STATE-§3.1.3-05 | 3.1.3 | MUST_NOT | sdk | behavioural_negative | Logically deleted entry data MUST NOT be physically removed until retention expires | — | ITV-222 |
 | STATE-§3.1.3-06 | 3.1.3 | MAY | sdk_enabled | behavioural_positive | Past-retention deleted entries MAY be physically removed immediately | — | — |
-| STATE-§3.1.3-07 | 3.1.3 | MUST | sdk | procedural | DELETE MUST generate a "state_delete" audit event when audit_required is true | arsia-audit-record | ITV-97, ITV-223, ITV-528 |
+| STATE-§3.1.3-07 | 3.1.3 | MUST | sdk | procedural | DELETE MUST generate a "state_delete" audit event when audit_required is true; a DELETE that finds no live entry deletes none and generates no such event | arsia-audit-record | ITV-97, ITV-223, ITV-528, ITV-964 |
 | STATE-§3.1.4-01 | 3.1.4 | OPTIONAL | sdk_enabled | behavioural_positive | QUERY payload.args.scope filter is OPTIONAL | arsia-state-operations | ITV-50, ITV-116, ITV-117 |
 | STATE-§3.1.4-02 | 3.1.4 | OPTIONAL | sdk_enabled | behavioural_positive | QUERY payload.args.owner_agent_id filter is OPTIONAL | arsia-state-operations | ITV-115 |
 | STATE-§3.1.4-03 | 3.1.4 | OPTIONAL | sdk_enabled | behavioural_positive | QUERY payload.args.key_prefix filter is OPTIONAL | arsia-state-operations | ITV-115 |
 | STATE-§3.1.4-04 | 3.1.4 | OPTIONAL | sdk_enabled | behavioural_positive | QUERY payload.args.pii_classification filter is OPTIONAL | arsia-state-operations | ITV-115 |
-| STATE-§3.1.4-05 | 3.1.4 | OPTIONAL | sdk_enabled | behavioural_positive | QUERY payload.args.created_after filter is OPTIONAL | arsia-state-operations | ITV-115 |
+| STATE-§3.1.4-05 | 3.1.4 | OPTIONAL | sdk_enabled | behavioural_positive | QUERY payload.args.created_after filter is OPTIONAL | arsia-state-operations | ITV-115, ITV-989 |
 | STATE-§3.1.4-06 | 3.1.4 | OPTIONAL | sdk_enabled | behavioural_positive | QUERY payload.args.created_before filter is OPTIONAL | arsia-state-operations | ITV-115 |
 | STATE-§3.1.4-07 | 3.1.4 | OPTIONAL | sdk_enabled | behavioural_positive | QUERY payload.args.limit is OPTIONAL (default 100, maximum 1000) | arsia-state-operations | — |
 | STATE-§3.1.4-08 | 3.1.4 | OPTIONAL | sdk_enabled | behavioural_positive | QUERY payload.args.offset is OPTIONAL (default 0) | arsia-state-operations | — |
-| STATE-§3.1.4-09 | 3.1.4 | MUST_NOT | sdk | behavioural_negative | QUERY MUST NOT return entries the requesting agent is not authorised to access | — | ITV-224 |
-| STATE-§3.1.4-10 | 3.1.4 | MUST | sdk | behavioural_positive | QUERY for another agent's entries without a grant MUST return empty results, not an error | — | ITV-225 |
+| STATE-§3.1.4-09 | 3.1.4 | MUST_NOT | sdk | behavioural_negative | QUERY MUST NOT return entries the requesting agent is not authorised to access | — | ITV-224, ITV-968, ITV-969 |
+| STATE-§3.1.4-10 | 3.1.4 | MUST | sdk | behavioural_positive | A QUERY is never refused because the requesting agent may read none of the entries that its filters select: the result MUST be empty, not an error | — | ITV-225, ITV-968 |
 | STATE-§3.1.4-11 | 3.1.4 | MUST | sdk | behavioural_positive | Results MUST be ordered by created_at in ascending order (oldest first) and, among entries with equal created_at, by key in ascending lexicographic order of its ASCII bytes (case-sensitive, independent of locale). | arsia-state-operations | ITV-226, ITV-747, INV-275 |
 | STATE-§3.1.4-12 | 3.1.4 | MAY | sdk_enabled | behavioural_positive | Implementations MAY support additional ordering options in future versions | — | — |
 | STATE-§3.1.4-13 | 3.1.4 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD optimise QUERY for prefix-based key lookups | — | — |
@@ -201,10 +201,10 @@
 | STATE-§3.2.1-05 | 3.2.1 | MUST | deployment | behavioural_positive | Temporal storage MUST retain version history for each entry's effective retention period | — | — |
 | STATE-§3.2.1-06 | 3.2.1 | MAY | sdk_enabled | behavioural_positive | After the retention period expires, historical versions MAY be purged from the temporal store | — | — |
 | STATE-§3.2.1-07 | 3.2.1 | MUST | sdk | behavioural_positive | Non-SNAPSHOT implementations MUST return "not_implemented" with feature "temporal_storage" | arsia-message | — |
-| STATE-§3.2.1-08 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | SNAPSHOT as_of MUST NOT be in the future (beyond the Core §8.3 tolerance (±300 s default, or the profile's clock_skew_seconds)) | — | ITV-229, ITV-230 |
-| STATE-§3.2.1-09 | 3.2.1 | MUST | sdk | behavioural_positive | Requests with a future as_of MUST be rejected with error code "invalid_request". | — | ITV-229, ITV-230 |
-| STATE-§3.2.1-10 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | SNAPSHOT as_of MUST NOT predate the oldest retained version in the temporal store | — | ITV-231, ITV-232 |
-| STATE-§3.2.1-11 | 3.2.1 | MUST | sdk | behavioural_positive | SNAPSHOT MUST return "invalid_request" with snapshot_unavailable when as_of predates history | — | ITV-231, ITV-232 |
+| STATE-§3.2.1-08 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | SNAPSHOT as_of MUST NOT be in the future (beyond the Core §8.3 tolerance (±300 s default, or the profile's clock_skew_seconds)) | — | ITV-229, ITV-230, ITV-991 |
+| STATE-§3.2.1-09 | 3.2.1 | MUST | sdk | behavioural_positive | Requests with a future as_of MUST be rejected with error code "invalid_request". | — | ITV-229, ITV-230, ITV-991 |
+| STATE-§3.2.1-10 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | SNAPSHOT as_of MUST NOT predate the oldest retained version in the temporal store | — | ITV-231, ITV-232, ITV-990 |
+| STATE-§3.2.1-11 | 3.2.1 | MUST | sdk | behavioural_positive | SNAPSHOT MUST return "invalid_request" with snapshot_unavailable when as_of predates history | — | ITV-231, ITV-232, ITV-990 |
 | STATE-§3.2.1-12 | 3.2.1 | MUST_NOT | sdk | behavioural_negative | arsiaprotocol.state.snapshot MUST NOT be included in wildcard capability grants | — | STV-05 |
 | STATE-§3.2.1-13 | 3.2.1 | SHOULD | sdk_enabled | behavioural_positive | SNAPSHOT operations SHOULD generate audit events when audit_required is true. | — | — |
 | STATE-§3.2.2-01 | 3.2.2 | MUST | sdk | procedural | PURGE MUST remove the entry value and its version history, revoke any active grants, and generate an audit record | arsia-state-operations | STV-04, ITV-175 |
@@ -212,20 +212,20 @@
 | STATE-§3.2.2-03 | 3.2.2 | MUST | sdk | behavioural_positive | After PURGE, SNAPSHOT queries for the key MUST return null for the value at any time | — | ITV-234 |
 | STATE-§3.2.2-04 | 3.2.2 | SHOULD | deployment | behavioural_positive | Replicas SHOULD complete the purge within 24 hours. | — | — |
 | STATE-§3.2.2-05 | 3.2.2 | SHOULD | deployment | behavioural_positive | Full purge propagation, including backup media rotation, SHOULD complete within 30 days | — | — |
-| STATE-§3.2.2-06 | 3.2.2 | MUST | sdk | behavioural_positive | Active grants on purged entries MUST be automatically revoked during the PURGE operation | — | ITV-235 |
-| STATE-§3.2.2-07 | 3.2.2 | MUST | sdk | behavioural_positive | Grant revocation audit events MUST be generated for each revoked grant. | arsia-audit-record | ITV-236 |
+| STATE-§3.2.2-06 | 3.2.2 | MUST | sdk | behavioural_positive | Active grants on purged entries MUST be automatically revoked during the PURGE operation | — | ITV-235, ITV-985, ITV-986, ITV-988 |
+| STATE-§3.2.2-07 | 3.2.2 | MUST | sdk | behavioural_positive | Grant revocation audit events MUST be generated for each revoked grant. | arsia-audit-record | ITV-236, ITV-985, ITV-986, ITV-988 |
 | STATE-§3.2.2-08 | 3.2.2 | MUST | sdk | procedural | PURGE MUST always generate an audit event, regardless of audit_required setting | arsia-audit-record | STV-04, ITV-103, ITV-233, ITV-529, ITV-683, ITV-684, ITV-686, ITV-687 |
 | STATE-§3.2.2-09 | 3.2.2 | OPTIONAL | sdk_enabled | behavioural_positive | PURGE audit event reason field is OPTIONAL (e.g., "gdpr_erasure", "data_subject_request") | arsia-audit-record | STV-04 |
 | STATE-§3.2.2-10 | 3.2.2 | MUST_NOT | sdk | behavioural_negative | PURGE audit event MUST NOT contain the purged value (erasure would be defeated) | arsia-audit-record | ITV-237 |
 | STATE-§3.2.2-11 | 3.2.2 | MUST_NOT | sdk | behavioural_negative | arsiaprotocol.state.purge MUST NOT be included in wildcard capability grants | — | ITV-238, ITV-285 |
 | STATE-§3.2.2-12 | 3.2.2 | MUST | sdk | behavioural_positive | arsiaprotocol.state.purge MUST be explicitly granted in the access token scope | — | STV-04, ITV-238, ITV-284 |
-| STATE-§3.2.2-13 | 3.2.2 | MUST | sdk | behavioural_positive | Repeated PURGE with no later write MUST return success with the original purged_at timestamp | arsia-state-operations | ITV-239, ITV-680 |
-| STATE-§3.2.2-14 | 3.2.2 | MUST_NOT | sdk | behavioural_negative | A repeated PURGE with no later write MUST NOT generate a second audit event. | — | ITV-239, ITV-680 |
+| STATE-§3.2.2-13 | 3.2.2 | MUST | sdk | behavioural_positive | Repeated PURGE with no later write MUST return success with the original purged_at timestamp | arsia-state-operations | ITV-239, ITV-680, ITV-966 |
+| STATE-§3.2.2-14 | 3.2.2 | MUST_NOT | sdk | behavioural_negative | A repeated PURGE with no later write MUST NOT generate a second audit event. | — | ITV-239, ITV-680, ITV-966 |
 | STATE-§3.2.2-15 | 3.2.2 | MUST | sdk | behavioural_positive | A PURGE after a later write MUST execute the procedure and generate a new audit event | arsia-audit-record | ITV-680 |
 | STATE-§3.2.2-16 | 3.2.2 | MUST | sdk | procedural | The implementation MUST determine from stored state the generations whose values PURGE removes and entry_retained_until (latest instant), with or without a live entry | — | ITV-683, ITV-686, ITV-687 |
 | STATE-§3.2.2-17 | 3.2.2 | MUST_NOT | sdk | behavioural_negative | Within-retention status and retention instants MUST NOT be taken from the PURGE request | arsia-state-operations | INV-99 |
 | STATE-§3.2.2-18 | 3.2.2 | MUST | sdk | behavioural_positive | A PURGE within retention MUST carry retention_override (reason, determination_ref) | arsia-state-operations | ITV-682, INV-95, INV-96 |
-| STATE-§3.2.2-19 | 3.2.2 | MUST | sdk | behavioural_negative | Without retention_override, a PURGE within retention MUST be rejected with invalid_request and {within_retention, entry_retained_until}, removing nothing | arsia-message | ITV-685, INV-97, INV-98 |
+| STATE-§3.2.2-19 | 3.2.2 | MUST | sdk | behavioural_negative | Without retention_override, a PURGE within retention MUST be rejected with invalid_request and {within_retention, entry_retained_until}, removing nothing | arsia-message | ITV-685, INV-97, INV-98, ITV-987, ITV-988 |
 | STATE-§3.2.2-20 | 3.2.2 | MUST | sdk | behavioural_positive | The state_purge audit event MUST record within_retention, entry_retained_until and, when carried, retention_override | arsia-audit-record | ITV-683, ITV-684, INV-92, INV-93, INV-94, INV-100 |
 | STATE-§3.2.2-21 | 3.2.2 | MUST | operational_policy | behavioural_positive | The operator MUST keep the determination referenced by determination_ref retrievable while the state_purge record is retained | — | — |
 | STATE-§3.3.1-01 | 3.3.1 | REQUIRED | sdk | structural | GRANT payload.args.key_pattern field is REQUIRED | arsia-state-operations | ITV-51 |
@@ -235,19 +235,34 @@
 | STATE-§3.3.1-05 | 3.3.1 | MUST | sdk | behavioural_positive | The pattern MUST start with the granting agent's agent-id prefix. | — | ITV-945, ITV-946, ITV-947 |
 | STATE-§3.3.1-06 | 3.3.1 | MUST_NOT | sdk | behavioural_negative | An agent MUST NOT grant access to keys it does not own. | — | ITV-241, ITV-947 |
 | STATE-§3.3.1-07 | 3.3.1 | MUST | sdk | behavioural_positive | GRANT MUST be rejected when the key pattern prefix does not match the request's from field | — | ITV-241, ITV-242, ITV-947 |
-| STATE-§3.3.1-08 | 3.3.1 | MUST | sdk | behavioural_positive | State operations on non-owned entries MUST verify an active, matching, unexpired grant exists | — | ITV-243 |
+| STATE-§3.3.1-08 | 3.3.1 | MUST | sdk | behavioural_positive | State operations on non-owned entries MUST verify an active, matching, unexpired grant exists | — | ITV-243, ITV-953, ITV-955, ITV-956 |
 | STATE-§3.3.1-09 | 3.3.1 | MUST | sdk | procedural | GRANT MUST generate a "state_grant" audit event when audit_required is true | arsia-audit-record | ITV-98, ITV-244, ITV-530 |
 | STATE-§3.3.1-10 | 3.3.1 | MUST | sdk | structural | The scope of a pattern, read as a key is read, MUST be agent or shared | arsia-state-operations | ITV-939, ITV-945, INV-522, INV-527 |
 | STATE-§3.3.1-11 | 3.3.1 | MUST | sdk | behavioural_negative | A GRANT whose pattern is not one that §3.3.1 admits MUST be rejected with invalid_request, whoever sends it | arsia-state-operations | ITV-240, INV-522, INV-523, INV-524, INV-527, INV-530, INV-531 |
-| STATE-§3.3.1-12 | 3.3.1 | MUST | sdk | behavioural_negative | A GRANT whose pattern is admitted and whose owner is not the agent identified in the from field MUST be rejected with forbidden | — | ITV-947 |
-| STATE-§3.3.2-01 | 3.3.2 | MUST | sdk | behavioural_positive | In-flight operations arriving after a REVOKE MUST be rejected | — | ITV-245 |
+| STATE-§3.3.1-12 | 3.3.1 | MUST | sdk | behavioural_negative | A GRANT whose pattern is admitted and whose owner is not the agent identified in the from field MUST be rejected with forbidden | — | ITV-947, ITV-975 |
+| STATE-§3.3.2-01 | 3.3.2 | MUST | sdk | behavioural_positive | In-flight operations arriving after a REVOKE MUST be rejected when the revoked grant was the only one that gave the grantee the right: a GET or a SET with forbidden, while a QUERY or a SNAPSHOT no longer returns the entries that only that grant let the agent read; another grant in force still gives its right | — | ITV-245, ITV-956, ITV-970 |
 | STATE-§3.3.2-02 | 3.3.2 | MUST | sdk | behavioural_positive | REVOKE of a non-existent or already-revoked grant MUST return success (idempotent) | arsia-state-operations | ITV-106, ITV-246 |
 | STATE-§3.3.2-03 | 3.3.2 | MUST_NOT | sdk | behavioural_negative | Repeated REVOKE on the same grant MUST NOT generate a second audit event | — | ITV-246 |
 | STATE-§3.3.2-04 | 3.3.2 | MUST_NOT | sdk_enabled | behavioural_negative | An agent other than the grantor agent MUST NOT revoke a grant | — | ITV-247 |
 | STATE-§3.3.2-05 | 3.3.2 | MUST | sdk | behavioural_positive | REVOKE request's from field MUST match the original grantor of the grant | — | ITV-247, ITV-248 |
-| STATE-§3.3.2-06 | 3.3.2 | MUST | sdk | behavioural_positive | REVOKE by a non-grantor MUST return error code "forbidden" | arsia-message | ITV-248 |
+| STATE-§3.3.2-06 | 3.3.2 | MUST | sdk | behavioural_positive | REVOKE by a non-grantor MUST return error code "forbidden" | arsia-message | ITV-248, ITV-976 |
 | STATE-§3.3.2-07 | 3.3.2 | MUST | sdk | procedural | REVOKE MUST generate a "state_revoke" audit event when audit_required is true | arsia-audit-record | ITV-104, ITV-249, ITV-531 |
 | STATE-§3.3.2-08 | 3.3.2 | REQUIRED | sdk | structural | REVOKE payload.args.grant_id field is REQUIRED | arsia-state-operations | ITV-107 |
+| STATE-§3.5-01 | 3.5 | MUST | sdk | behavioural_positive | An implementation MUST decide a state operation in the order of §3.5 — the message, then the token and the capabilities, then the right over the key, then the entry — and the first step that refuses determines the answer | — | ITV-974, INV-533, INV-534 |
+| STATE-§3.5-02 | 3.5 | MUST | sdk | structural | The key of a state operation MUST be a key (§2.1.1) and the scope of a SET MUST be the scope read from its key: a message that fails is answered with invalid_request, from the message alone | arsia-state-operations | INV-533, INV-534 |
+| STATE-§3.5-03 | 3.5 | MUST | sdk | behavioural_negative | An agent that has no right over the key for the operation MUST be answered with forbidden | — | ITV-951, ITV-952, ITV-961, ITV-962, ITV-967, ITV-978, ITV-979, ITV-981, ITV-982, INV-532 |
+| STATE-§3.5-04 | 3.5 | MUST_NOT | sdk | behavioural_negative | An implementation MUST NOT give an answer or a diagnostic that depends on what is stored under the key before the requesting agent has the right that the diagnostic presupposes | — | ITV-959 |
+| STATE-§3.5-05 | 3.5 | MUST | sdk | behavioural_positive | An implementation MUST judge each grant on its own: the revocation or the expiry of one grant leaves the rights that another gives | — | ITV-955, ITV-956, ITV-977 |
+| STATE-§3.5-06 | 3.5 | MUST_NOT | sdk | behavioural_negative | A grant MUST NOT be taken to give a right over a session key or a global key, nor the right to create an entry, to create one again after a deletion, to delete or to purge | — | ITV-958, ITV-959, ITV-963, ITV-973 |
+| STATE-§3.5-07 | 3.5 | MUST | sdk | behavioural_positive | An update under a grant MUST leave the entry with its owner | — | ITV-957 |
+| STATE-§3.5-08 | 3.5 | MUST | sdk | behavioural_positive | The implementation MUST establish the other agent of a session from the exchange itself and MUST NOT take it from the text of the key or from a grant | — | ITV-971, ITV-972, ITV-973, ITV-983, ITV-984 |
+| STATE-§3.5-09 | 3.5 | MUST_NOT | sdk | behavioural_negative | For the same request, the same grants and the same session, a forbidden error for the lack of a right MUST NOT depend, in any of its members, on whether an entry exists under the key or on anything that is stored of it | — | ITV-951, ITV-952, ITV-962, ITV-967 |
+| STATE-§3.5-10 | 3.5 | MUST | sdk | behavioural_negative | A SET of a read_write grantee for a covered key that has no live entry MUST be answered with forbidden, also when it states preconditions, and MUST NOT create an entry | — | ITV-958, ITV-959 |
+| STATE-§3.5-11 | 3.5 | MUST_NOT | sdk | behavioural_negative | null MUST NOT be returned to an agent that may not read the key | — | ITV-950, ITV-952, ITV-954 |
+| STATE-§3.5-12 | 3.5 | MUST | sdk | behavioural_positive | A DELETE by the owner of a key that has no live entry MUST succeed, and the implementation MUST NOT create an entry or a generation, alter a version or generate a state_delete event | — | ITV-964 |
+| STATE-§3.5-13 | 3.5 | MUST | sdk | behavioural_negative | A PURGE by the owner of a key under which no generation is held and that repeats no purge MUST be answered with not_found, and no generation or state_purge event is made up for it | — | ITV-965, ITV-966 |
+| STATE-§3.5-14 | 3.5 | MUST_NOT | sdk | behavioural_positive | A QUERY MUST NOT be refused for the lack of a right over an entry: the entries that the requesting agent may not read MUST be left out before the result is counted, ordered and paged | — | ITV-968, ITV-969 |
+| STATE-§3.5-15 | 3.5 | MUST | sdk | behavioural_positive | A SNAPSHOT MUST NOT be refused for the lack of a right over an entry, MUST return only the versions of as_of of the entries that the agent may read at the instant of the request, and MUST compute its hash over the entries returned | — | ITV-970, ITV-983, ITV-984 |
 | STATE-§4.1-01 | 4.1 | MUST | sdk | behavioural_positive | Retention policy governs how long state entries MUST be kept before physical removal | — | — |
 | STATE-§4.1.1-01 | 4.1.1 | MUST_NOT | sdk | behavioural_negative | Entries MUST NOT be physically deleted before the profile retention minimum expires, except via PURGE with a recorded retention override (§3.2.2) | — | ITV-250 |
 | STATE-§4.1.1-02 | 4.1.1 | MUST_NOT | sdk | behavioural_negative | Entry-level retention MUST NOT reduce retention below the profile retention minimum | — | ITV-251 |
@@ -444,7 +459,7 @@
 | STATE-§8.2.1-01 | 8.2.1 | MUST | sdk | behavioural_positive | arsiaprotocol.state.purge and .snapshot MUST be explicitly granted; wildcards do not include them (non-delegable per Actions §1.2 condition 3) | — | ITV-267, INV-23, INV-24 |
 | STATE-§8.2.1-02 | 8.2.1 | MUST | external | behavioural_positive | Elevated capability restriction MUST be enforced by both Authorization Servers and state implementations | — | — |
 | STATE-§8.2.2-01 | 8.2.2 | MUST | sdk | behavioural_positive | State implementations MUST enforce capabilities per ARSIA-Core.md §6.4. | — | ITV-268 |
-| STATE-§8.3-01 | 8.3 | MUST | sdk | procedural | All state operations MUST generate audit events when the envelope's compliance.audit_required is true | — | ITV-269 |
+| STATE-§8.3-01 | 8.3 | MUST | sdk | procedural | All state operations MUST generate audit events when the envelope's compliance.audit_required is true; an operation that changes nothing has no event of a change | — | ITV-269, ITV-964, ITV-965 |
 | STATE-§8.3-02 | 8.3 | MUST | sdk | behavioural_positive | An entry of a scope other than session that has no zone of its own MUST inherit the message's filled data residency value (profile default included) when payload.args does not set data_residency; a SET without it does not change an entry's own zone | — | ITV-536 |
 | STATE-§8.3-03 | 8.3 | MUST | sdk | behavioural_positive | A payload.args.data_residency present in a SET MUST lie within the residency restriction composed for the message (Core §4.3.10.5): normalized, it MUST be a subset of it; precedence selects an equal or narrower zone | — | ITV-537, ITV-717, ITV-718 |
 | STATE-§8.3-04 | 8.3 | MUST | sdk | behavioural_positive | When the SET creates the entry, the entry MUST inherit the retention value that applies: payload.args.retention or, when absent, the envelope's compliance.retention | — | ITV-538 |
@@ -474,11 +489,12 @@
 | STATE-§10.2-03 | 10.2 | MUST | sdk | behavioural_positive | State values MUST be treated as data, not as code or commands | — | — |
 | STATE-§10.2-04 | 10.2 | MUST | sdk_enabled | behavioural_positive | Agents MUST validate and sanitise consumed state values before use in injection-prone contexts | — | — |
 | STATE-§10.2-05 | 10.2 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD enforce rate limits on state operations per agent discovery metadata | — | — |
-| STATE-§10.2-06 | 10.2 | SHOULD_NOT | sdk_enabled | behavioural_positive | Agents SHOULD NOT be able to discover the existence of entries they cannot access | — | — |
-| STATE-§10.2-07 | 10.2 | MUST | sdk | behavioural_positive | QUERY and GET MUST return empty results (not errors) when agent lacks access, except missing capabilities | — | ITV-273 |
+| STATE-§10.2-06 | 10.2 | SHOULD_NOT | sdk_enabled | behavioural_positive | Agents SHOULD NOT be able to discover the existence of entries they cannot access | — | ITV-951, ITV-952 |
+| STATE-§10.2-07 | 10.2 | MUST | sdk | behavioural_positive | A QUERY and a SNAPSHOT MUST leave out the entries that the agent may not read and MUST NOT report an error for them | — | ITV-273, ITV-968, ITV-970 |
 | STATE-§10.2-08 | 10.2 | MUST | sdk | behavioural_positive | An implementation whose backend maps keys to paths, object names or another hierarchical namespace MUST treat every segment of a key as data | arsia-state-operations | ITV-745 |
 | STATE-§10.2-09 | 10.2 | MUST | sdk | behavioural_positive | Such an implementation MUST keep each operation confined to the storage space authorised for that operation, whatever the key contains | — | ITV-745 |
 | STATE-§10.2-10 | 10.2 | MUST | sdk | behavioural_positive | Such an implementation MUST preserve the identity of keys: different keys map to different stored objects | — | — |
+| STATE-§10.2-11 | 10.2 | MUST | sdk | behavioural_negative | A GET, a SET, a DELETE and a PURGE of an agent without a right over the key MUST be answered with forbidden, and that answer MUST be the same whether or not an entry exists under the key | — | ITV-951, ITV-952, ITV-961, ITV-962, ITV-967 |
 | STATE-§10.3-01 | 10.3 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD use constant-time key comparison when lookups may reveal other agents' entries | — | — |
 | STATE-§10.3-02 | 10.3 | SHOULD_NOT | sdk_enabled | behavioural_positive | Agents SHOULD NOT be able to infer the storage usage of other agents | — | — |
 | STATE-§10.3-03 | 10.3 | MUST | sdk | behavioural_positive | QUERY result counts MUST only reflect entries accessible to the requesting agent | — | ITV-274 |
@@ -509,11 +525,11 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 497 |
-| Schema ≠ — | 204 |
-| Vector ≠ — | 292 |
-| Both ≠ — | 155 |
-| Both = — (gaps) | 156 |
+| Total requirements | 513 |
+| Schema ≠ — | 205 |
+| Vector ≠ — | 310 |
+| Both ≠ — | 157 |
+| Both = — (gaps) | 155 |
 
 ### Per-section breakdown
 
@@ -521,14 +537,14 @@ Generated: 2026-07-22
 |---|-------|-----------|-----------|---------|---------|
 | 1 | 38 | 7 | 17 | 4 | 18 |
 | 2 | 90 | 34 | 51 | 24 | 29 |
-| 3 | 117 | 58 | 97 | 52 | 14 |
+| 3 | 132 | 59 | 113 | 54 | 14 |
 | 4 | 36 | 5 | 8 | 1 | 24 |
 | 5 | 34 | 9 | 14 | 8 | 19 |
 | 6 | 19 | 14 | 8 | 8 | 5 |
 | 7 | 102 | 60 | 66 | 43 | 19 |
 | 8 | 21 | 10 | 19 | 9 | 1 |
 | 9 | 3 | 2 | 2 | 2 | 1 |
-| 10 | 26 | 4 | 6 | 3 | 19 |
+| 10 | 27 | 4 | 8 | 3 | 18 |
 | 11 | 11 | 1 | 4 | 1 | 7 |
 
 ## Draft-02 Delta (normative changes traced)
@@ -560,3 +576,4 @@ Generated: 2026-07-22
 | a record written for a request after it was resolved: the resolution of the acceptance for its own anchor, not evaluated again, retained until each floor counted from that anchor | §7.1 | — | ITV-901..903, INV-472 |
 | a DELETE by an agent that is not the owner, with the capability that the operation requires, is refused with forbidden and details that require no member | §3.1.3 | — | ITV-929, ITV-933, INV-518 |
 | a state key has one reading — the scope is the second segment when it is a scope word, the third after a resource segment otherwise; the owner compared whole; the four scope words no resource segment of a state owner; the scope of a SET and the reserved prefix read at their position; the pattern of a grant read as a key, of the scope agent or shared, a whole key of 512 characters or a prefix of 513 with its asterisk, refused with invalid_request when it is not admitted and with forbidden when its owner is another agent; the state held under an earlier reading | §2.1.1, §2.1.4, §2.2, §3.1.2, §3.3.1, §10.2 | state-entry, state-operations | ITV-172, ITV-173, ITV-175, ITV-240, ITV-244, ITV-540, ITV-541, ITV-934..948, INV-519..531 |
+| the authorization of state operations, stated once: the order of the decisions, the message before the token and the right before the entry; the right over a key by scope and by operation; a refusal for the lack of a right that does not depend on what is stored; grants judged one by one, the update of a read_write grantee that keeps the owner and creates nothing; the session, generation by generation; null only to a reader; the DELETE and the PURGE of nothing; the grants that a PURGE revokes; QUERY and SNAPSHOT that leave an entry out and are not refused for the lack of a right over it | §3.5, §1.3, §2.1.1, §2.1.3, §3.1.1, §3.1.2, §3.1.3, §3.1.4, §3.2.1, §3.2.2, §3.3.1, §3.3.2, §8.3, §8.4, §10.2 | state-operations | ITV-949..991, INV-532..534 |

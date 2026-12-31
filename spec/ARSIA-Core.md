@@ -4189,7 +4189,7 @@ depend on the cause of the refusal:
 | A prior approval was denied (ARSIA-Actions.md §3.4, Path 2) | `oversight_decision` with the value `"denied"`, `approver_id`, and `reason`, which is a string or `null` |
 | The approval deadline expired (ARSIA-Actions.md §3.4, Path 3) | `oversight_decision` with the value `"expired"`, and `deadline` |
 | The risk level of the action exceeds the limit of the capability (ARSIA-Identity.md §7.7) | `risk_level_exceeded` with the value `true`, `max_risk_level` and `action_risk_level` |
-| Another rule that requires this code, such as the ownership of a state entry (ARSIA-State.md §3.1.3) or the role of the sender in an escrow (ARSIA-Assets.md §4.1, §4.2.3, §4.2.4) | Those that the section that determines the refusal requires. When it requires none, an empty object is sufficient |
+| Another rule that requires this code, such as the right over a state key (ARSIA-State.md §3.5) or the role of the sender in an escrow (ARSIA-Assets.md §4.1, §4.2.3, §4.2.4) | Those that the section that determines the refusal requires. When it requires none, an empty object is sufficient |
 
 For a capability that the token does not cover:
 <!-- example: arsia-message.schema.json#/$defs/error-details-forbidden -->
