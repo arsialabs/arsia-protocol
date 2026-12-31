@@ -1,7 +1,7 @@
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Test Vectors
 
-1563 test vectors (602 schema-valid, 386 expected-invalid, 552 runtime-only, 23 raw parse vectors — validator classification) for
+1587 test vectors (625 schema-valid, 387 expected-invalid, 552 runtime-only, 23 raw parse vectors — validator classification) for
 validating ARSIA Protocol implementations. Vectors with a `crypto` block use real Ed25519,
 ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures, and declare the expected
 verification outcome (`crypto.expect_signature`). Signatures outside a crypto block verify with the
@@ -12,7 +12,7 @@ catalog key of their `kid` unless the vector declares a signature negative (see
 
 | File | Description |
 |------|-------------|
-| [arsia-test-vectors.json](arsia-test-vectors.json) | 1563 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
+| [arsia-test-vectors.json](arsia-test-vectors.json) | 1587 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
 | [keypairs.json](keypairs.json) | 55 test signature keypairs: 50 Ed25519, 2 ES256 (P-256), 3 RSA, and one X25519 encryption keypair in `encryption_keypairs`, declared by `use`/`kty`/`crv` and never used for signing (NOT secrets — committed intentionally). Of the 55 signing keypairs, 17 are listed under `draft-02`, 35 were imported from Draft-01.1, and 3 are listed under `generated`. The `provenance` member gives the key IDs and SHA-256 digest for each group, including the separate `encryption` group. One of the generated keys, `agent:arsialabs.demo.arbitrator#key1`, signs the dispute notification ITV-746. `agent:acme.legacy-system#rsa1024` is an RSA key of 1024 bits, deliberately below the 2048-bit minimum of Core §5.1, for the key-size negative ITV-425 only. Derivations are stated in the file |
 
 ## Vector Formats
@@ -24,7 +24,7 @@ fields of every other format, both ways:
 | Format | Count | Description |
 |--------|-------|-------------|
 | `message-only` | 461 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
-| `schema-ref` | 1075 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
+| `schema-ref` | 1099 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
 | `hybrid` | 4 | Full message validated against a named schema. Uses `schema_ref` + `message` + `expected` fields. |
 | `raw` | 23 | Exact received bytes, checked only by the Core §5.2 pipeline steps 2–4. Uses `raw_hex` + `expected_parse` fields. |
 
@@ -48,15 +48,15 @@ itself stops the tools.
 
 | Prefix | Category | Count |
 |--------|----------|-------|
-| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 991 |
-| `INV-` | Invalid (all specs) | 534 |
+| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 1013 |
+| `INV-` | Invalid (all specs) | 536 |
 | `CTV-` | Core (envelope, intents, compliance, raw parsing) | 20 |
 | `STV-` | State (operations, audit records) | 7 |
 | `ATV-` | Assets (receipts, reversals, escrow) | 6 |
 | `ACTV-` | Actions (explainability, rollback) | 3 |
 | `RTV-` | Routing (broker relay) | 2 |
 
-Next available ID: **ITV-992** / **INV-535** / **CTV-21**
+Next available ID: **ITV-1014** / **INV-537** / **CTV-21**
 
 ## Runtime-Only Vectors
 
@@ -614,6 +614,60 @@ determination of the operator, it is refused and removes nothing (ITV-987, ITV-9
 that is created again in another session shows which generation each agent is returned (ITV-983,
 ITV-984). These members of `input` and of `expect` belong to the scenarios: the protocol defines no
 member for them.
+
+A `state_residency` scenario states which data residency applies to each version that a sequence of
+SETs writes, and when the compliance warning of State §2.1.10 is due. `input.steps` are the SETs, in
+order. Each has `at`, the instant at which it is processed, `from`, its sender, which is the owner
+read from the key, and `args`, the arguments of the SET. `compliance` is the `compliance` object of
+the envelope; a step without it is a message whose envelope has none. A step can give
+`idempotency_key`, the `idempotency.key` of its message: a later step with the same key is the same
+message received again, which Core §10.3 admits. `input.served_zones`, when present, lists the
+country codes in which the implementation has storage; without it the implementation can serve every
+zone. The store begins empty, so no entry has a zone of its own before the first step that gives it
+one. The `data` of the vector is the SET of the last step.
+
+`expect.answers` has one answer for each step. `answer` is `response`, or the code of the error, and
+`details` has the details of an error, or is `null`. `written` says whether the step wrote a
+version: a SET that the store accepts for its residency is still refused by another rule, and then
+writes none. `version` is the version written, or the version of the stored answer that a repetition
+returns. `residency` has the `zone` that applies to the version and its `source`: `own` for the zone
+of the entry itself, declared in the arguments or kept from an earlier version; `inherited` for the
+filled value of the message of that step, a profile default included; `none` when no geographic
+constraint applies. `residency_warning` says whether the warning of State §2.1.10 is due for the
+step: the section requires it for each version that is written in that situation.
+`audit_override_warning` says whether the resolution of the message overrode `audit_required`, which
+is the condition of another compliance warning, the one that Core §4.3.8 Rule 7 recommends; it
+stands when a later rule then refuses the SET, and is not stated of a SET that is refused before its
+resolution or by it. `expect.state` is what the store holds at the end: `entries`, with the versions
+of each key, each with its `pii_classification`, its `zone`, its `source` and its
+`residency_warning`; and `residency_warnings`, the warnings in the order in which they are due, each
+with its `key` and its `version`. The zone that applies to a version is stated apart: an inherited
+zone is not a member of a StateEntry. These members of `input` and of `expect` belong to the
+scenarios: the protocol defines no member for them.
+
+The absence of `data_residency` in the arguments decides nothing by itself. A version with a zone of
+its own (ITV-993, ITV-999) or with an inherited one (ITV-994, ITV-995) has no warning, and a version
+of personal or sensitive data to which no zone applies is written with it (ITV-996, ITV-997,
+ITV-998). An inherited zone is that of each message (ITV-1000). ITV-999 shows which zone is selected
+for an entry; the restrictions of each message stay in force. The warning is of each version, and a
+repetition gives none (ITV-1001, ITV-1002). Pseudonymised data have none, and a session-scoped
+entry, which inherits no zone from its message, is outside the recommendation and the warning
+(ITV-1003, ITV-1004). A SET that another rule refuses writes no version and gives no such warning: a
+zone outside the restriction of the message (ITV-1005), a zone that the implementation cannot serve
+(ITV-1006, and ITV-1013 with the audit override of its message), a missing legal basis whatever
+`pii_involved` states (ITV-1007 to ITV-1010), an update that the retention of the generation refuses
+(ITV-1012), and arguments that the operations schema refuses (INV-535, INV-536).
+
+The validator checks the `data` of each vector, a SET, against the operations schema, and nothing of
+the scenario: the `compliance` objects, the answers and the final state are for an implementation to
+exercise. The `compliance` object of ITV-1009 states `pii_involved` true without `legal_basis`: the
+compliance schema refuses that object, and the scenario gives it on purpose, as the message whose
+SET is rejected with `missing_legal_basis`. The scenarios show one cause of refusal at a time, and
+state no order among the rules. They do not show a repetition of a request that wrote nothing, a
+session-scoped entry together with `served_zones`, or an entry classified `personal` whose
+`legal_basis` is none of the six of State §5.2. ITV-202 is the operation alone: it is valid, and
+decides no warning. ITV-540 and ITV-559 are messages whose SET has the warning when the entry has no
+earlier zone of its own and the SET writes the version; neither vector states those two conditions.
 
 ### Signatures outside a crypto block
 

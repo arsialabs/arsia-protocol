@@ -87,8 +87,8 @@
 | STATE-§2.1.10-04 | 2.1.10 | SHOULD | deployment | behavioural_positive | Implementations SHOULD encrypt pseudonymised data at rest. | — | — |
 | STATE-§2.1.10-05 | 2.1.10 | MUST | sdk | behavioural_positive | compliance.legal_basis MUST be set in the envelope creating or updating personal entries | arsia-compliance-field, arsia-message | ITV-201 |
 | STATE-§2.1.10-06 | 2.1.10 | MUST | sdk | behavioural_positive | SET operations for "personal" entries without a legal basis MUST be rejected. | — | ITV-201 |
-| STATE-§2.1.10-07 | 2.1.10 | MUST | sdk | behavioural_positive | Personal entries MUST have data_residency set (entry-level or inherited from compliance profile) | arsia-state-entry, arsia-state-operations | ITV-202 |
-| STATE-§2.1.10-08 | 2.1.10 | SHOULD | sdk_enabled | behavioural_positive | Implementations SHOULD warn when personal data lacks an explicit data residency constraint | — | — |
+| STATE-§2.1.10-07 | 2.1.10 | SHOULD | sdk_enabled | behavioural_positive | An entry classified personal or sensitive SHOULD have a data residency: a zone of its own or a zone that it inherits (§2.1.9); the recommendation does not apply to session-scoped entries | — | ITV-993, ITV-994, ITV-995, ITV-999, ITV-1004 |
+| STATE-§2.1.10-08 | 2.1.10 | MUST | sdk | behavioural_positive | When a SET writes a version of an entry classified personal or sensitive, of a scope other than session, and no geographic constraint applies to the entry, the implementation MUST log a compliance warning: at each such write, from the classification and the zone of that version, and for no SET that writes no version | — | ITV-994, ITV-996, ITV-997, ITV-998, ITV-1000, ITV-1001, ITV-1002, ITV-1003, ITV-1004, ITV-1007, ITV-1012 |
 | STATE-§2.1.10-09 | 2.1.10 | MUST | operational_policy | behavioural_positive | Personal entries MUST be included in GDPR Art. 30 records of processing activities | — | — |
 | STATE-§2.1.10-10 | 2.1.10 | MUST | deployment | behavioural_positive | Implementations MUST encrypt personal data at rest (§10.4). | — | — |
 | STATE-§2.1.10-11 | 2.1.10 | MUST | sdk | behavioural_positive | Changing pii_classification requires a new SET creating a new version with the updated value | — | ITV-203 |
@@ -96,6 +96,8 @@
 | STATE-§2.1.10-13 | 2.1.10 | MUST | sdk | structural | "sensitive" entries: pii_special_categories MUST be present with at least one value | arsia-state-entry, arsia-state-operations | INV-21 |
 | STATE-§2.1.10-14 | 2.1.10 | MUST | deployment | behavioural_positive | "sensitive" entries: implementations MUST encrypt data at rest | — | — |
 | STATE-§2.1.10-15 | 2.1.10 | SHOULD | deployment | behavioural_positive | "sensitive" entries: implementations SHOULD restrict read access to authorized agents for the specific category | — | — |
+| STATE-§2.1.10-16 | 2.1.10 | MUST_NOT | sdk | behavioural_negative | The implementation MUST NOT reject a SET solely because no geographic constraint applies to the entry, and the stored entry remains valid; the SET stays subject to every other rule, whose refusals — among them a zone outside the restriction composed for the message, a zone that cannot be served, a missing legal basis, the requirements of a sensitive entry — are unchanged | arsia-state-operations, arsia-state-entry | ITV-202, ITV-992, ITV-996, ITV-1005, ITV-1006, ITV-1007, ITV-1012, INV-535 |
+| STATE-§2.1.10-17 | 2.1.10 | MUST | sdk | behavioural_positive | The compliance warning for the residency of personal data MUST be identifiable by its cause, apart from the other compliance warnings, that of Core §4.3.8 Rule 7 among them | — | ITV-1011, ITV-1013 |
 | STATE-§2.1.11-01 | 2.1.11 | REQUIRED | sdk | structural | pii_special_categories is REQUIRED when pii_classification is "sensitive" | arsia-state-entry, arsia-state-operations | INV-21 |
 | STATE-§2.1.11-02 | 2.1.11 | MUST_NOT | sdk | behavioural_negative | pii_special_categories MUST NOT be present when pii_classification is not "sensitive" | arsia-message, arsia-state-entry, arsia-state-operations | INV-22, INV-237, INV-238 |
 | STATE-§2.1.11-03 | 2.1.11 | MUST | sdk | structural | pii_special_categories MUST contain at least one value from the GDPR Art. 9(1) enum | arsia-state-entry | — |
@@ -525,18 +527,18 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 513 |
+| Total requirements | 515 |
 | Schema ≠ — | 205 |
-| Vector ≠ — | 310 |
+| Vector ≠ — | 313 |
 | Both ≠ — | 157 |
-| Both = — (gaps) | 155 |
+| Both = — (gaps) | 154 |
 
 ### Per-section breakdown
 
 | § | Total | Schema ≠ — | Vector ≠ — | Both ≠ — | Both = — |
 |---|-------|-----------|-----------|---------|---------|
 | 1 | 38 | 7 | 17 | 4 | 18 |
-| 2 | 90 | 34 | 51 | 24 | 29 |
+| 2 | 92 | 34 | 54 | 24 | 28 |
 | 3 | 132 | 59 | 113 | 54 | 14 |
 | 4 | 36 | 5 | 8 | 1 | 24 |
 | 5 | 34 | 9 | 14 | 8 | 19 |
@@ -577,3 +579,4 @@ Generated: 2026-07-22
 | a DELETE by an agent that is not the owner, with the capability that the operation requires, is refused with forbidden and details that require no member | §3.1.3 | — | ITV-929, ITV-933, INV-518 |
 | a state key has one reading — the scope is the second segment when it is a scope word, the third after a resource segment otherwise; the owner compared whole; the four scope words no resource segment of a state owner; the scope of a SET and the reserved prefix read at their position; the pattern of a grant read as a key, of the scope agent or shared, a whole key of 512 characters or a prefix of 513 with its asterisk, refused with invalid_request when it is not admitted and with forbidden when its owner is another agent; the state held under an earlier reading | §2.1.1, §2.1.4, §2.2, §3.1.2, §3.3.1, §10.2 | state-entry, state-operations | ITV-172, ITV-173, ITV-175, ITV-240, ITV-244, ITV-540, ITV-541, ITV-934..948, INV-519..531 |
 | the authorization of state operations, stated once: the order of the decisions, the message before the token and the right before the entry; the right over a key by scope and by operation; a refusal for the lack of a right that does not depend on what is stored; grants judged one by one, the update of a read_write grantee that keeps the owner and creates nothing; the session, generation by generation; null only to a reader; the DELETE and the PURGE of nothing; the grants that a PURGE revokes; QUERY and SNAPSHOT that leave an entry out and are not refused for the lack of a right over it | §3.5, §1.3, §2.1.1, §2.1.3, §3.1.1, §3.1.2, §3.1.3, §3.1.4, §3.2.1, §3.2.2, §3.3.1, §3.3.2, §8.3, §8.4, §10.2 | state-operations | ITV-949..991, INV-532..534 |
+| the residency of personal data, recommended and not required: the condition of the arguments of a SET removed from the schema; the compliance warning for a version written without a geographic constraint, at each write and for no refusal or repetition; a SET not rejected for the absence of a residency; the zone of the entry itself, which is kept, and the inherited one, which is that of each message; session-scoped entries outside the item; STATE-23 | §2.1.10, §9 | state-operations, state-entry | ITV-202, ITV-992..1013, INV-535..536 |

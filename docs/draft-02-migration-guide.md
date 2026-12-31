@@ -1373,7 +1373,54 @@ which State stated in several places that did not agree. State §3.5 now states 
   descriptions of ITV-243 and ITV-273 follow the section. STATE-07 asks for the same refusal for a
   key without an entry, and STATE-22 is new.
 
-## 28. What did NOT change
+## 28. The residency of personal data (validation relaxed)
+
+The wire version stays `2.0`. No member, capability or error code is added. State §2.1.10
+recommended a data residency for personal data and required a compliance warning when there was
+none. The operations schema required the argument, a row of the traceability matrix stated the
+requirement, and ITV-202 expected the refusal. They now follow the section.
+
+- **What changes.** The absence of `payload.args.data_residency` is no longer a cause of refusal by
+  the operations schema, which required the argument of a SET whose `pii_classification` is
+  `"personal"` or `"sensitive"`. The SET stays subject to every other rule. Nothing else of the
+  schema changes: the format of a zone and the special categories of a sensitive entry are verified
+  as before. An implementation that validated the arguments with the schema and refused such a SET
+  for that member alone now goes on to the other rules.
+- **The zone that applies (State §2.1.9, §8.3 rule 1; unchanged).** When the argument is absent, an
+  entry that has a zone of its own keeps it. An entry without a zone of its own inherits the filled
+  residency value of the current message, if any — `compliance.data_residency`, or the default of
+  the applied profile. If neither supplies a zone, no geographic constraint applies. A zone that an
+  entry inherited is not a zone of its own: the next message can fill another zone, or none.
+- **Recommended, with a warning (State §2.1.10).** An entry classified `"personal"` or `"sensitive"`
+  SHOULD have a data residency. When a SET writes a version of such an entry and no geographic
+  constraint applies to it, the implementation MUST log a compliance warning, and MUST NOT reject
+  the SET solely for that reason: the stored entry remains valid.
+- **When, and what.** The condition is evaluated at each SET that writes a version, from the
+  classification and the zone of that version. A SET that is refused, a write that does not occur
+  and the repetition of a stored result (Core §10.3) give no such warning. The warning is local to
+  the implementation. That it MUST be identifiable by its cause, apart from the other compliance
+  warnings (Core §4.3.8, Rule 7), is now explicit: an implementation whose warning did not state
+  its cause has to state it. No message member, error code or audit event is defined for it.
+- **Session scope.** A session-scoped entry does not inherit the zone of the message, and the
+  recommendation and the warning do not apply to it (State §1.1). Its classification, its other
+  obligations, the rules of the message and the treatment of a zone declared in the arguments are
+  unchanged.
+- **What stays.** A zone declared in the arguments lies within the restriction composed for the
+  message, or the SET is rejected with `obligation_conflict` on the `residency` axis (State §8.3
+  rule 1). A permitted zone that the implementation cannot serve is rejected with
+  `data_residency_violation` (State §4.2.3). A SET of personal data without a legal basis is
+  rejected with `missing_legal_basis`, and a sensitive entry needs an Art. 9(2) basis and its
+  special categories. An update that the retention of its generation does not admit is rejected
+  with `retention_fixed` (State §3.1.2, rule 7). The profiles that fill a zone — MIFID-II, DORA and
+  PAC-AGRICULTURE, `"EU"` — fill it as before.
+- **Test suites.** ITV-202 keeps its identifier and is now `valid`, with `expected_error` `null`:
+  it was the vector of the condition that the schema no longer has, and a suite that expects its
+  refusal has to change. The description of ITV-540 follows the section; its message and its
+  signature are the same. ITV-992 is a stored entry of personal data without `data_residency`.
+  ITV-993 to ITV-1013, INV-535 and INV-536 are `state_residency` scenarios
+  (`test-vectors/README.md`). STATE-23 is new.
+
+## 29. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary

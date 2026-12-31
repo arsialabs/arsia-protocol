@@ -259,7 +259,7 @@
               "$ref": "arsia-common.schema.json#/$defs/iso-3166-1-alpha-2"
             },
             {
-              "description": "ISO 3166-1 alpha-2 zone where the entry MUST be stored. Per ARSIA-State.md §2.1.9."
+              "description": "ISO 3166-1 alpha-2 zone where the entry MUST be stored: the zone of the entry itself. OPTIONAL for every classification. Without it an entry that has a zone of its own keeps it, an entry without one inherits the filled data residency value of the message, if any, and otherwise no geographic constraint applies to the entry (decided at runtime). For personal data the zone is recommended, not required. A session-scoped entry does not inherit the zone of the message, and is outside that recommendation and the compliance warning of ARSIA-State.md §2.1.10: its classification, its other obligations and the treatment of a zone declared here are unchanged. Per ARSIA-State.md §2.1.9, §2.1.10, §8.3 rule 1."
             }
           ]
         },
@@ -365,26 +365,6 @@
                 ]
               }
             }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "pii_classification": {
-                "enum": [
-                  "personal",
-                  "sensitive"
-                ]
-              }
-            },
-            "required": [
-              "pii_classification"
-            ]
-          },
-          "then": {
-            "required": [
-              "data_residency"
-            ]
           }
         },
         {
