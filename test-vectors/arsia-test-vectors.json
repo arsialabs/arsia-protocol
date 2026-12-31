@@ -10666,9 +10666,9 @@
     },
     {
       "id": "ITV-202",
-      "description": "State §2.1.10: INVALID — SET with pii_classification 'personal' but no data_residency. Personal data without a declared residency zone is a compliance risk; data_residency MUST be set. Per ARSIA-State.md §2.1.10.",
+      "description": "State §2.1.10: Valid SET with pii_classification 'personal' and no data_residency. The argument is optional for every classification: the residency of personal data is recommended, and a SET is not refused for its absence. The operation alone does not decide whether the compliance warning is due: that depends on the zone that the entry already has of its own and on what the message fills (ITV-994, ITV-996, ITV-999). Per ARSIA-State.md §2.1.10, §2.1.9, §8.3.",
       "schema_ref": "arsia-state-operations.schema.json",
-      "expected": "invalid",
+      "expected": "valid",
       "data": {
         "type": "arsiaprotocol.state/set",
         "args": {
@@ -10681,7 +10681,7 @@
           "pii_classification": "personal"
         }
       },
-      "expected_error": "invalid_request"
+      "expected_error": null
     },
     {
       "id": "ITV-203",
@@ -23781,7 +23781,7 @@
     },
     {
       "id": "ITV-540",
-      "description": "State §8.3 Rule 3: legal_basis MUST be checked when pii_classification is 'personal'. Runtime validation — schema cannot validate cross-field between compliance.legal_basis and pii_classification. The arguments carry no data_residency, which State §2.1.10 recommends for personal data and the operations schema requires of such a SET: this vector is not validated against that schema.",
+      "description": "State §8.3 Rule 3: legal_basis MUST be checked when pii_classification is 'personal'. Runtime validation — schema cannot validate cross-field between compliance.legal_basis and pii_classification. The arguments and the envelope carry no data_residency, and GDPR-STANDARD fills none: when the entry has no earlier zone of its own and the SET writes the version, no geographic constraint applies to it and the compliance warning of State §2.1.10 is due (ITV-996). The vector states neither of those two conditions.",
       "category": "state",
       "valid": true,
       "skip_schema": true,
@@ -171158,6 +171158,2140 @@
             "keys": {},
             "events": [],
             "grants": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-992",
+      "description": "State §2.1.10: Valid state entry of personal data without data_residency. The residency of personal data is recommended, and an entry to which no geographic constraint applies remains valid. The member is the zone of the entry itself: a zone that an entry inherits from its message is not a member of the entry. Per ARSIA-State.md §2.1.10, §2.1.9.",
+      "schema_ref": "arsia-state-entry.schema.json",
+      "expected": "valid",
+      "data": {
+        "key": "agent:acme.billing/agent/customer-7",
+        "value": {
+          "name": "Maria Silva",
+          "email": "maria@example.com"
+        },
+        "owner_agent_id": "agent:acme.billing",
+        "scope": "agent",
+        "created_at": "2026-06-08T09:00:01.000Z",
+        "updated_at": "2026-06-08T09:00:01.000Z",
+        "pii_classification": "personal",
+        "generation": 1,
+        "version": 1
+      },
+      "expected_error": null
+    },
+    {
+      "id": "ITV-993",
+      "description": "State §2.1.10, §8.3 rule 1: SET of personal data that declares data_residency FR, in a message restricted to EU. FR lies within the restriction composed for the message and is the zone of the entry itself. A geographic constraint applies to the version, and no compliance warning for the residency is due. Per ARSIA-State.md §2.1.10, §8.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal",
+          "data_residency": "FR"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal",
+                "data_residency": "FR"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true,
+                "data_residency": "EU"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": "FR",
+                "source": "own"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": "FR",
+                  "source": "own",
+                  "residency_warning": false
+                }
+              ]
+            },
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-994",
+      "description": "State §2.1.10, §8.3 rule 1: SET of personal data without data_residency, in a message whose compliance.data_residency is DE. The entry has no zone of its own and inherits the filled value of the message. A geographic constraint applies, and no warning is due: the absence of the argument is not, by itself, the absence of a residency. Per ARSIA-State.md §2.1.10, §2.1.9, §8.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true,
+                "data_residency": "DE"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": "DE",
+                "source": "inherited"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": "DE",
+                  "source": "inherited",
+                  "residency_warning": false
+                }
+              ]
+            },
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-995",
+      "description": "State §2.1.10, §8.3 rule 1: SET of personal data without data_residency, under the profile MIFID-II, whose default fills the zone EU. The filled value of the message includes a profile default: the entry inherits EU, and no warning is due. Per ARSIA-State.md §2.1.10, §6.3, §8.3; ARSIA-Core.md §4.3.7.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "MIFID-II",
+                "legal_basis": "contract"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": "EU",
+                "source": "inherited"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": "EU",
+                  "source": "inherited",
+                  "residency_warning": false
+                }
+              ]
+            },
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-996",
+      "description": "State §2.1.10: SET of personal data without data_residency, in a message of GDPR-STANDARD that declares no zone, for a key that has no entry. Neither the entry nor the message supplies a zone: no geographic constraint applies. The SET is not rejected for that reason. The version is written and the compliance warning for the residency of personal data is due. Per ARSIA-State.md §2.1.10, §4.2.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": true,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": true
+                }
+              ]
+            },
+            "residency_warnings": [
+              {
+                "key": "agent:acme.billing/agent/customer-7",
+                "version": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-997",
+      "description": "State §2.1.10: SET of sensitive data, with its special categories and an Art. 9(2) basis, without data_residency and in a message that fills none. A sensitive entry has the obligations of a personal one: the version is written and the compliance warning for the residency is due. Per ARSIA-State.md §2.1.10, §2.1.11.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "diagnosis": "J45"
+          },
+          "scope": "agent",
+          "pii_classification": "sensitive",
+          "pii_special_categories": [
+            "health"
+          ]
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "diagnosis": "J45"
+                },
+                "scope": "agent",
+                "pii_classification": "sensitive",
+                "pii_special_categories": [
+                  "health"
+                ]
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "health_medicine",
+                "audit_required": true
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": true,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "sensitive",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": true
+                }
+              ]
+            },
+            "residency_warnings": [
+              {
+                "key": "agent:acme.billing/agent/customer-7",
+                "version": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-998",
+      "description": "State §2.1.10, §6.6: SET of personal data without data_residency under the profile DSA-VLOP, which declares personal data and fills no zone. No geographic constraint applies: the version is written and the compliance warning is due. Per ARSIA-State.md §2.1.10, §6.6.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "decision": "restricted"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "decision": "restricted"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "DSA-VLOP",
+                "audit_required": true,
+                "human_oversight": "required_within_24h",
+                "explainability_required": true,
+                "pii_involved": true,
+                "legal_basis": "legal_obligation",
+                "retention": "P1096D"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": true,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": true
+                }
+              ]
+            },
+            "residency_warnings": [
+              {
+                "key": "agent:acme.billing/agent/customer-7",
+                "version": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-999",
+      "description": "State §2.1.10, §8.3 rule 1: an entry keeps a zone of its own. The first SET declares data_residency PT. The second omits the argument, in a message that fills no zone: the entry keeps PT and no warning is due. The third omits it in a message restricted to EU, within which PT lies: the entry still keeps PT, and does not inherit EU. The scenario shows which zone is selected for the entry; the restrictions of each message stay in force. Per ARSIA-State.md §2.1.10, §2.1.9, §8.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "M. Silva"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal",
+                "data_residency": "PT"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              }
+            },
+            {
+              "at": "2026-06-08T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              }
+            },
+            {
+              "at": "2026-06-08T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "M. Silva"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true,
+                "data_residency": "EU"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": "PT",
+                "source": "own"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 2,
+              "residency": {
+                "zone": "PT",
+                "source": "own"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 3,
+              "residency": {
+                "zone": "PT",
+                "source": "own"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": "PT",
+                  "source": "own",
+                  "residency_warning": false
+                },
+                {
+                  "version": 2,
+                  "pii_classification": "personal",
+                  "zone": "PT",
+                  "source": "own",
+                  "residency_warning": false
+                },
+                {
+                  "version": 3,
+                  "pii_classification": "personal",
+                  "zone": "PT",
+                  "source": "own",
+                  "residency_warning": false
+                }
+              ]
+            },
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1000",
+      "description": "State §2.1.10, §2.1.9: a zone that an entry only inherited is that of the message that wrote the version, not a zone of its own. The first SET, in a message restricted to DE, gives a version that inherits DE. The second, in a message restricted to FR, gives one that inherits FR. The third, in a message that fills no zone, gives a version to which no geographic constraint applies: it is written, and the compliance warning is due. Per ARSIA-State.md §2.1.10, §2.1.9, §8.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "M. Silva"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true,
+                "data_residency": "DE"
+              }
+            },
+            {
+              "at": "2026-06-08T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true,
+                "data_residency": "FR"
+              }
+            },
+            {
+              "at": "2026-06-08T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "M. Silva"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": "DE",
+                "source": "inherited"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 2,
+              "residency": {
+                "zone": "FR",
+                "source": "inherited"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 3,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": true,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": "DE",
+                  "source": "inherited",
+                  "residency_warning": false
+                },
+                {
+                  "version": 2,
+                  "pii_classification": "personal",
+                  "zone": "FR",
+                  "source": "inherited",
+                  "residency_warning": false
+                },
+                {
+                  "version": 3,
+                  "pii_classification": "personal",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": true
+                }
+              ]
+            },
+            "residency_warnings": [
+              {
+                "key": "agent:acme.billing/agent/customer-7",
+                "version": 3
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1001",
+      "description": "State §2.1.10: the warning is of each version that is written. Two SETs of personal data without a zone write versions 1 and 2, each with its warning. The third declares data_residency PT and has none. The first message is then received again with its idempotency key: the stored answer is returned, no version is written and no further warning is due. Per ARSIA-State.md §2.1.10; ARSIA-Core.md §10.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              },
+              "idempotency_key": "set-customer-7-0001"
+            },
+            {
+              "at": "2026-06-08T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              }
+            },
+            {
+              "at": "2026-06-08T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "M. Silva"
+                },
+                "scope": "agent",
+                "pii_classification": "personal",
+                "data_residency": "PT"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              }
+            },
+            {
+              "at": "2026-06-08T09:00:04.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              },
+              "idempotency_key": "set-customer-7-0001"
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": true,
+              "audit_override_warning": false
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 2,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": true,
+              "audit_override_warning": false
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 3,
+              "residency": {
+                "zone": "PT",
+                "source": "own"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "written": false,
+              "version": 1,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": true
+                },
+                {
+                  "version": 2,
+                  "pii_classification": "personal",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": true
+                },
+                {
+                  "version": 3,
+                  "pii_classification": "personal",
+                  "zone": "PT",
+                  "source": "own",
+                  "residency_warning": false
+                }
+              ]
+            },
+            "residency_warnings": [
+              {
+                "key": "agent:acme.billing/agent/customer-7",
+                "version": 1
+              },
+              {
+                "key": "agent:acme.billing/agent/customer-7",
+                "version": 2
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1002",
+      "description": "State §2.1.10: the warning follows the classification of the version that is written. A SET of personal data without a zone has the warning. A SET that classifies the same key none, without a zone, has none. A third SET classifies it personal again and has the warning. Per ARSIA-State.md §2.1.10.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              }
+            },
+            {
+              "at": "2026-06-08T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "status": "anonymised"
+                },
+                "scope": "agent",
+                "pii_classification": "none"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "audit_required": true
+              }
+            },
+            {
+              "at": "2026-06-08T09:00:03.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": true,
+              "audit_override_warning": false
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 2,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 3,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": true,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": true
+                },
+                {
+                  "version": 2,
+                  "pii_classification": "none",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": false
+                },
+                {
+                  "version": 3,
+                  "pii_classification": "personal",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": true
+                }
+              ]
+            },
+            "residency_warnings": [
+              {
+                "key": "agent:acme.billing/agent/customer-7",
+                "version": 1
+              },
+              {
+                "key": "agent:acme.billing/agent/customer-7",
+                "version": 3
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1003",
+      "description": "State §2.1.10: SET of pseudonymised data without data_residency, in a message that fills no zone. The recommendation and the warning of the section are of personal and sensitive data: the version is written and no warning for the residency is due. Per ARSIA-State.md §2.1.10.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "subject": "5f2c9a"
+          },
+          "scope": "agent",
+          "pii_classification": "pseudonymised"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "subject": "5f2c9a"
+                },
+                "scope": "agent",
+                "pii_classification": "pseudonymised"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "audit_required": true
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "pseudonymised",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": false
+                }
+              ]
+            },
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1004",
+      "description": "State §2.1.10, §1.1: SET of personal data of the session scope without data_residency, in a message restricted to DE. A session-scoped entry does not inherit the zone of the message: the version is written without a zone of its own, and the recommendation and the warning of the section do not apply to it. Its classification, its legal basis and the rules of the message itself apply as to any entry. Per ARSIA-State.md §2.1.10, §1.1, §8.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/session/corr-9/draft",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "session",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/session/corr-9/draft",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "session",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true,
+                "data_residency": "DE"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/session/corr-9/draft": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": false
+                }
+              ]
+            },
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1005",
+      "description": "State §8.3 rule 1: SET of personal data that declares data_residency FR, in a message restricted to DE. The declared zone lies outside the restriction composed for the message: the SET is rejected with invalid_request and the diagnostic obligation_conflict on the residency axis. No version is written and no residency warning is due. The refusal is that of its own rule, unchanged. Per ARSIA-State.md §8.3, §2.1.10; ARSIA-Core.md §4.3.10.5.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal",
+          "data_residency": "FR"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal",
+                "data_residency": "FR"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true,
+                "data_residency": "DE"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "invalid_request",
+              "details": {
+                "obligation_conflict": true,
+                "axis": "residency",
+                "declared": "FR",
+                "required": {
+                  "codes": [
+                    "DE"
+                  ]
+                },
+                "sources": []
+              },
+              "written": false,
+              "version": null,
+              "residency": null,
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {},
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1006",
+      "description": "State §4.2.3: SET of personal data that declares data_residency JP, in a message without a restriction, received by an implementation that has storage in DE and in PT alone. The zone is permitted and cannot be served: the SET is rejected with invalid_request and the details data_residency_violation and the required zone, a refusal distinct from obligation_conflict. No version is written and no residency warning is due. Per ARSIA-State.md §4.2.3, §3.1.2, §2.1.10.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal",
+          "data_residency": "JP"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "served_zones": [
+            "DE",
+            "PT"
+          ],
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal",
+                "data_residency": "JP"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "invalid_request",
+              "details": {
+                "data_residency_violation": true,
+                "required_zone": "JP"
+              },
+              "written": false,
+              "version": null,
+              "residency": null,
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {},
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1007",
+      "description": "State §3.1.2 rule 3, §2.1.10: SET of personal data without data_residency, in a message whose compliance object has no legal_basis and does not state pii_involved. The legal basis is required of the envelope for an entry classified personal: the SET is rejected with invalid_request and missing_legal_basis. No version is written, and no residency warning is due for a SET that writes nothing. Per ARSIA-State.md §3.1.2, §5.2, §2.1.10.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "audit_required": true
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "invalid_request",
+              "details": {
+                "missing_legal_basis": true
+              },
+              "written": false,
+              "version": null,
+              "residency": null,
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {},
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1008",
+      "description": "State §3.1.2 rule 3, §2.1.10: the same SET in a message that states pii_involved false and no legal_basis. The classification of the entry decides: the SET is rejected with invalid_request and missing_legal_basis, with no version and no residency warning. Per ARSIA-State.md §3.1.2, §5.2, §2.1.10.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "audit_required": true,
+                "pii_involved": false
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "invalid_request",
+              "details": {
+                "missing_legal_basis": true
+              },
+              "written": false,
+              "version": null,
+              "residency": null,
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {},
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1009",
+      "description": "State §3.1.2 rule 3, §2.1.10; Core §4.3.8 Rule 2: the same SET in a message that states pii_involved true and no legal_basis. The SET is rejected with invalid_request and missing_legal_basis, with no version and no residency warning. Per ARSIA-State.md §3.1.2, §5.2, §2.1.10; ARSIA-Core.md §4.3.8.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "audit_required": true,
+                "pii_involved": true
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "invalid_request",
+              "details": {
+                "missing_legal_basis": true
+              },
+              "written": false,
+              "version": null,
+              "residency": null,
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {},
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1010",
+      "description": "State §3.1.2 rule 3, §2.1.10: the same SET in a message whose envelope has no compliance object. The envelope contains no legal_basis: the SET is rejected with invalid_request and missing_legal_basis, with no version and no residency warning. Per ARSIA-State.md §3.1.2, §5.2, §2.1.10.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "invalid_request",
+              "details": {
+                "missing_legal_basis": true
+              },
+              "written": false,
+              "version": null,
+              "residency": null,
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {},
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1011",
+      "description": "State §2.1.10; Core §4.3.8 Rule 7: the residency warning and the warning of an overridden audit_required are two. Both messages declare audit_required false with pii_involved true, which is overridden with its compliance warning. The first, restricted to DE, gives a version that inherits DE and has no residency warning. The second, for another key and with no zone, gives a version to which no geographic constraint applies: the residency warning is due as well. Per ARSIA-State.md §2.1.10; ARSIA-Core.md §4.3.8.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-8",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": false,
+                "data_residency": "DE"
+              }
+            },
+            {
+              "at": "2026-06-08T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-8",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": false
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": "DE",
+                "source": "inherited"
+              },
+              "residency_warning": false,
+              "audit_override_warning": true
+            },
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": true,
+              "audit_override_warning": true
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": "DE",
+                  "source": "inherited",
+                  "residency_warning": false
+                }
+              ],
+              "agent:acme.billing/agent/customer-8": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": true
+                }
+              ]
+            },
+            "residency_warnings": [
+              {
+                "key": "agent:acme.billing/agent/customer-8",
+                "version": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1012",
+      "description": "State §3.1.2 rule 7, §2.1.10: a write that the retention of the generation refuses gives no warning. The first SET creates an entry of personal data under GDPR-STANDARD, with no retention and no zone: version 1 is written, with the residency warning. The second declares compliance.retention P1D, which does not produce the preserved retention: it is rejected with invalid_request and the details retention_fixed, entry_retained_until null and the instant required. No version is written and no further warning is due: the entry has its first version alone. Per ARSIA-State.md §3.1.2, §2.1.8, §8.4, §2.1.10.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva"
+          },
+          "scope": "agent",
+          "pii_classification": "personal"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              }
+            },
+            {
+              "at": "2026-06-08T09:00:02.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva"
+                },
+                "scope": "agent",
+                "pii_classification": "personal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true,
+                "retention": "P1D"
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "response",
+              "details": null,
+              "written": true,
+              "version": 1,
+              "residency": {
+                "zone": null,
+                "source": "none"
+              },
+              "residency_warning": true,
+              "audit_override_warning": false
+            },
+            {
+              "answer": "invalid_request",
+              "details": {
+                "retention_fixed": true,
+                "entry_retained_until": null,
+                "required_retained_until": "2026-06-09T09:00:01.000Z"
+              },
+              "written": false,
+              "version": null,
+              "residency": null,
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {
+              "agent:acme.billing/agent/customer-7": [
+                {
+                  "version": 1,
+                  "pii_classification": "personal",
+                  "zone": null,
+                  "source": "none",
+                  "residency_warning": true
+                }
+              ]
+            },
+            "residency_warnings": [
+              {
+                "key": "agent:acme.billing/agent/customer-7",
+                "version": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-1013",
+      "description": "State §4.2.3; Core §4.3.8 Rule 7: a refusal that follows the resolution of the message keeps what the resolution did. The message declares audit_required false with pii_involved true, which the resolution overrides; the SET declares data_residency JP, which is permitted and which the implementation, with storage in DE and in PT alone, cannot serve. The SET is rejected with invalid_request and data_residency_violation: no version is written and no residency warning is due, and the audit override of the message, the condition of the other compliance warning, stands. Per ARSIA-State.md §4.2.3, §2.1.10; ARSIA-Core.md §4.3.8.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal",
+          "data_residency": "JP"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "served_zones": [
+            "DE",
+            "PT"
+          ],
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal",
+                "data_residency": "JP"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": false
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "invalid_request",
+              "details": {
+                "data_residency_violation": true,
+                "required_zone": "JP"
+              },
+              "written": false,
+              "version": null,
+              "residency": null,
+              "residency_warning": false,
+              "audit_override_warning": true
+            }
+          ],
+          "state": {
+            "entries": {},
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "INV-535",
+      "description": "State §2.1.11: INVALID — SET of sensitive data without pii_special_categories and without data_residency. The absence of the zone refuses nothing; the special categories are required of a sensitive entry, and the operations schema refuses the arguments. The SET is answered with invalid_request and writes no version. Per ARSIA-State.md §2.1.11, §2.1.10.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "diagnosis": "J45"
+          },
+          "scope": "agent",
+          "pii_classification": "sensitive"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "diagnosis": "J45"
+                },
+                "scope": "agent",
+                "pii_classification": "sensitive"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "health_medicine",
+                "audit_required": true
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "invalid_request",
+              "details": null,
+              "written": false,
+              "version": null,
+              "residency": null,
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {},
+            "residency_warnings": []
+          }
+        }
+      }
+    },
+    {
+      "id": "INV-536",
+      "description": "State §2.1.9: INVALID — SET of personal data whose data_residency is not a zone. The argument is optional, and when present it is an ISO 3166-1 alpha-2 code or a registered supranational identifier: the operations schema refuses the arguments. The SET is answered with invalid_request and writes no version. Per ARSIA-State.md §2.1.9, §2.1.10.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/customer-7",
+          "value": {
+            "name": "Maria Silva",
+            "email": "maria@example.com"
+          },
+          "scope": "agent",
+          "pii_classification": "personal",
+          "data_residency": "Portugal"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_residency",
+        "input": {
+          "steps": [
+            {
+              "at": "2026-06-08T09:00:01.000Z",
+              "from": "agent:acme.billing",
+              "args": {
+                "key": "agent:acme.billing/agent/customer-7",
+                "value": {
+                  "name": "Maria Silva",
+                  "email": "maria@example.com"
+                },
+                "scope": "agent",
+                "pii_classification": "personal",
+                "data_residency": "Portugal"
+              },
+              "compliance": {
+                "profile": "GDPR-STANDARD",
+                "pii_involved": true,
+                "legal_basis": "consent",
+                "audit_required": true
+              }
+            }
+          ]
+        },
+        "expect": {
+          "answers": [
+            {
+              "answer": "invalid_request",
+              "details": null,
+              "written": false,
+              "version": null,
+              "residency": null,
+              "residency_warning": false,
+              "audit_override_warning": false
+            }
+          ],
+          "state": {
+            "entries": {},
+            "residency_warnings": []
           }
         }
       }

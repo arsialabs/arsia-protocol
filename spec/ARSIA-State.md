@@ -740,12 +740,44 @@ The StateEntry object contains the following fields:
   1. The `compliance.legal_basis` field MUST be set in the message envelope that
      creates or updates this entry (§5.2). SET operations for `"personal"` entries
      without a legal basis MUST be rejected.
-  2. `data_residency` SHOULD be set (either on the entry or inherited from the
-     compliance profile). Personal data without a declared residency zone is a
-     compliance risk: implementations MUST log a compliance warning when personal
-     data is stored without an explicit or inherited residency constraint, and the
-     stored entry remains valid — this is deliberately not a hard rejection
-     to accommodate transitional deployments.
+  2. The entry SHOULD have a data residency: a zone of its own or a zone that it
+     inherits (§2.1.9). Personal data to which no geographic constraint applies is
+     a compliance risk. When a SET writes a version of an entry classified
+     `"personal"` or `"sensitive"` and no geographic constraint applies to the entry
+     (§4.2.1), the implementation MUST log a compliance warning. The implementation
+     MUST NOT reject the SET solely because no geographic constraint applies to the
+     entry, and the stored entry remains valid: this is deliberately not a hard
+     rejection, to accommodate transitional deployments. The SET stays subject to
+     every other rule, and the refusals that those rules state are unchanged — among
+     them a zone declared in `payload.args` that lies outside the restriction
+     composed for the message (§8.3 rule 1), a permitted zone that the
+     implementation cannot serve (§4.2.3), a missing legal basis (item 1) and the
+     requirements of a `"sensitive"` entry.
+
+     *The zone that applies.* When `payload.args.data_residency` is absent, an
+     entry that has a zone of its own keeps it. An entry without a zone of its own
+     then inherits the filled residency value of the current message, if any
+     (§8.3, rule 1). If neither supplies a zone, no geographic constraint applies
+     to the entry (§4.2.1). A zone that an entry inherited is not a zone of its
+     own: it is that of the message that wrote the version, and a later message
+     can fill another zone or none.
+
+     *The warning.* The condition is evaluated at each SET that writes a version —
+     the one that creates the entry and each one that updates it — from the
+     classification and the zone of that version. A SET that is refused, a write
+     that does not occur and the repetition of a result already stored
+     (ARSIA-Core.md §10.3) write no version and give no such warning. The warning
+     is a local compliance warning of the implementation. It MUST be identifiable
+     by its cause, so that it is told apart from the other compliance warnings,
+     that of ARSIA-Core.md §4.3.8 Rule 7 among them. This section defines no
+     message member, no error code and no audit event for it, and the audit
+     records that other rules require are unchanged.
+
+     *Session scope.* This item does not apply to session-scoped entries, which
+     inherit no zone from the message (§1.1, §8.3 rule 1). The exception is of
+     this item alone: the classification of a session-scoped entry, its other
+     obligations and the rules of the message itself are unchanged, and a zone
+     declared in `payload.args` is treated as before.
   3. The entry is subject to the right to erasure via PURGE (§5.3).
   4. The entry MUST be included in GDPR Art. 30 records of processing activities
      (§5.1).
@@ -4938,6 +4970,16 @@ all tests at the applicable conformance level.
 | **preconditions** | Agent A (`agent:a.test`) owns a live entry under `agent:a.test/agent/k1`, and no entry was ever written under `agent:a.test/agent/k2`. Agent B (`agent:b.test`) holds a grant of A with `key_pattern` `agent:a.test/agent/k*` and `access_level` `"read_write"`; Agent C (`agent:c.test`) holds none. A, B and C have `arsiaprotocol.state.read`, `arsiaprotocol.state.write` and `arsiaprotocol.state.purge`. Token N covers no State capability. |
 | **action**        | (a) C sends GET, SET, DELETE and PURGE for `k1`, and the same four for `k2`. (b) B sends GET for `k1` and for `k2`. (c) B sends SET for `k1`, then SET for `k2`, with and without `expected_version`. (d) B sends DELETE and PURGE for `k1` and for `k2`. (e) A sends DELETE for `k2`; A sends PURGE for `k2`. (f) C sends QUERY with `owner_agent_id` `agent:a.test`; B sends the same QUERY. (g) A revokes the grant; B sends GET and SET for `k1`. (h) A request of C with token N, for `k1`; and a GET of C with token N and key `agent:a.test/user/x`. |
 | **expected**      | (a) Each of the eight is answered with `"forbidden"`, and the answers for `k1` and for `k2` have the same code and the same `details`. (b) The entry; `null`. (c) The entry is updated, its `owner_agent_id` is still `agent:a.test`, and the audit event names B as `actor_agent_id`; the SET for `k2` is answered with `"forbidden"` both times, and no entry is created. (d) Each is answered with `"forbidden"`, the same for `k1` and for `k2`. (e) The DELETE succeeds with `{ "deleted": true, "key": "agent:a.test/agent/k2" }`, with no entry, no generation and no `state_delete` event; the PURGE is answered with `"not_found"`, with no `state_purge` event. (f) For C, `entries` is empty and `total` is 0, with no error; for B, the entry of `k1`. (g) Both are answered with `"forbidden"`. (h) `"forbidden"` with the two capability arrays; `"invalid_request"`, the key being no key. |
+
+### STATE-23: Personal data without a data residency
+
+| Field             | Value                                                               |
+|-------------------|---------------------------------------------------------------------|
+| **test_id**       | `STATE-23`                                                          |
+| **description**   | Verify that an admissible SET of personal data is stored whichever data residency applies to it, and that the compliance warning is logged exactly when a version is written to which no geographic constraint applies (§2.1.10) |
+| **preconditions** | Agent A is `agent:a.test`, with `arsiaprotocol.state.write`. No entry exists under the keys of the actions. The implementation has storage in the zone `PT` and none in the zone `JP`. Every message carries `compliance.profile` `"GDPR-STANDARD"` and `compliance.legal_basis` `"consent"`; `compliance.data_residency` is absent unless the action states it. Every SET has scope `"agent"` and pii_classification `"personal"` unless the action states another. The session of the key of (g) is active. The message of (a) is still admissible when it is sent again in (h) (ARSIA-Core.md §10.3). The compliance warnings that the implementation logs can be read. |
+| **action**        | (a) A sends SET with key `agent:a.test/agent/p1` and no `data_residency`, in a message that carries an `idempotency.key`. (b) A sends SET for `p1` again, with another value. (c) A sends SET for `p1` with `data_residency` `"PT"`. (d) A sends SET for `p1` without `data_residency`. (e) A sends SET with key `agent:a.test/agent/p2` and no `data_residency`, in a message whose `compliance.data_residency` is `"PT"`; then SET for `p2` again, in a message without `compliance.data_residency`. (f) A sends SET with key `agent:a.test/agent/p3` and `data_residency` `"FR"`, in a message whose `compliance.data_residency` is `"PT"`; and SET with key `agent:a.test/agent/p4` and `data_residency` `"JP"`. (g) A sends SET with key `agent:a.test/session/p5`, scope `"session"` and no `data_residency`. (h) A sends the message of (a) again, with the same `idempotency.key`. |
+| **expected**      | (a) Version 1 is written; no geographic constraint applies to it, and a compliance warning for the residency of personal data is logged. (b) Version 2 is written, and a second such warning is logged. (c) Version 3 is written with `PT` as the zone of the entry itself; no such warning. (d) Version 4 is written; the entry keeps the zone `PT`; no such warning. (e) The first SET writes version 1, which inherits `PT`, with no such warning; the second writes version 2, to which no geographic constraint applies, and the warning is logged. (f) The first SET is rejected with `"invalid_request"` and the diagnostic `obligation_conflict` on the `residency` axis; the second with `"invalid_request"` and details `{ "data_residency_violation": true, "required_zone": "JP" }`. Neither writes a version, and no residency warning is logged for them. (g) The entry is stored; no residency warning is logged. (h) The stored response of (a) is returned (ARSIA-Core.md §10.3); no version is written and no further warning is logged. A version is written by the SETs of (a) to (e) and of (g), which no rule refuses, and by no other: no SET of the test is rejected because no geographic constraint applies to its entry. |
 
 ---
 

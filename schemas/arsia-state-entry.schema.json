@@ -100,7 +100,7 @@
           "$ref": "arsia-common.schema.json#/$defs/iso-3166-1-alpha-2"
         },
         {
-          "description": "Data residency zone for this entry. When pii_classification is 'personal', data_residency MUST be set either on this entry or inherited from the compliance profile. This cross-object invariant is enforced at runtime, not by this schema."
+          "description": "Data residency zone of this entry itself. OPTIONAL: an entry without it inherits the filled data residency value of the message that created or last modified it, if any, and otherwise no geographic constraint applies. When pii_classification is 'personal' or 'sensitive' a data residency is recommended, and an entry without one is valid: the compliance warning that ARSIA-State.md §2.1.10 requires is raised at runtime, not by this schema. A session-scoped entry does not inherit the zone of the message, and is outside that recommendation and that warning: its classification and its other obligations are unchanged. Per ARSIA-State.md §2.1.9, §2.1.10."
         }
       ]
     },
