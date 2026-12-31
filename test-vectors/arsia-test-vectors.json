@@ -9911,31 +9911,31 @@
       "data": {
         "type": "arsiaprotocol.state/get",
         "args": {
-          "key": "config/notification-preferences"
+          "key": "agent:acme.billing/agent/config/notification-preferences"
         }
       },
       "expected_error": null
     },
     {
       "id": "ITV-173",
-      "description": "Valid DELETE operation — exercises the arsiaprotocol.state/delete type. Logically deletes a state entry by key. Includes result with deleted=true. Per State §3.3.",
+      "description": "Valid DELETE operation — exercises the arsiaprotocol.state/delete type. Logically deletes a state entry by key. Includes result with deleted=true. Per State §3.1.3.",
       "schema_ref": "arsia-state-operations.schema.json",
       "expected": "valid",
       "data": {
         "type": "arsiaprotocol.state/delete",
         "args": {
-          "key": "session/temp-auth-token"
+          "key": "agent:acme.billing/session/temp-auth-token"
         },
         "result": {
           "deleted": true,
-          "key": "session/temp-auth-token"
+          "key": "agent:acme.billing/session/temp-auth-token"
         }
       },
       "expected_error": null
     },
     {
       "id": "ITV-174",
-      "description": "Valid SNAPSHOT operation — exercises the arsiaprotocol.state/snapshot type. Point-in-time snapshot of state entries. Per State §3.5.",
+      "description": "Valid SNAPSHOT operation — exercises the arsiaprotocol.state/snapshot type. Point-in-time snapshot of state entries. Per State §3.2.1.",
       "schema_ref": "arsia-state-operations.schema.json",
       "expected": "valid",
       "data": {
@@ -9954,17 +9954,17 @@
     },
     {
       "id": "ITV-175",
-      "description": "Valid PURGE operation — exercises the arsiaprotocol.state/purge type. GDPR Art. 17 erasure of state entry. Per State §3.6.",
+      "description": "Valid PURGE operation — exercises the arsiaprotocol.state/purge type. GDPR Art. 17 erasure of state entry. Per State §3.2.2.",
       "schema_ref": "arsia-state-operations.schema.json",
       "expected": "valid",
       "data": {
         "type": "arsiaprotocol.state/purge",
         "args": {
-          "key": "user/personal-data-record"
+          "key": "agent:acme.billing/agent/user/personal-data-record"
         },
         "result": {
           "purged": true,
-          "key": "user/personal-data-record",
+          "key": "agent:acme.billing/agent/user/personal-data-record",
           "purged_at": "2026-04-27T11:30:00.000Z"
         }
       },
@@ -12144,7 +12144,7 @@
     },
     {
       "id": "ITV-240",
-      "description": "State §3.3.1: INVALID — GRANT with key_pattern not starting with 'agent:' prefix. The key_pattern MUST start with the granting agent's agent-id prefix. Per ARSIA-State.md §3.3.1.",
+      "description": "State §3.3.1: INVALID — GRANT with key_pattern not starting with 'agent:' prefix. The pattern is not one that §3.3.1 admits — it is not read as a key is read — and the GRANT is rejected with invalid_request, whoever sends it. A pattern that is admitted and whose owner is another agent is rejected with forbidden (ITV-241, ITV-947). Per ARSIA-State.md §3.3.1.",
       "schema_ref": "arsia-state-operations.schema.json",
       "expected": "invalid",
       "data": {
@@ -12155,7 +12155,7 @@
           "access_level": "read"
         }
       },
-      "expected_error": "forbidden"
+      "expected_error": "invalid_request"
     },
     {
       "id": "ITV-241",
@@ -12219,7 +12219,7 @@
         "retained_until": "2026-07-14T10:00:00.000Z",
         "operator_id": "VAT:PT501234567",
         "grant_id": "f1e2d3c4-b5a6-4978-8765-432109876543",
-        "key_pattern": "agent:acme.billing/reports/*",
+        "key_pattern": "agent:acme.billing/agent/reports/*",
         "grantor_agent_id": "agent:acme.billing",
         "grantee_agent_id": "agent:acme.state-store",
         "access_level": "read",
@@ -23781,7 +23781,7 @@
     },
     {
       "id": "ITV-540",
-      "description": "State §8.3 Rule 3: legal_basis MUST be checked when pii_classification is 'personal'. Runtime validation — schema cannot validate cross-field between compliance.legal_basis and pii_classification.",
+      "description": "State §8.3 Rule 3: legal_basis MUST be checked when pii_classification is 'personal'. Runtime validation — schema cannot validate cross-field between compliance.legal_basis and pii_classification. The arguments carry no data_residency, which State §2.1.10 recommends for personal data and the operations schema requires of such a SET: this vector is not validated against that schema.",
       "category": "state",
       "valid": true,
       "skip_schema": true,
@@ -23800,11 +23800,12 @@
         "payload": {
           "type": "arsiaprotocol.state/set",
           "args": {
-            "key": "agent:acme.data-agent/user/profile-540",
+            "key": "agent:acme.data-agent/agent/user/profile-540",
             "value": {
               "name": "Jane Doe",
               "email": "jane@example.com"
             },
+            "scope": "agent",
             "pii_classification": "personal"
           }
         },
@@ -23817,15 +23818,15 @@
         "security": {
           "alg": "EdDSA",
           "kid": "agent:acme.data-agent#key1",
-          "sig": "JLKt0B7rJfShBSQbk9f-3N6JQahNVqLCtp7cabM7zgfe2sK3nvXerc1UM_LIu2Fop2nVMkINQH7LRFACgAx3Cw"
+          "sig": "S7q1MaFW0cvcBvunnn7MXr7Vj96HJedqE2TTeY4YLV-DI9d8N53ifmasRhxa_c_jyJR-Rw9rtU1SbhIJFazuDw"
         }
       },
       "expected_error": null,
       "crypto": {
         "private_key_hex": "62af7e84cb0593f1dc29345a40aa03d3049b694456396fb3d6167b6398759da6",
         "public_key_hex": "8fdb2cefadbb00741ba82440806ee571e374d779a541416c2eab59d704435f4d",
-        "canonical_bytes_hex": "7b226361706162696c6974696573223a5b22617273696170726f746f636f6c2e73746174652e7772697465225d2c22636f6d706c69616e6365223a7b2261756469745f7265717569726564223a747275652c226c6567616c5f6261736973223a22636f6e73656e74222c227069695f696e766f6c766564223a747275652c2270726f66696c65223a22474450522d5354414e44415244227d2c22657870697265735f6174223a22323032362d30352d30315431323a30303a33342e3030305a222c2266726f6d223a226167656e743a61636d652e646174612d6167656e74222c226964223a2266303534303030312d303030302d343030302d613030302d303030303030303030353430222c22696e74656e74223a2272657175657374222c227061796c6f6164223a7b2261726773223a7b226b6579223a226167656e743a61636d652e646174612d6167656e742f757365722f70726f66696c652d353430222c227069695f636c617373696669636174696f6e223a22706572736f6e616c222c2276616c7565223a7b22656d61696c223a226a616e65406578616d706c652e636f6d222c226e616d65223a224a616e6520446f65227d7d2c2274797065223a22617273696170726f746f636f6c2e73746174652f736574227d2c227365637572697479223a7b22616c67223a224564445341222c226b6964223a226167656e743a61636d652e646174612d6167656e74236b657931227d2c22746f223a226167656e743a61636d652e73746174652d73746f7265222c227473223a22323032362d30352d30315431323a30303a30342e3030305a222c2276223a22322e30227d",
-        "signature_base64url": "JLKt0B7rJfShBSQbk9f-3N6JQahNVqLCtp7cabM7zgfe2sK3nvXerc1UM_LIu2Fop2nVMkINQH7LRFACgAx3Cw",
+        "canonical_bytes_hex": "7b226361706162696c6974696573223a5b22617273696170726f746f636f6c2e73746174652e7772697465225d2c22636f6d706c69616e6365223a7b2261756469745f7265717569726564223a747275652c226c6567616c5f6261736973223a22636f6e73656e74222c227069695f696e766f6c766564223a747275652c2270726f66696c65223a22474450522d5354414e44415244227d2c22657870697265735f6174223a22323032362d30352d30315431323a30303a33342e3030305a222c2266726f6d223a226167656e743a61636d652e646174612d6167656e74222c226964223a2266303534303030312d303030302d343030302d613030302d303030303030303030353430222c22696e74656e74223a2272657175657374222c227061796c6f6164223a7b2261726773223a7b226b6579223a226167656e743a61636d652e646174612d6167656e742f6167656e742f757365722f70726f66696c652d353430222c227069695f636c617373696669636174696f6e223a22706572736f6e616c222c2273636f7065223a226167656e74222c2276616c7565223a7b22656d61696c223a226a616e65406578616d706c652e636f6d222c226e616d65223a224a616e6520446f65227d7d2c2274797065223a22617273696170726f746f636f6c2e73746174652f736574227d2c227365637572697479223a7b22616c67223a224564445341222c226b6964223a226167656e743a61636d652e646174612d6167656e74236b657931227d2c22746f223a226167656e743a61636d652e73746174652d73746f7265222c227473223a22323032362d30352d30315431323a30303a30342e3030305a222c2276223a22322e30227d",
+        "signature_base64url": "S7q1MaFW0cvcBvunnn7MXr7Vj96HJedqE2TTeY4YLV-DI9d8N53ifmasRhxa_c_jyJR-Rw9rtU1SbhIJFazuDw",
         "expect_signature": "valid"
       }
     },
@@ -23850,10 +23851,11 @@
         "payload": {
           "type": "arsiaprotocol.state/set",
           "args": {
-            "key": "agent:acme.data-agent/config/settings-541",
+            "key": "agent:acme.data-agent/agent/config/settings-541",
             "value": {
               "theme": "dark"
             },
+            "scope": "agent",
             "pii_classification": "none"
           }
         },
@@ -23863,15 +23865,15 @@
         "security": {
           "alg": "EdDSA",
           "kid": "agent:acme.data-agent#key1",
-          "sig": "ekyoL_vXqB2jRB219O3m3zfvb5_9y6fq9YjmxYB_nic-h2eAlrttmyp3bJPqwfYWM5XzdXKuCv8sMVsIs3HiDg"
+          "sig": "S1oLkwkzs6rPiVgCujkYqLA6Ia-GBIZCoxLBSGf0RsCVOuSKI7vakF-y60EPD9A7mMTU9rEyfOcQlWGK9JTmBg"
         }
       },
       "expected_error": null,
       "crypto": {
         "private_key_hex": "62af7e84cb0593f1dc29345a40aa03d3049b694456396fb3d6167b6398759da6",
         "public_key_hex": "8fdb2cefadbb00741ba82440806ee571e374d779a541416c2eab59d704435f4d",
-        "canonical_bytes_hex": "7b226361706162696c6974696573223a5b22617273696170726f746f636f6c2e73746174652e7772697465225d2c22636f6d706c69616e6365223a7b2270726f66696c65223a22474450522d5354414e44415244227d2c22657870697265735f6174223a22323032362d30352d30315431323a30303a33352e3030305a222c2266726f6d223a226167656e743a61636d652e646174612d6167656e74222c226964223a2266303534313030312d303030302d343030302d613030302d303030303030303030353431222c22696e74656e74223a2272657175657374222c227061796c6f6164223a7b2261726773223a7b226b6579223a226167656e743a61636d652e646174612d6167656e742f636f6e6669672f73657474696e67732d353431222c227069695f636c617373696669636174696f6e223a226e6f6e65222c2276616c7565223a7b227468656d65223a226461726b227d7d2c2274797065223a22617273696170726f746f636f6c2e73746174652f736574227d2c227365637572697479223a7b22616c67223a224564445341222c226b6964223a226167656e743a61636d652e646174612d6167656e74236b657931227d2c22746f223a226167656e743a61636d652e73746174652d73746f7265222c227473223a22323032362d30352d30315431323a30303a30352e3030305a222c2276223a22322e30227d",
-        "signature_base64url": "ekyoL_vXqB2jRB219O3m3zfvb5_9y6fq9YjmxYB_nic-h2eAlrttmyp3bJPqwfYWM5XzdXKuCv8sMVsIs3HiDg",
+        "canonical_bytes_hex": "7b226361706162696c6974696573223a5b22617273696170726f746f636f6c2e73746174652e7772697465225d2c22636f6d706c69616e6365223a7b2270726f66696c65223a22474450522d5354414e44415244227d2c22657870697265735f6174223a22323032362d30352d30315431323a30303a33352e3030305a222c2266726f6d223a226167656e743a61636d652e646174612d6167656e74222c226964223a2266303534313030312d303030302d343030302d613030302d303030303030303030353431222c22696e74656e74223a2272657175657374222c227061796c6f6164223a7b2261726773223a7b226b6579223a226167656e743a61636d652e646174612d6167656e742f6167656e742f636f6e6669672f73657474696e67732d353431222c227069695f636c617373696669636174696f6e223a226e6f6e65222c2273636f7065223a226167656e74222c2276616c7565223a7b227468656d65223a226461726b227d7d2c2274797065223a22617273696170726f746f636f6c2e73746174652f736574227d2c227365637572697479223a7b22616c67223a224564445341222c226b6964223a226167656e743a61636d652e646174612d6167656e74236b657931227d2c22746f223a226167656e743a61636d652e73746174652d73746f7265222c227473223a22323032362d30352d30315431323a30303a30352e3030305a222c2276223a22322e30227d",
+        "signature_base64url": "S1oLkwkzs6rPiVgCujkYqLA6Ia-GBIZCoxLBSGf0RsCVOuSKI7vakF-y60EPD9A7mMTU9rEyfOcQlWGK9JTmBg",
         "expect_signature": "valid"
       }
     },
@@ -165272,6 +165274,730 @@
           ]
         }
       }
+    },
+    {
+      "id": "ITV-934",
+      "description": "State §2.1.1: Valid StateEntry under an owner with a resource segment. The second segment of the key, 'invoices', is no scope word: it is the resource segment of the owner, agent:acme.billing/invoices, and the third segment is the scope. Per ARSIA-State.md §2.1.1.",
+      "schema_ref": "arsia-state-entry.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "key": "agent:acme.billing/invoices/agent/open-items",
+        "value": {
+          "items": 3
+        },
+        "owner_agent_id": "agent:acme.billing/invoices",
+        "scope": "agent",
+        "created_at": "2026-04-15T10:00:00.000Z",
+        "updated_at": "2026-04-15T10:00:00.000Z",
+        "pii_classification": "none",
+        "generation": 1,
+        "version": 1
+      },
+      "expected_error": null
+    },
+    {
+      "id": "ITV-935",
+      "description": "State §2.1.1: Valid SET under an owner whose resource segment is 'Agent'. A scope word is in lower case and nothing is normalised: 'Agent' is a resource segment like any other, the owner is agent:acme.billing/Agent and the scope is the third segment. Per ARSIA-State.md §2.1.1; ARSIA-Core.md §3.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/Agent/shared/board",
+          "value": {
+            "note": "example"
+          },
+          "scope": "shared",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": null
+    },
+    {
+      "id": "ITV-936",
+      "description": "State §2.1.1: Valid SET whose local key begins with a scope word. The second segment, 'agent', is the scope; 'shared/report' is the local key, and a scope word inside the local key is not the scope. Per ARSIA-State.md §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/shared/report",
+          "value": {
+            "note": "example"
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": null
+    },
+    {
+      "id": "ITV-937",
+      "description": "State §2.1.1: Valid GET whose local key is one scope word. The key agent:acme.billing/agent/session is the entry 'session' of agent:acme.billing in the scope 'agent': no local key would follow a third segment read as the scope. Per ARSIA-State.md §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/session"
+        }
+      },
+      "expected_error": null
+    },
+    {
+      "id": "ITV-938",
+      "description": "State §2.2: Valid SET whose local key has 'arsiaprotocol.' after a later slash. The local key that §2.1.1 reads is 'shared/arsiaprotocol.notes': the prefix is reserved at the beginning of the local key, and this one begins with 'shared/'. Per ARSIA-State.md §2.2, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/shared/arsiaprotocol.notes",
+          "value": {
+            "note": "example"
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": null
+    },
+    {
+      "id": "ITV-939",
+      "description": "State §3.3.1: Valid GRANT whose pattern is a prefix with nothing after the scope segment. The pattern names the owner and the scope whole and matches every key of agent:acme.billing in the scope 'agent'. Per ARSIA-State.md §3.3.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/agent/*",
+          "grantee_agent_id": "agent:acme.payments",
+          "access_level": "read"
+        }
+      },
+      "expected_error": null
+    },
+    {
+      "id": "ITV-940",
+      "description": "State §2.1.1: SET of a key with two scope words, sent by the agent without a resource segment. The key has one reading: the owner is agent:acme.billing, the scope is the second segment and the local key is 'agent/ledger'. The sender is that owner. Per ARSIA-State.md §2.1.1, §3.1.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/agent/ledger",
+          "value": {
+            "note": "example"
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "set",
+          "from": "agent:acme.billing",
+          "key": "agent:acme.billing/agent/agent/ledger",
+          "scope": "agent"
+        },
+        "expect": {
+          "reading": {
+            "owner": "agent:acme.billing",
+            "scope": "agent",
+            "local_key": "agent/ledger"
+          },
+          "sender_is_owner": true,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "ITV-941",
+      "description": "State §2.1.1: The same SET sent by agent:acme.billing/agent, a valid agent identifier whose resource segment is a scope word. The reading of the key does not follow the sender: the owner is still agent:acme.billing, and the sender is not the owner. Such an agent owns no key: the SET is rejected under rule 1 of §3.1.2. The operation is one that the schema accepts. Per ARSIA-State.md §2.1.1, §3.1.2; ARSIA-Core.md §3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/agent/ledger",
+          "value": {
+            "note": "example"
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "set",
+          "from": "agent:acme.billing/agent",
+          "key": "agent:acme.billing/agent/agent/ledger",
+          "scope": "agent"
+        },
+        "expect": {
+          "reading": {
+            "owner": "agent:acme.billing",
+            "scope": "agent",
+            "local_key": "agent/ledger"
+          },
+          "sender_is_owner": false,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "ITV-942",
+      "description": "State §2.1.1: SET of a key of agent:acme.billing sent by agent:acme.bill. The owner read from the key is compared whole and character by character, never as the beginning of a string: the sender is not the owner. The operation is one that the schema accepts. Per ARSIA-State.md §2.1.1, §3.1.2; ARSIA-Core.md §3.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/profile",
+          "value": {
+            "note": "example"
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "set",
+          "from": "agent:acme.bill",
+          "key": "agent:acme.billing/agent/profile",
+          "scope": "agent"
+        },
+        "expect": {
+          "reading": {
+            "owner": "agent:acme.billing",
+            "scope": "agent",
+            "local_key": "profile"
+          },
+          "sender_is_owner": false,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "ITV-943",
+      "description": "State §2.1.1: GET of a key under an owner with a resource segment, in the scope 'global'. 'feeds' is no scope word: it is the resource segment of the owner, agent:platform.operator/feeds, and the third segment, 'global', is the scope. The sender is another agent. Per ARSIA-State.md §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:platform.operator/feeds/global/exchange-rates/EUR-USD"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "get",
+          "from": "agent:acme.billing",
+          "key": "agent:platform.operator/feeds/global/exchange-rates/EUR-USD"
+        },
+        "expect": {
+          "reading": {
+            "owner": "agent:platform.operator/feeds",
+            "scope": "global",
+            "local_key": "exchange-rates/EUR-USD"
+          },
+          "sender_is_owner": false,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "ITV-944",
+      "description": "State §2.1.1: GET whose key has the form of a key and an owner of 257 characters. The schema verifies the form and accepts the operation; the owner read from a key is an agent identifier of ARSIA-Core.md §3, at most 256 characters long, which is verified when the key is read: the text is not a key and the operation is rejected with invalid_request. Per ARSIA-State.md §2.1.1; ARSIA-Core.md §3.3.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.b/agent/x"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "get",
+          "from": "agent:acme.billing",
+          "key": "agent:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.b/agent/x"
+        },
+        "expect": {
+          "reading": null,
+          "sender_is_owner": null,
+          "error": {
+            "code": "invalid_request"
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-945",
+      "description": "State §3.3.1: GRANT whose prefix begins, after the scope segment, with a scope word. The pattern is read as a key is read: the owner is agent:acme.billing, the scope is 'agent', and the local keys that it matches begin with 'session/'. The sender is that owner. Per ARSIA-State.md §3.3.1, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/agent/session/*",
+          "grantee_agent_id": "agent:acme.payments",
+          "access_level": "read"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "grant",
+          "from": "agent:acme.billing",
+          "key_pattern": "agent:acme.billing/agent/session/*"
+        },
+        "expect": {
+          "reading": {
+            "owner": "agent:acme.billing",
+            "scope": "agent",
+            "local_prefix": "session/",
+            "exact": false
+          },
+          "sender_is_owner": true,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "ITV-946",
+      "description": "State §3.3.1: GRANT under an owner whose resource segment is 'Agent', sent by that owner. The scope of the pattern is 'shared', its third segment, and its local prefix is 'p'. Per ARSIA-State.md §3.3.1, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/Agent/shared/p*",
+          "grantee_agent_id": "agent:acme.payments",
+          "access_level": "read"
+        }
+      },
+      "expected_error": null,
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "grant",
+          "from": "agent:acme.billing/Agent",
+          "key_pattern": "agent:acme.billing/Agent/shared/p*"
+        },
+        "expect": {
+          "reading": {
+            "owner": "agent:acme.billing/Agent",
+            "scope": "shared",
+            "local_prefix": "p",
+            "exact": false
+          },
+          "sender_is_owner": true,
+          "error": null
+        }
+      }
+    },
+    {
+      "id": "ITV-947",
+      "description": "State §3.3.1: The same GRANT sent by agent:acme.billing. The owner read from the pattern is agent:acme.billing/Agent, compared whole: the sender is not that owner and has no right over those keys. The pattern is one that §3.3.1 admits and the schema accepts the operation: the GRANT is rejected with forbidden, not with invalid_request. Per ARSIA-State.md §3.3.1, §2.1.1; ARSIA-Core.md §11.2.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/Agent/shared/p*",
+          "grantee_agent_id": "agent:acme.payments",
+          "access_level": "read"
+        }
+      },
+      "expected_error": "forbidden",
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "grant",
+          "from": "agent:acme.billing",
+          "key_pattern": "agent:acme.billing/Agent/shared/p*"
+        },
+        "expect": {
+          "reading": {
+            "owner": "agent:acme.billing/Agent",
+            "scope": "shared",
+            "local_prefix": "p",
+            "exact": false
+          },
+          "sender_is_owner": false,
+          "error": {
+            "code": "forbidden",
+            "details": {}
+          }
+        }
+      }
+    },
+    {
+      "id": "ITV-948",
+      "description": "State §3.3.1: Valid GRANT whose prefix has 513 characters with its asterisk. What precedes the asterisk is a key of 512 characters, the longest that §2.1.1 admits, and the pattern matches the keys that begin with it. Per ARSIA-State.md §3.3.1, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "valid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/agent/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk*",
+          "grantee_agent_id": "agent:acme.payments",
+          "access_level": "read"
+        }
+      },
+      "expected_error": null
+    },
+    {
+      "id": "INV-519",
+      "description": "State §2.1.1: INVALID — GET whose key does not begin with an agent identifier. 'config/notification-preferences' is a local key alone: a key is {agent-id}/{scope}/{local-key}, whole. Per ARSIA-State.md §2.1.1, §3.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "config/notification-preferences"
+        }
+      },
+      "expected_error": "invalid_request"
+    },
+    {
+      "id": "INV-520",
+      "description": "State §2.1.4: INVALID — StateEntry whose scope is found only inside the local key. The scope read from agent:acme.billing/agent/shared/report is 'agent', its second segment; the entry declares 'shared'. Per ARSIA-State.md §2.1.1, §2.1.4.",
+      "schema_ref": "arsia-state-entry.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "key": "agent:acme.billing/agent/shared/report",
+        "value": {
+          "items": 3
+        },
+        "owner_agent_id": "agent:acme.billing",
+        "scope": "shared",
+        "created_at": "2026-04-15T10:00:00.000Z",
+        "updated_at": "2026-04-15T10:00:00.000Z",
+        "pii_classification": "none",
+        "generation": 1,
+        "version": 1
+      },
+      "expected_error": "invalid_request"
+    },
+    {
+      "id": "INV-521",
+      "description": "State §2.2: INVALID — SET whose local key begins with the reserved prefix, under an owner with a resource segment. The scope is the third segment and the local key that follows it is 'arsiaprotocol.meta'. Such a SET is rejected with forbidden. Per ARSIA-State.md §2.2, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/invoices/agent/arsiaprotocol.meta",
+          "value": {
+            "note": "example"
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": "forbidden"
+    },
+    {
+      "id": "INV-522",
+      "description": "State §3.3.1: INVALID — GRANT whose pattern is of the scope 'global'. The second segment is a scope word, so it is the scope: 'shared' is the beginning of the local key, and no resource segment lets 'global' be read as anything else. The scope of a pattern is 'agent' or 'shared'. Per ARSIA-State.md §3.3.1, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/global/shared/x",
+          "grantee_agent_id": "agent:acme.payments",
+          "access_level": "read"
+        }
+      },
+      "expected_error": "invalid_request"
+    },
+    {
+      "id": "INV-523",
+      "description": "State §3.3.1: INVALID — GRANT whose pattern is neither a key nor a prefix. Without an asterisk a pattern is a whole key, and this one has no local key. Per ARSIA-State.md §3.3.1, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/agent/",
+          "grantee_agent_id": "agent:acme.payments",
+          "access_level": "read"
+        }
+      },
+      "expected_error": "invalid_request"
+    },
+    {
+      "id": "INV-524",
+      "description": "State §3.3.1: INVALID — GRANT whose pattern has no scope segment. 'reports' is no scope word, so it would be a resource segment, and nothing that follows it is a scope: a prefix names the owner and the scope whole. Per ARSIA-State.md §3.3.1, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/reports/*",
+          "grantee_agent_id": "agent:acme.payments",
+          "access_level": "read"
+        }
+      },
+      "expected_error": "invalid_request"
+    },
+    {
+      "id": "INV-525",
+      "description": "State §3.1.2: INVALID — SET whose scope is not the scope read from its key. The scope of agent:acme.billing/agent/shared/report is 'agent'; the request declares 'shared', which only its local key has. It is rejected with invalid_request and the details scope_mismatch and existing_scope 'agent', computed from the key alone, whether or not an entry exists. Per ARSIA-State.md §3.1.2 rule 2, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/agent/shared/report",
+          "value": {
+            "note": "example"
+          },
+          "scope": "shared",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "set",
+          "from": "agent:acme.billing",
+          "key": "agent:acme.billing/agent/shared/report",
+          "scope": "shared"
+        },
+        "expect": {
+          "reading": {
+            "owner": "agent:acme.billing",
+            "scope": "agent",
+            "local_key": "shared/report"
+          },
+          "sender_is_owner": true,
+          "error": {
+            "code": "invalid_request",
+            "details": {
+              "scope_mismatch": true,
+              "existing_scope": "agent"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "INV-526",
+      "description": "State §3.1.2: INVALID — SET under an owner with a resource segment whose scope is not the scope read from its key. The scope is the third segment, 'shared'; the request declares 'agent'. The details give the scope read from the key. Per ARSIA-State.md §3.1.2 rule 2, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/set",
+        "args": {
+          "key": "agent:acme.billing/invoices/shared/ledger",
+          "value": {
+            "note": "example"
+          },
+          "scope": "agent",
+          "pii_classification": "none"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "set",
+          "from": "agent:acme.billing/invoices",
+          "key": "agent:acme.billing/invoices/shared/ledger",
+          "scope": "agent"
+        },
+        "expect": {
+          "reading": {
+            "owner": "agent:acme.billing/invoices",
+            "scope": "shared",
+            "local_key": "ledger"
+          },
+          "sender_is_owner": true,
+          "error": {
+            "code": "invalid_request",
+            "details": {
+              "scope_mismatch": true,
+              "existing_scope": "shared"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "INV-527",
+      "description": "State §3.3.1: INVALID — GRANT whose pattern is of the scope 'session'. The second segment is a scope word, so it is the scope, and 'agent' is the beginning of the local key. The scope of a pattern is 'agent' or 'shared'. Per ARSIA-State.md §3.3.1, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/session/agent/*",
+          "grantee_agent_id": "agent:acme.payments",
+          "access_level": "read"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "grant",
+          "from": "agent:acme.billing",
+          "key_pattern": "agent:acme.billing/session/agent/*"
+        },
+        "expect": {
+          "reading": null,
+          "sender_is_owner": null,
+          "error": {
+            "code": "invalid_request"
+          }
+        }
+      }
+    },
+    {
+      "id": "INV-528",
+      "description": "State §2.1.1: INVALID — GET whose key has no scope segment. 'user' is no scope word, so it would be a resource segment, and the segment that follows it is no scope word either. Per ARSIA-State.md §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.data-agent/user/profile"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "get",
+          "from": "agent:acme.data-agent",
+          "key": "agent:acme.data-agent/user/profile"
+        },
+        "expect": {
+          "reading": null,
+          "sender_is_owner": null,
+          "error": {
+            "code": "invalid_request"
+          }
+        }
+      }
+    },
+    {
+      "id": "INV-529",
+      "description": "State §2.1.1: INVALID — GET whose key has no local key. Nothing follows the slash after the scope segment. Per ARSIA-State.md §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/get",
+        "args": {
+          "key": "agent:acme.billing/agent/"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "get",
+          "from": "agent:acme.billing",
+          "key": "agent:acme.billing/agent/"
+        },
+        "expect": {
+          "reading": null,
+          "sender_is_owner": null,
+          "error": {
+            "code": "invalid_request"
+          }
+        }
+      }
+    },
+    {
+      "id": "INV-530",
+      "description": "State §3.3.1: INVALID — GRANT whose pattern has an asterisk that is not its last character. A pattern has no asterisk but the last character of a prefix. Per ARSIA-State.md §3.3.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/agent/a*b*",
+          "grantee_agent_id": "agent:acme.payments",
+          "access_level": "read"
+        }
+      },
+      "expected_error": "invalid_request",
+      "test_metadata": {
+        "scenario": "state_key",
+        "input": {
+          "operation": "grant",
+          "from": "agent:acme.billing",
+          "key_pattern": "agent:acme.billing/agent/a*b*"
+        },
+        "expect": {
+          "reading": null,
+          "sender_is_owner": null,
+          "error": {
+            "code": "invalid_request"
+          }
+        }
+      }
+    },
+    {
+      "id": "INV-531",
+      "description": "State §3.3.1: INVALID — GRANT whose exact pattern has 513 characters. Without an asterisk a pattern is a whole key, and a key has at most 512 characters: 513 are admitted only when the last one is the asterisk of a prefix. Per ARSIA-State.md §3.3.1, §2.1.1.",
+      "schema_ref": "arsia-state-operations.schema.json",
+      "expected": "invalid",
+      "category": "state",
+      "data": {
+        "type": "arsiaprotocol.state/grant",
+        "args": {
+          "key_pattern": "agent:acme.billing/agent/kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+          "grantee_agent_id": "agent:acme.payments",
+          "access_level": "read"
+        }
+      },
+      "expected_error": "invalid_request"
     }
   ]
 }

@@ -10,7 +10,49 @@
       "type": "string",
       "maxLength": 512,
       "pattern": "^[a-zA-Z0-9:._/\\-]+$",
-      "description": "Namespaced state key in format {agent-id}/{scope}/{local-key} per ARSIA-State.md §2.1.1. A logical identifier, not a path (ARSIA-State.md §10.2)."
+      "anyOf": [
+        {
+          "pattern": "^agent:[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*/(session|agent|shared|global)/.+$"
+        },
+        {
+          "not": {
+            "pattern": "^[^/]+/(session|agent|shared|global)/"
+          },
+          "pattern": "^agent:[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*/[a-zA-Z0-9][a-zA-Z0-9_-]*/(session|agent|shared|global)/.+$"
+        }
+      ],
+      "description": "Namespaced state key in format {agent-id}/{scope}/{local-key} per ARSIA-State.md §2.1.1, which gives a key one reading: the scope is the second segment when that segment is a scope word, and the third otherwise, after the resource segment of the owner; the local key is not empty. The length of the owner (256 characters, ARSIA-Core.md §3.3) is verified when the key is read, not by this schema. A logical identifier, not a path (ARSIA-State.md §10.2)."
+    },
+    "key-pattern": {
+      "type": "string",
+      "maxLength": 513,
+      "pattern": "^[a-zA-Z0-9:._/\\-]+\\*?$",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "pattern": "^agent:[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*/(agent|shared)/([a-zA-Z0-9:._/\\-]+\\*?|\\*)$"
+            },
+            {
+              "not": {
+                "pattern": "^[^/]+/(session|agent|shared|global)/"
+              },
+              "pattern": "^agent:[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*/[a-zA-Z0-9][a-zA-Z0-9_-]*/(agent|shared)/([a-zA-Z0-9:._/\\-]+\\*?|\\*)$"
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "maxLength": 512
+            },
+            {
+              "pattern": "\\*$"
+            }
+          ]
+        }
+      ],
+      "description": "The pattern of a grant, read as a key is read (ARSIA-State.md §2.1.1, §3.3.1): its scope, at its effective position, is 'agent' or 'shared'. Without a trailing '*' it is a whole key, of at most 512 characters, and matches that key. With one trailing '*' it names the owner and the scope whole and matches the keys that begin with it; what follows the scope segment can be empty, and the pattern has at most 513 characters, its asterisk included. The owner read from the pattern MUST be the granting agent (runtime)."
     },
     "scope": {
       "type": "string",
@@ -139,11 +181,21 @@
             },
             {
               "not": {
-                "pattern": "/(session|agent|shared)/arsiaprotocol\\."
+                "anyOf": [
+                  {
+                    "pattern": "^[^/]+/(session|agent|shared)/arsiaprotocol\\."
+                  },
+                  {
+                    "not": {
+                      "pattern": "^[^/]+/(session|agent|shared|global)/"
+                    },
+                    "pattern": "^[^/]+/[^/]+/(session|agent|shared)/arsiaprotocol\\."
+                  }
+                ]
               }
             }
           ],
-          "description": "Full namespaced key. Agent-id prefix MUST match the request's 'from' field. Scope segment MUST match the scope field. Local-key MUST NOT start with the reserved 'arsiaprotocol.' prefix. Per ARSIA-State.md §3.1.2, §2.2."
+          "description": "Full namespaced key. The owner read from the key MUST be the request's 'from' field (runtime). The scope read from the key MUST be the scope field. The local key, as ARSIA-State.md §2.1.1 reads it, MUST NOT start with the reserved 'arsiaprotocol.' prefix. Per ARSIA-State.md §3.1.2, §2.2."
         },
         "value": {
           "type": [
@@ -242,7 +294,17 @@
           "then": {
             "properties": {
               "key": {
-                "pattern": "/session/"
+                "anyOf": [
+                  {
+                    "pattern": "^[^/]+/session/"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^[^/]+/(session|agent|shared|global)/"
+                    },
+                    "pattern": "^[^/]+/[^/]+/session/"
+                  }
+                ]
               }
             }
           }
@@ -261,7 +323,17 @@
           "then": {
             "properties": {
               "key": {
-                "pattern": "/agent/"
+                "anyOf": [
+                  {
+                    "pattern": "^[^/]+/agent/"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^[^/]+/(session|agent|shared|global)/"
+                    },
+                    "pattern": "^[^/]+/[^/]+/agent/"
+                  }
+                ]
               }
             }
           }
@@ -280,7 +352,17 @@
           "then": {
             "properties": {
               "key": {
-                "pattern": "/shared/"
+                "anyOf": [
+                  {
+                    "pattern": "^[^/]+/shared/"
+                  },
+                  {
+                    "not": {
+                      "pattern": "^[^/]+/(session|agent|shared|global)/"
+                    },
+                    "pattern": "^[^/]+/[^/]+/shared/"
+                  }
+                ]
               }
             }
           }
@@ -590,10 +672,12 @@
       "additionalProperties": false,
       "properties": {
         "key_pattern": {
-          "type": "string",
-          "maxLength": 513,
-          "pattern": "^agent:[a-zA-Z0-9][a-zA-Z0-9:._/\\-]*\\*?$",
-          "description": "Key or key prefix to share. Without trailing '*': exact match. With trailing '*': prefix match. MUST start with the granting agent's agent-id prefix. Per ARSIA-State.md §3.3.1."
+          "allOf": [
+            {
+              "$ref": "#/$defs/key-pattern"
+            }
+          ],
+          "description": "Key or key prefix to share. Per ARSIA-State.md §3.3.1."
         },
         "grantee_agent_id": {
           "allOf": [
@@ -648,8 +732,12 @@
           ]
         },
         "key_pattern": {
-          "type": "string",
-          "description": "The key pattern (echoed from request)."
+          "allOf": [
+            {
+              "$ref": "#/$defs/key-pattern"
+            }
+          ],
+          "description": "The key pattern, exactly as the request gave it."
         },
         "grantee_agent_id": {
           "allOf": [

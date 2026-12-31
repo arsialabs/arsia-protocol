@@ -42,12 +42,19 @@
 | STATE-§1.4-06 | 1.4 | NOT_RECOMMENDED | external | behavioural_positive | Storing personal or pseudonymised data in global state is NOT RECOMMENDED; operator bears GDPR responsibility | — | — |
 | STATE-§1.4-07 | 1.4 | MUST | sdk | behavioural_positive | Global entries with personal data MUST set pii_classification to "personal" or "pseudonymised" | arsia-state-entry | — |
 | STATE-§2.1.1-01 | 2.1.1 | REQUIRED | sdk | structural | StateEntry.key field is REQUIRED | arsia-state-entry | — |
-| STATE-§2.1.1-02 | 2.1.1 | MUST | sdk | behavioural_positive | SET MUST be rejected when the key's agent-id prefix does not match the request's from field | arsia-state-entry | ITV-195 |
-| STATE-§2.1.1-03 | 2.1.1 | MUST | sdk | behavioural_positive | The scope segment of the key MUST match the entry's scope field | arsia-state-entry, arsia-state-operations | ITV-191 |
+| STATE-§2.1.1-02 | 2.1.1 | MUST | sdk | behavioural_positive | Implementations MUST reject SET operations where the owner read from the key is not the agent identified in the from field of the request message | — | ITV-195, ITV-941, ITV-942 |
+| STATE-§2.1.1-03 | 2.1.1 | MUST | sdk | behavioural_positive | When the second segment of a key is no scope word, it is the resource segment of the owner and the third segment MUST be a scope word, which is the scope | arsia-state-entry, arsia-state-operations | ITV-934, ITV-943, INV-528 |
 | STATE-§2.1.1-04 | 2.1.1 | MAY | sdk_enabled | behavioural_positive | The local key MAY contain additional forward slashes to create a hierarchical structure | — | — |
 | STATE-§2.1.1-05 | 2.1.1 | SHOULD | sdk_enabled | behavioural_positive | Session-scoped entry keys SHOULD include the correlation_id for uniqueness across sessions | — | — |
 | STATE-§2.1.1-06 | 2.1.1 | SHOULD | external | behavioural_positive | Global-scoped entry keys SHOULD use the platform operator's agent-id as prefix | — | — |
 | STATE-§2.1.1-07 | 2.1.1 | MUST_NOT | sdk | structural | Key MUST NOT exceed 512 characters (maximum length). | arsia-state-entry | ITV-523, ITV-524 |
+| STATE-§2.1.1-08 | 2.1.1 | MUST_NOT | sdk | structural | The local key, which follows the slash after the scope segment, MUST NOT be empty | arsia-state-entry, arsia-state-operations | INV-529 |
+| STATE-§2.1.1-09 | 2.1.1 | MUST | sdk | behavioural_positive | The owner read from a key MUST be an agent identifier of ARSIA-Core.md §3, its maximum length of 256 characters included | — | ITV-944 |
+| STATE-§2.1.1-10 | 2.1.1 | MUST | sdk | behavioural_negative | An operation whose key is not a key MUST be rejected with invalid_request, before any entry is examined | arsia-state-operations | ITV-944, INV-519, INV-528, INV-529 |
+| STATE-§2.1.1-11 | 2.1.1 | MUST | operational_policy | procedural | Before an implementation serves keys under this reading, its operator MUST verify that every entry that it holds, in every generation that it keeps, has the owner_agent_id and the scope read from its key, and that every grant has a pattern that §3.3.1 admits for its grantor | — | — |
+| STATE-§2.1.1-12 | 2.1.1 | MUST_NOT | sdk | behavioural_negative | State held under an earlier reading MUST NOT be attributed to the owner read from the key, nor returned in a GET, a QUERY or a SNAPSHOT of that owner or of its grantees | — | — |
+| STATE-§2.1.1-13 | 2.1.1 | MUST_NOT | sdk | behavioural_negative | A grant whose pattern §3.3.1 does not admit for its grantor MUST NOT be applied | — | — |
+| STATE-§2.1.1-14 | 2.1.1 | MUST_NOT | sdk | behavioural_negative | A PURGE by the owner read from the key MUST NOT remove state held under an earlier reading, and an entry created under the key takes a generation that follows every generation still held for it | — | — |
 | STATE-§2.1.2-01 | 2.1.2 | REQUIRED | sdk | structural | StateEntry.value field is REQUIRED for SET operations | arsia-state-operations | STV-01 |
 | STATE-§2.1.2-02 | 2.1.2 | MUST | sdk | behavioural_negative | Implementations MUST store and return values exactly as provided, preserving JSON type fidelity | — | ITV-192, ITV-193 |
 | STATE-§2.1.2-03 | 2.1.2 | MUST_NOT | sdk | behavioural_negative | A stored number like 1.0 MUST NOT be returned as 1 if the original included the decimal point | — | ITV-192, ITV-193 |
@@ -57,7 +64,7 @@
 | STATE-§2.1.3-01 | 2.1.3 | REQUIRED | sdk | structural | StateEntry.owner_agent_id field is REQUIRED | arsia-state-entry | ITV-195 |
 | STATE-§2.1.3-02 | 2.1.3 | MUST_NOT | sdk | behavioural_negative | owner_agent_id is set at creation and MUST NOT be changed by any operation including SET | — | ITV-195 |
 | STATE-§2.1.4-01 | 2.1.4 | REQUIRED | sdk | structural | StateEntry.scope field is REQUIRED | arsia-state-entry | ITV-21, ITV-22 |
-| STATE-§2.1.4-02 | 2.1.4 | MUST | sdk | behavioural_positive | The scope MUST match the scope segment of the entry's key (§2.1.1). | arsia-state-entry, arsia-state-operations | STV-01, ITV-196 |
+| STATE-§2.1.4-02 | 2.1.4 | MUST | sdk | behavioural_positive | The scope MUST match the scope segment of the entry's key: it is the scope read from the key (§2.1.1), and a scope word inside the local key is not the scope. | arsia-state-entry, arsia-state-operations | STV-01, ITV-196, ITV-936, INV-520 |
 | STATE-§2.1.4-03 | 2.1.4 | MUST_NOT | sdk | behavioural_negative | The scope is immutable after creation — it MUST NOT be changed by any operation. | — | ITV-196 |
 | STATE-§2.1.5-01 | 2.1.5 | REQUIRED | sdk | structural | StateEntry.created_at field is REQUIRED (RFC 3339, millisecond precision, UTC) | arsia-state-entry | — |
 | STATE-§2.1.6-01 | 2.1.6 | REQUIRED | sdk | structural | StateEntry.updated_at field is REQUIRED (RFC 3339, millisecond precision, UTC) | arsia-state-entry | — |
@@ -111,8 +118,8 @@
 | STATE-§2.2-04 | 2.2 | NOT_RECOMMENDED | sdk_enabled | behavioural_positive | camelCase and underscore key naming (e.g., clientPreferences, client_preferences) is NOT RECOMMENDED | — | — |
 | STATE-§2.2-05 | 2.2 | RECOMMENDED | sdk_enabled | behavioural_positive | Descriptive, self-documenting key names (e.g., risk-assessment-2026Q1) are RECOMMENDED | — | — |
 | STATE-§2.2-06 | 2.2 | NOT_RECOMMENDED | sdk_enabled | behavioural_positive | Abbreviated or opaque key names (e.g., ra1) are NOT RECOMMENDED | — | — |
-| STATE-§2.2-07 | 2.2 | MUST_NOT | sdk | behavioural_negative | Agents MUST NOT create entries with local keys starting with the reserved arsiaprotocol. prefix | arsia-state-operations | ITV-207, ITV-208 |
-| STATE-§2.2-08 | 2.2 | MUST | sdk | behavioural_positive | SET operations to keys with the arsiaprotocol. prefix MUST be rejected with "forbidden" | arsia-state-operations | ITV-207, ITV-208 |
+| STATE-§2.2-07 | 2.2 | MUST_NOT | sdk | behavioural_negative | Agents MUST NOT create entries with local keys starting with the reserved arsiaprotocol. prefix: the local key is the one that §2.1.1 reads from the key | arsia-state-operations | ITV-207, ITV-208, ITV-938, INV-521 |
+| STATE-§2.2-08 | 2.2 | MUST | sdk | behavioural_positive | SET operations to keys whose local key begins with the arsiaprotocol. prefix MUST be rejected with "forbidden" | arsia-state-operations | ITV-207, ITV-208, INV-521 |
 | STATE-§2.3-01 | 2.3 | MUST | sdk | behavioural_positive | StateEntry.value MUST be a valid JSON value per RFC 8259 | — | ITV-209, ITV-210 |
 | STATE-§2.3-02 | 2.3 | MUST | sdk | behavioural_positive | Binary data MUST be base64-encoded before storage. | — | — |
 | STATE-§2.3-03 | 2.3 | MUST_NOT | sdk | behavioural_negative | Implementations MUST NOT accept non-JSON values. | — | ITV-210 |
@@ -140,14 +147,14 @@
 | STATE-§3.1.2-08 | 3.1.2 | OPTIONAL | sdk_enabled | behavioural_positive | SET payload.args.expected_version field is OPTIONAL | arsia-state-operations | ITV-112 |
 | STATE-§3.1.2-09 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | SET scope MUST NOT be "global"; agents cannot create global-scoped entries via SET | arsia-state-operations | ITV-49, ITV-216 |
 | STATE-§3.1.2-10 | 3.1.2 | MUST | sdk | behavioural_positive | SET with scope "global" MUST return error code "forbidden" | — | ITV-216 |
-| STATE-§3.1.2-11 | 3.1.2 | MUST | sdk | behavioural_positive | The agent-id prefix of the key MUST match the from field of the request message. | — | STV-01 |
-| STATE-§3.1.2-12 | 3.1.2 | MUST | sdk | behavioural_positive | The scope segment of the key MUST match the scope field in payload.args. | arsia-state-operations | STV-01, ITV-219 |
+| STATE-§3.1.2-11 | 3.1.2 | MUST | sdk | behavioural_positive | The agent-id prefix of the key MUST match the from field of the request message: the owner read from the key (§2.1.1) is that agent, compared whole. | — | STV-01, ITV-940, ITV-941, ITV-942 |
+| STATE-§3.1.2-12 | 3.1.2 | MUST | sdk | behavioural_positive | The scope segment of the key MUST match the scope field in payload.args: the field is the scope read from the key (§2.1.1). | arsia-state-operations | STV-01, ITV-219, ITV-936, INV-525, INV-526 |
 | STATE-§3.1.2-13 | 3.1.2 | MUST | sdk | behavioural_positive | SET for personal entries MUST include legal_basis in the compliance envelope | arsia-compliance-field | ITV-217 |
 | STATE-§3.1.2-14 | 3.1.2 | MUST | sdk | behavioural_positive | SET without legal_basis for personal entries MUST be rejected with "invalid_request" | — | ITV-201 |
 | STATE-§3.1.2-15 | 3.1.2 | MUST | sdk | behavioural_positive | SET MUST fail with "conflict" when a precondition mismatches the live entry, returning the current generation and version and the stated preconditions | arsia-message | ITV-678 |
 | STATE-§3.1.2-16 | 3.1.2 | MUST | sdk | behavioural_positive | SET MUST be rejected with "invalid_request" when the declared data_residency zone is unavailable | arsia-message | — |
 | STATE-§3.1.2-17 | 3.1.2 | MUST | sdk | behavioural_positive | SET MUST be rejected with "payload_too_large" when value exceeds 1,048,576 bytes | — | ITV-218 |
-| STATE-§3.1.2-18 | 3.1.2 | MUST | sdk | behavioural_positive | SET MUST be rejected with "invalid_request" when scope mismatches an existing entry's scope | — | ITV-219 |
+| STATE-§3.1.2-18 | 3.1.2 | MUST | sdk | behavioural_positive | A SET whose scope is another scope that the operation admits MUST be rejected with invalid_request and the details scope_mismatch and existing_scope, the scope read from the key, whether or not an entry exists under it | — | ITV-219, INV-525, INV-526 |
 | STATE-§3.1.2-19 | 3.1.2 | MUST | sdk | procedural | SET MUST generate a "state_set" audit event when audit_required is true | arsia-audit-record | ITV-220, ITV-527 |
 | STATE-§3.1.2-20 | 3.1.2 | MUST_NOT | sdk | behavioural_negative | SET audit events MUST NOT include the entry value unless value-level auditing is required | arsia-audit-record | ITV-221 |
 | STATE-§3.1.2-21 | 3.1.2 | NOT_RECOMMENDED | sdk | behavioural_positive | Value-level auditing of personal or pseudonymised entries is NOT RECOMMENDED | — | — |
@@ -225,11 +232,14 @@
 | STATE-§3.3.1-02 | 3.3.1 | REQUIRED | sdk | structural | GRANT payload.args.grantee_agent_id field is REQUIRED | arsia-state-operations | ITV-51 |
 | STATE-§3.3.1-03 | 3.3.1 | REQUIRED | sdk | structural | GRANT payload.args.access_level field is REQUIRED ("read" or "read_write") | arsia-state-operations | ITV-51, ITV-52, ITV-113 |
 | STATE-§3.3.1-04 | 3.3.1 | OPTIONAL | sdk_enabled | behavioural_positive | GRANT payload.args.valid_until field is OPTIONAL (RFC 3339 expiry or null) | arsia-state-operations | ITV-114 |
-| STATE-§3.3.1-05 | 3.3.1 | MUST | sdk | behavioural_positive | The pattern MUST start with the granting agent's agent-id prefix. | — | ITV-240 |
-| STATE-§3.3.1-06 | 3.3.1 | MUST_NOT | sdk | behavioural_negative | An agent MUST NOT grant access to keys it does not own. | — | ITV-240, ITV-241 |
-| STATE-§3.3.1-07 | 3.3.1 | MUST | sdk | behavioural_positive | GRANT MUST be rejected when the key pattern prefix does not match the request's from field | — | ITV-241, ITV-242 |
+| STATE-§3.3.1-05 | 3.3.1 | MUST | sdk | behavioural_positive | The pattern MUST start with the granting agent's agent-id prefix. | — | ITV-945, ITV-946, ITV-947 |
+| STATE-§3.3.1-06 | 3.3.1 | MUST_NOT | sdk | behavioural_negative | An agent MUST NOT grant access to keys it does not own. | — | ITV-241, ITV-947 |
+| STATE-§3.3.1-07 | 3.3.1 | MUST | sdk | behavioural_positive | GRANT MUST be rejected when the key pattern prefix does not match the request's from field | — | ITV-241, ITV-242, ITV-947 |
 | STATE-§3.3.1-08 | 3.3.1 | MUST | sdk | behavioural_positive | State operations on non-owned entries MUST verify an active, matching, unexpired grant exists | — | ITV-243 |
 | STATE-§3.3.1-09 | 3.3.1 | MUST | sdk | procedural | GRANT MUST generate a "state_grant" audit event when audit_required is true | arsia-audit-record | ITV-98, ITV-244, ITV-530 |
+| STATE-§3.3.1-10 | 3.3.1 | MUST | sdk | structural | The scope of a pattern, read as a key is read, MUST be agent or shared | arsia-state-operations | ITV-939, ITV-945, INV-522, INV-527 |
+| STATE-§3.3.1-11 | 3.3.1 | MUST | sdk | behavioural_negative | A GRANT whose pattern is not one that §3.3.1 admits MUST be rejected with invalid_request, whoever sends it | arsia-state-operations | ITV-240, INV-522, INV-523, INV-524, INV-527, INV-530, INV-531 |
+| STATE-§3.3.1-12 | 3.3.1 | MUST | sdk | behavioural_negative | A GRANT whose pattern is admitted and whose owner is not the agent identified in the from field MUST be rejected with forbidden | — | ITV-947 |
 | STATE-§3.3.2-01 | 3.3.2 | MUST | sdk | behavioural_positive | In-flight operations arriving after a REVOKE MUST be rejected | — | ITV-245 |
 | STATE-§3.3.2-02 | 3.3.2 | MUST | sdk | behavioural_positive | REVOKE of a non-existent or already-revoked grant MUST return success (idempotent) | arsia-state-operations | ITV-106, ITV-246 |
 | STATE-§3.3.2-03 | 3.3.2 | MUST_NOT | sdk | behavioural_negative | Repeated REVOKE on the same grant MUST NOT generate a second audit event | — | ITV-246 |
@@ -459,7 +469,7 @@
 | STATE-§10.1-04 | 10.1 | SHOULD | sdk_enabled | behavioural_positive | Agents SHOULD request only the capabilities they need (least privilege) | — | — |
 | STATE-§10.1-05 | 10.1 | SHOULD | sdk_enabled | behavioural_positive | Read-only agents SHOULD request arsiaprotocol.state.read only (reserved-namespace wildcards satisfy nothing, ARSIA-Actions.md §1.2) | — | — |
 | STATE-§10.1-06 | 10.1 | SHOULD_NOT | sdk_enabled | behavioural_positive | Agents that never purge SHOULD NOT be granted arsiaprotocol.state.purge | — | — |
-| STATE-§10.2-01 | 10.2 | MUST | sdk | behavioural_positive | Implementations MUST validate keys against the §2.1.1 pattern before processing any operation | arsia-state-entry, arsia-state-operations | — |
+| STATE-§10.2-01 | 10.2 | MUST | sdk | behavioural_positive | Implementations MUST validate keys against the pattern and the reading of §2.1.1 before processing any operation | arsia-state-entry, arsia-state-operations | INV-519 |
 | STATE-§10.2-02 | 10.2 | MUST_NOT | sdk | behavioural_negative | Implementations MUST NOT interpret or execute state value contents | — | — |
 | STATE-§10.2-03 | 10.2 | MUST | sdk | behavioural_positive | State values MUST be treated as data, not as code or commands | — | — |
 | STATE-§10.2-04 | 10.2 | MUST | sdk_enabled | behavioural_positive | Agents MUST validate and sanitise consumed state values before use in injection-prone contexts | — | — |
@@ -499,26 +509,26 @@ Generated: 2026-07-22
 
 | Metric | Count |
 |--------|------:|
-| Total requirements | 487 |
-| Schema ≠ — | 201 |
-| Vector ≠ — | 285 |
-| Both ≠ — | 151 |
-| Both = — (gaps) | 152 |
+| Total requirements | 497 |
+| Schema ≠ — | 204 |
+| Vector ≠ — | 292 |
+| Both ≠ — | 155 |
+| Both = — (gaps) | 156 |
 
 ### Per-section breakdown
 
 | § | Total | Schema ≠ — | Vector ≠ — | Both ≠ — | Both = — |
 |---|-------|-----------|-----------|---------|---------|
 | 1 | 38 | 7 | 17 | 4 | 18 |
-| 2 | 83 | 33 | 48 | 23 | 25 |
-| 3 | 114 | 56 | 94 | 50 | 14 |
+| 2 | 90 | 34 | 51 | 24 | 29 |
+| 3 | 117 | 58 | 97 | 52 | 14 |
 | 4 | 36 | 5 | 8 | 1 | 24 |
 | 5 | 34 | 9 | 14 | 8 | 19 |
 | 6 | 19 | 14 | 8 | 8 | 5 |
 | 7 | 102 | 60 | 66 | 43 | 19 |
 | 8 | 21 | 10 | 19 | 9 | 1 |
 | 9 | 3 | 2 | 2 | 2 | 1 |
-| 10 | 26 | 4 | 5 | 2 | 19 |
+| 10 | 26 | 4 | 6 | 3 | 19 |
 | 11 | 11 | 1 | 4 | 1 | 7 |
 
 ## Draft-02 Delta (normative changes traced)
@@ -549,3 +559,4 @@ Generated: 2026-07-22
 | plaintext_hash REQUIRED also of the records of an encrypted message in which an executing agent gives an explanation, for the agents that implement Actions §5.3; the payloads of that section not returned by the audit endpoint nor granted by its capabilities; which response a profile requires an explanation of when an action is acknowledged before it ends | §6.2, §6.5, §7.1, §7.4 | audit-record (description) | ITV-890, ITV-893, INV-453 |
 | a record written for a request after it was resolved: the resolution of the acceptance for its own anchor, not evaluated again, retained until each floor counted from that anchor | §7.1 | — | ITV-901..903, INV-472 |
 | a DELETE by an agent that is not the owner, with the capability that the operation requires, is refused with forbidden and details that require no member | §3.1.3 | — | ITV-929, ITV-933, INV-518 |
+| a state key has one reading — the scope is the second segment when it is a scope word, the third after a resource segment otherwise; the owner compared whole; the four scope words no resource segment of a state owner; the scope of a SET and the reserved prefix read at their position; the pattern of a grant read as a key, of the scope agent or shared, a whole key of 512 characters or a prefix of 513 with its asterisk, refused with invalid_request when it is not admitted and with forbidden when its owner is another agent; the state held under an earlier reading | §2.1.1, §2.1.4, §2.2, §3.1.2, §3.3.1, §10.2 | state-entry, state-operations | ITV-172, ITV-173, ITV-175, ITV-240, ITV-244, ITV-540, ITV-541, ITV-934..948, INV-519..531 |
