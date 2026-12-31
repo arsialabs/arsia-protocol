@@ -1215,11 +1215,84 @@ message schema accepted and now refuses.
   ITV-675, valid under the compatibility procedure, and INV-80, invalid —, and are examples of the
   version rule (Core §4.1.1).
 
-## 26. What did NOT change
+## 26. State keys: one reading of a key (stricter validation)
+
+The wire version stays `2.0`. No member, capability or error code is added. What changes is how the
+text of a state key is read, and some keys and grant patterns that the schemas accepted and now
+refuse.
+
+- **What changes (State §2.1.1).** A key is `{agent-id}/{scope}/{local-key}`, and an agent
+  identifier can have a resource segment (Core §3.1). When that segment was a scope word, one key
+  had two owners: `agent:a.b/agent/agent/x` was the entry `agent/x` of `agent:a.b` and the entry `x`
+  of `agent:a.b/agent`. A key now has one reading, from its text alone. The second segment is the
+  scope when it is a scope word — `session`, `agent`, `shared` or `global`, in lower case.
+  Otherwise it is the resource segment of the owner, and the third segment is the scope. The owner
+  is an agent identifier of Core §3, at most 256 characters long, and the local key is not empty.
+  The reading does not depend on the sender of a request or on the existence of an entry, and
+  nothing is normalised.
+- **Reserved resource segments.** No key has an owner whose resource segment is `session`, `agent`,
+  `shared` or `global`. Such an identifier stays valid in every other use — Core §3 is unchanged —
+  and can be the grantee of a grant; the agent creates no entry and issues no grant. Every other
+  identifier with a resource segment owns its keys as before, `Agent` included: a scope word is in
+  lower case.
+- **Whole identifiers.** The owner read from a key or from a pattern is compared with the `from` of
+  a request whole and character by character, never as the beginning of a string.
+- **The scope of a SET (State §3.1.2).** The `scope` of a SET is the scope read from its key. A SET
+  with another scope that the operation admits is rejected with `invalid_request` and the details
+  `{ "scope_mismatch": true, "existing_scope": "{scope}" }`, in which `existing_scope` is the scope
+  read from the key. The answer is the same whether or not the key has an entry.
+- **Reserved prefix (State §2.2).** `arsiaprotocol.` is reserved at the beginning of the local key
+  that the reading gives, under an owner with or without a resource segment. After a later slash of
+  the local key it is not reserved.
+- **Grant patterns (State §3.3.1).** A pattern is read as a key is read. Its scope is `agent` or
+  `shared`. Without an asterisk it is a whole key. With one, which is its last character, it names
+  the owner and the scope whole, and what follows the scope segment can be empty. A pattern covers
+  no key whose local key begins with the reserved prefix. An exact pattern has at most the 512
+  characters of a key, and a prefix at most 513 with its asterisk. The pattern that a GRANT returns
+  is exactly the one of the request. A GRANT whose pattern is not admitted is rejected with
+  `invalid_request`; a GRANT whose pattern is admitted and whose owner is not the sender is rejected
+  with `forbidden`.
+- **Schemas, stricter.** `arsia-state-operations.schema.json` and `arsia-state-entry.schema.json`
+  verify the form of a key, the scope at its position and the reserved prefix at the beginning of
+  the local key, and the operations schema verifies `key_pattern` as above. They now refuse: a key
+  without an agent identifier or without a scope segment (`config/x`, `agent:a.b/user/profile`); an
+  empty local key; a scope that only the local key has (`agent:a.b/agent/other/shared/test` with
+  `shared`); a pattern without a scope segment, of the scope `session` or `global`, or with an
+  asterisk that is not its last character. They now accept `agent:a.b/agent/shared/arsiaprotocol.x`
+  with the scope `agent`. The length of the owner and the comparison of the owner with the sender
+  are verified at runtime, not by the schemas. `key_prefix` of a QUERY stays a filter on the text
+  of a key. The `key` and the `key_pattern` of an audit record are not constrained, so that earlier
+  records stay valid.
+- **Before an implementation serves keys under this reading.** For every entry that it holds, in
+  every generation that it keeps, the operator compares the stored `owner_agent_id` and `scope`
+  with those read from the key, and reads the pattern of every grant as State §3.3.1 does. Where
+  one differs — an owner with a reserved resource segment, a pattern without a scope segment:
+  1. That state is separated from the namespace of the owner read from the key before any key is
+     served. It is not transferred: it stays the state of the agent that created it, with its
+     generations, its history, its audit records and its retention.
+  2. What stays in use is moved to a key of an owner that may hold it, by a SET of that owner. What
+     was deleted is not created again, and no audit record is rewritten.
+  3. Each grant that is still wanted is issued again, explicitly and no wider. A grant whose
+     pattern is not admitted is not applied.
+  4. While the separated state is held, it is returned to no agent under that key, a PURGE by the
+     owner read from the key does not remove it, and a new entry under the key takes a generation
+     that follows every generation still held for it (State §2.1.14).
+- **Corpus.** ITV-172, ITV-173 and ITV-175 carried a local key alone and carry a full key. ITV-540
+  and ITV-541 carried a key without a scope segment and no `scope`; they carry both and are signed
+  again. ITV-244 documents a grant whose pattern has its scope segment. ITV-240, whose pattern is
+  not one that State §3.3.1 admits, expected `forbidden` and expects `invalid_request`: its data
+  are unchanged. The descriptions of ITV-173, ITV-174 and ITV-175 name the sections of their
+  operations. ITV-934..948 and INV-519..531 are new: seven operations and entries that the schemas
+  accept and seven that they refuse, one cause each, and fourteen `state_key` scenarios with the
+  reading of a key or of a pattern, the sender and the error that the text alone gives
+  (`test-vectors/README.md`).
+
+## 27. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary
 algorithm; the 7 standard profiles' names; agent-id grammar; the paths of the
-discovery, JWKS and inbox endpoints; GRANT semantics (clarified, not changed). The intent enum
+discovery, JWKS and inbox endpoints; GRANT semantics (clarified, not changed; the form of a grant
+pattern is stated in §26). The intent enum
 stays the same: post-execution review uses `event` messages (§14). PURGE is
 **not** unchanged: it now honours stored retention and `retention_override` (§9).

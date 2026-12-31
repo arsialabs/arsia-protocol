@@ -22,7 +22,18 @@
       "type": "string",
       "maxLength": 512,
       "pattern": "^[a-zA-Z0-9:._/\\-]+$",
-      "description": "Namespaced key in the format {agent-id}/{scope}/{local-key}. Globally unique identifier for a state entry within a deployment. The agent-id prefix MUST match the 'from' field of the SET request; the scope segment MUST match the entry's scope field. Per ARSIA-State.md §2.1.1."
+      "anyOf": [
+        {
+          "pattern": "^agent:[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*/(session|agent|shared|global)/.+$"
+        },
+        {
+          "not": {
+            "pattern": "^[^/]+/(session|agent|shared|global)/"
+          },
+          "pattern": "^agent:[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*/[a-zA-Z0-9][a-zA-Z0-9_-]*/(session|agent|shared|global)/.+$"
+        }
+      ],
+      "description": "Namespaced key in the format {agent-id}/{scope}/{local-key}. Globally unique identifier for a state entry within a deployment. A key has one reading (ARSIA-State.md §2.1.1): the owner read from it is the entry's owner_agent_id and the scope read from it is the entry's scope; the comparison with owner_agent_id, and the length of the owner, are verified at runtime, not by this schema. Per ARSIA-State.md §2.1.1."
     },
     "value": {
       "type": [
@@ -51,7 +62,7 @@
         "shared",
         "global"
       ],
-      "description": "The lifecycle, visibility, and compliance scope of the entry, as defined in ARSIA-State.md §1. MUST match the scope segment of the entry's key. Immutable after creation. Per ARSIA-State.md §2.1.4."
+      "description": "The lifecycle, visibility, and compliance scope of the entry, as defined in ARSIA-State.md §1. It is the scope read from the entry's key (ARSIA-State.md §2.1.1). Immutable after creation. Per ARSIA-State.md §2.1.4."
     },
     "created_at": {
       "allOf": [
@@ -159,7 +170,17 @@
       "then": {
         "properties": {
           "key": {
-            "pattern": "/session/"
+            "anyOf": [
+              {
+                "pattern": "^[^/]+/session/"
+              },
+              {
+                "not": {
+                  "pattern": "^[^/]+/(session|agent|shared|global)/"
+                },
+                "pattern": "^[^/]+/[^/]+/session/"
+              }
+            ]
           }
         }
       }
@@ -178,7 +199,17 @@
       "then": {
         "properties": {
           "key": {
-            "pattern": "/agent/"
+            "anyOf": [
+              {
+                "pattern": "^[^/]+/agent/"
+              },
+              {
+                "not": {
+                  "pattern": "^[^/]+/(session|agent|shared|global)/"
+                },
+                "pattern": "^[^/]+/[^/]+/agent/"
+              }
+            ]
           }
         }
       }
@@ -197,7 +228,17 @@
       "then": {
         "properties": {
           "key": {
-            "pattern": "/shared/"
+            "anyOf": [
+              {
+                "pattern": "^[^/]+/shared/"
+              },
+              {
+                "not": {
+                  "pattern": "^[^/]+/(session|agent|shared|global)/"
+                },
+                "pattern": "^[^/]+/[^/]+/shared/"
+              }
+            ]
           }
         }
       }
@@ -216,7 +257,17 @@
       "then": {
         "properties": {
           "key": {
-            "pattern": "/global/"
+            "anyOf": [
+              {
+                "pattern": "^[^/]+/global/"
+              },
+              {
+                "not": {
+                  "pattern": "^[^/]+/(session|agent|shared|global)/"
+                },
+                "pattern": "^[^/]+/[^/]+/global/"
+              }
+            ]
           }
         }
       }

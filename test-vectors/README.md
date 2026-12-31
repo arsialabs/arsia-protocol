@@ -1,7 +1,7 @@
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Test Vectors
 
-1489 test vectors (544 schema-valid, 370 expected-invalid, 552 runtime-only, 23 raw parse vectors — validator classification) for
+1517 test vectors (559 schema-valid, 383 expected-invalid, 552 runtime-only, 23 raw parse vectors — validator classification) for
 validating ARSIA Protocol implementations. Vectors with a `crypto` block use real Ed25519,
 ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures, and declare the expected
 verification outcome (`crypto.expect_signature`). Signatures outside a crypto block verify with the
@@ -12,7 +12,7 @@ catalog key of their `kid` unless the vector declares a signature negative (see
 
 | File | Description |
 |------|-------------|
-| [arsia-test-vectors.json](arsia-test-vectors.json) | 1489 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
+| [arsia-test-vectors.json](arsia-test-vectors.json) | 1517 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
 | [keypairs.json](keypairs.json) | 55 test signature keypairs: 50 Ed25519, 2 ES256 (P-256), 3 RSA, and one X25519 encryption keypair in `encryption_keypairs`, declared by `use`/`kty`/`crv` and never used for signing (NOT secrets — committed intentionally). Of the 55 signing keypairs, 17 are listed under `draft-02`, 35 were imported from Draft-01.1, and 3 are listed under `generated`. The `provenance` member gives the key IDs and SHA-256 digest for each group, including the separate `encryption` group. One of the generated keys, `agent:arsialabs.demo.arbitrator#key1`, signs the dispute notification ITV-746. `agent:acme.legacy-system#rsa1024` is an RSA key of 1024 bits, deliberately below the 2048-bit minimum of Core §5.1, for the key-size negative ITV-425 only. Derivations are stated in the file |
 
 ## Vector Formats
@@ -24,7 +24,7 @@ fields of every other format, both ways:
 | Format | Count | Description |
 |--------|-------|-------------|
 | `message-only` | 461 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
-| `schema-ref` | 1001 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
+| `schema-ref` | 1029 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
 | `hybrid` | 4 | Full message validated against a named schema. Uses `schema_ref` + `message` + `expected` fields. |
 | `raw` | 23 | Exact received bytes, checked only by the Core §5.2 pipeline steps 2–4. Uses `raw_hex` + `expected_parse` fields. |
 
@@ -48,15 +48,15 @@ itself stops the tools.
 
 | Prefix | Category | Count |
 |--------|----------|-------|
-| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 933 |
-| `INV-` | Invalid (all specs) | 518 |
+| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 948 |
+| `INV-` | Invalid (all specs) | 531 |
 | `CTV-` | Core (envelope, intents, compliance, raw parsing) | 20 |
 | `STV-` | State (operations, audit records) | 7 |
 | `ATV-` | Assets (receipts, reversals, escrow) | 6 |
 | `ACTV-` | Actions (explainability, rollback) | 3 |
 | `RTV-` | Routing (broker relay) | 2 |
 
-Next available ID: **ITV-934** / **INV-519** / **CTV-21**
+Next available ID: **ITV-949** / **INV-532** / **CTV-21**
 
 ## Runtime-Only Vectors
 
@@ -521,7 +521,7 @@ A scenario also gives what its rule needs:
   `payload.obligation_resolution` (Core §4.4.8). An error that reports an expiry has a `ts` that is
   not before the deadline.
 - `entry`, the state entry of a DELETE (State §3.1.3): its `key`, which is the key that
-  `payload.args` names, and its `owner`, whose agent identifier is the first segment of that key
+  `payload.args` names, and its `owner`, which is the owner read from that key
   (State §2.1.1). The request lists `arsiaprotocol.state.write`, and its token covers it. The state
   service validates the token and the capability, resolves the request, and then refuses the
   DELETE of an agent that is not the owner of the entry.
@@ -547,6 +547,30 @@ what depends on the operation: the cause of the refusal, and each member against
 scope, the decision, the deadline, the descriptor and the policy. A level that equals the limit is
 not above it (INV-511). Neither the order nor the repetition of an element of an array is compared.
 These members of `expect` belong to the scenarios: the protocol defines no member for them.
+
+A `state_key` scenario states what the text of a state operation and its sender give, before any
+entry is consulted (State §2.1.1, §3.1.2, §3.3.1). The `data` of the vector is the operation.
+`input.operation` is `get`, `set`, `delete`, `purge` or `grant`, `input.from` the agent that sends
+it, `input.key` its key — `input.key_pattern` for a GRANT — and `input.scope` the scope of a SET.
+`expect.reading` is the one reading of the key: its `owner`, its `scope` and its `local_key`. For a
+GRANT it has the `owner`, the `scope` and the `local_prefix` of the pattern, and `exact` says whether
+the pattern is a whole key. It is `null` for a text that is not a key or not a pattern.
+`expect.sender_is_owner` says whether the sender is the owner that was read, compared whole; it is
+`null` when there is no reading. `expect.error` is the error that the text alone determines, or
+`null`: `invalid_request` for a text that is not a key or not a pattern, and `invalid_request` with
+the details `scope_mismatch` and `existing_scope` for a SET whose `scope` is not the scope read from
+its key (INV-525, INV-526); and `forbidden`, with an empty `details`, for a GRANT whose pattern is
+admitted and whose owner is another agent (ITV-947), which is told apart from a pattern that is not
+admitted. The scenario states no error for the SET of a sender that is not the owner (ITV-941,
+ITV-942): what that SET is answered depends on more than its text. The reading is the same whoever
+the sender is: ITV-940 and ITV-941 are one key with two senders.
+
+A vector of this scenario is `expected` `valid` or `invalid` as the operations schema accepts or
+refuses its `data`. The schema verifies the form of a key and of a pattern, the scope at its
+position and the reserved prefix at the beginning of the local key. The length of the owner, at
+most 256 characters (Core §3.3), is verified when the key is read: ITV-944 has the form of a key,
+is accepted by the schema, and is not a key. These members of `expect` belong to the scenarios: the
+protocol defines no member for them.
 
 ### Signatures outside a crypto block
 

@@ -424,25 +424,75 @@ The StateEntry object contains the following fields:
 - **Type:** string
 - **REQUIRED.**
 - **Format:** Namespaced key in the format `{agent-id}/{scope}/{local-key}`.
-- **Pattern:** `^[a-zA-Z0-9:._/\-]+$`
+- **Pattern:** `^[a-zA-Z0-9:._/\-]+$`, with the form that the reading below requires.
 - **Maximum length:** 512 characters.
 - **Constraints:** The key is the globally unique identifier for a state entry within
-  a deployment. The namespaced format ensures that entries from different agents and
-  scopes cannot collide.
+  a deployment. A key has one reading, which gives its owner, its scope and its local
+  key, so that entries from different agents and scopes cannot collide.
 
-  The key consists of three segments separated by forward slashes:
+  **Reading a key.** A key is read from its text alone. The reading does not depend
+  on the agent that sends a request, nor on whether an entry exists under the key,
+  and nothing is normalised: not the case of a letter, not a period, not a slash.
 
-  1. **Agent identifier prefix.** The `agent-id` of the owning agent, as defined in
-     ARSIA-Core.md §3. This prefix ensures that an agent can only create entries under
-     its own namespace. Implementations MUST reject SET operations where the agent-id
-     prefix in the key does not match the `from` field of the request message.
+  1. **Agent identifier.** The key is divided at each forward slash. The first
+     segment is an agent identifier without a resource segment: the `agent:` prefix,
+     the organisation segment and the sub-segments (ARSIA-Core.md §3.1).
 
-  2. **Scope segment.** One of `"session"`, `"agent"`, `"shared"`, or `"global"`.
-     This segment MUST match the entry's `scope` field.
+  2. **Scope segment.** When the second segment is a scope word — exactly `session`,
+     `agent`, `shared` or `global`, in lower case — the owner is the first segment and
+     the scope is the second segment.
 
-  3. **Local key.** An application-defined identifier for the specific data item. The
-     local key MAY contain additional forward slashes to create a hierarchical
-     structure (e.g., `mifid/client-profile/12345`).
+  3. **Resource segment.** Otherwise the second segment is the resource segment of
+     the owner (ARSIA-Core.md §3.1): the owner is the first two segments with the
+     slash between them, and the third segment MUST be a scope word, which is the
+     scope.
+
+  4. **Local key.** What follows the slash after the scope segment is the local key,
+     an application-defined identifier for the specific data item. It MUST NOT be
+     empty. The local key MAY contain additional forward slashes to create a
+     hierarchical structure (e.g., `mifid/client-profile/12345`), and any of its
+     segments can be a scope word: `agent:acme.billing/agent/shared/report` is the
+     entry `shared/report` of `agent:acme.billing`, in the scope `agent`.
+
+  The owner MUST be an agent identifier of ARSIA-Core.md §3, its maximum length of
+  256 characters included. A string that cannot be read in this way is not a key: an
+  implementation MUST reject an operation whose `key` is not a key with error code
+  `"invalid_request"`, before it examines any entry.
+
+  **Owner and scope.** The owner read from a key is compared with another agent
+  identifier whole and character by character (ARSIA-Core.md §3.3, rule 4), never as
+  the beginning of a string: `agent:acme.billing` is not the owner of a key of
+  `agent:acme.billing/invoices`, nor the reverse, and `agent:acme.billing/Agent` is
+  an owner like any other identifier with a resource segment. Every entry created
+  under a key has the owner read from the key as its `owner_agent_id` (§2.1.3) and
+  the scope read from it as its `scope` (§2.1.4), in every generation (§2.1.14). An
+  agent can only create entries under its own namespace: implementations MUST reject
+  SET operations where the owner read from the key is not the agent identified in
+  the `from` field of the request message (§3.1.2).
+
+  **Reserved resource segments.** By rule 2, no key has an owner whose resource
+  segment is `session`, `agent`, `shared` or `global`. An agent with such an
+  identifier remains a valid agent (ARSIA-Core.md §3) and owns no state: no key is in
+  its namespace, so it creates no entry (§3.1.2) and issues no grant (§3.3.1). It can
+  be the grantee of a grant, as any other agent.
+
+  **State held under an earlier reading.** Before an implementation serves keys under
+  this reading, its operator MUST verify that every entry that it holds, in every
+  generation that it keeps (§2.1.14), has the `owner_agent_id` and the `scope` read
+  from its key, and that every grant has a pattern that §3.3.1 admits for its
+  grantor. Where one differs, the operator separates that state from the namespace of
+  the owner read from the key before any key is served, and moves what stays in use
+  to a key of an owner that may hold it: what was deleted is not created again, no
+  audit record is rewritten, and a grant that is still wanted is issued again,
+  explicitly and no wider. Reading a key or a pattern differently transfers nothing.
+  For as long as the implementation holds such state, it MUST NOT attribute the
+  entry, its generations, its history or its audit records to the owner read from
+  the key, nor return them in a GET, a QUERY or a SNAPSHOT of that owner or of its
+  grantees; it MUST NOT apply the grant; a PURGE by the owner read from the key
+  (§3.2.2) MUST NOT remove them; and an entry created under the key takes a
+  generation that follows every generation that is still held for that key, whoever
+  created it, so that the triple (`key`, `generation`, `version`) still identifies
+  one version of one entry (§2.1.14).
 
   Examples:
 
@@ -516,7 +566,7 @@ The StateEntry object contains the following fields:
 - **Constraints:** The `owner_agent_id` identifies the agent that created this entry.
   This field is set by the implementation when the entry is first created and is
   immutable thereafter — it MUST NOT be changed by any operation, including SET
-  updates.
+  updates. It is the owner read from the entry's key (§2.1.1).
 
   Ownership determines access control: only the owning agent (or agents with active
   grants) may access the entry. Ownership also determines compliance responsibility:
@@ -533,8 +583,9 @@ The StateEntry object contains the following fields:
 - **Allowed values:** `"session"`, `"agent"`, `"shared"`, `"global"`
 - **Constraints:** The scope determines the lifecycle, visibility, and compliance
   obligations of the entry, as defined in §1. The scope MUST match the scope segment
-  of the entry's key (§2.1.1). The scope is immutable after creation — it MUST NOT be
-  changed by any operation.
+  of the entry's key: it is the scope read from the key (§2.1.1), and a scope word
+  inside the local key is not the scope. The scope is immutable after creation — it
+  MUST NOT be changed by any operation.
 
 #### 2.1.5 `created_at` — Creation Timestamp
 
@@ -872,7 +923,9 @@ consistency and interoperability across ARSIA deployments.
 
 The prefix `arsiaprotocol.` is reserved for protocol-managed state. Agents MUST NOT create
 entries with local keys that start with `arsiaprotocol.` — these keys are used internally by
-the implementation for grants (§3.3), metadata, and protocol-level bookkeeping.
+the implementation for grants (§3.3), metadata, and protocol-level bookkeeping. The local
+key is the one that §2.1.1 reads from the key: the prefix is reserved at its beginning,
+under an owner with or without a resource segment, and not after a later slash of it.
 
 Reserved key patterns include:
 
@@ -883,7 +936,7 @@ arsiaprotocol.meta/migration-log       — Migration history
 ```
 
 Implementations MUST reject SET operations from agents that attempt to write to keys
-with the `arsiaprotocol.` prefix, with error code `"forbidden"`.
+whose local key begins with the `arsiaprotocol.` prefix, with error code `"forbidden"`.
 
 > **Note (informative).** This restriction applies to agent-initiated SET operations
 > received via the protocol. Internal implementation storage (grant management per
@@ -1109,9 +1162,16 @@ implementation-set fields.
 **Validation rules:**
 
 1. The agent-id prefix of the `key` MUST match the `from` field of the request
-   message. An agent can only write to its own namespace.
+   message: the owner read from the key (§2.1.1) is that agent, compared whole. An
+   agent can only write to its own namespace.
 
-2. The `scope` segment of the `key` MUST match the `scope` field in `payload.args`.
+2. The `scope` segment of the `key` MUST match the `scope` field in `payload.args`:
+   the field is the scope read from the key (§2.1.1). A SET whose `scope` is another
+   scope that the operation admits MUST be rejected with error code
+   `"invalid_request"` and details
+   `{ "scope_mismatch": true, "existing_scope": "{scope}" }`, in which
+   `existing_scope` is the scope read from the key. The details are computed from
+   the key alone, whether or not an entry exists under it.
 
 3. If `pii_classification` is `"personal"` or `"sensitive"`, the compliance envelope
    of the request message MUST contain `legal_basis`. If `legal_basis` is missing, the
@@ -1176,9 +1236,9 @@ implementation-set fields.
   `updated_at` to the current time, and replaces the `value`. The `generation`,
   `created_at`, `owner_agent_id`, and `scope` fields are NOT modified, and neither is
   the retention preserved for the generation (§2.1.8; validation rule 7).
-- If the key exists but the `scope` in the request differs from the existing entry's
-  scope, the SET MUST be rejected with error code `"invalid_request"` and details
-  `{ "scope_mismatch": true, "existing_scope": "{scope}" }`.
+- The scope of an entry is the scope read from its key, for its whole life (§1,
+  §2.1.1). A request whose `scope` is another one fails validation rule 2, whether
+  the key has an entry or not: no entry has a scope that its key does not state.
 
 **Audit:**
 
@@ -1689,24 +1749,48 @@ The `payload.args` object for GRANT contains:
 
 **Key pattern semantics:**
 
-The `key_pattern` field specifies which entries the grant covers. It supports two
-matching modes:
+The `key_pattern` field specifies which entries the grant covers. A pattern is read
+as a key is read (§2.1.1): its owner and its scope are those of that one reading, and
+a resource segment never lets a scope word be read as anything else. The scope of a
+pattern MUST be `agent` or `shared`. It supports two matching modes:
 
-1. **Exact match.** When the pattern does not end with `*`, it matches a single
-   specific key.
+1. **Exact match.** When the pattern does not end with `*`, it is a whole key
+   (§2.1.1) and matches that single specific key.
 
    Example: `"agent:acme.billing/agent/risk-context-2026Q1"` — grants access to
    exactly that one key.
 
-2. **Prefix match.** When the pattern ends with `*`, it matches all keys that start
-   with the pattern (excluding the trailing `*`).
+2. **Prefix match.** When the pattern ends with `*`, what precedes that `*` names the
+   owner and the scope whole — the owner, a slash, the scope segment and a slash —
+   and the pattern matches all keys of that owner and scope that start with it. What
+   follows the scope segment can be empty: the pattern then matches every key of the
+   owner in that scope.
 
    Example: `"agent:acme.billing/agent/risk-*"` — grants access to all keys under
    the granting agent's namespace that start with `agent:acme.billing/agent/risk-`.
 
-The pattern MUST start with the granting agent's agent-id prefix. An agent MUST NOT
+A pattern has no `*` but the last character of a prefix, and a prefix is the
+beginning of a key that §2.1.1 admits: an exact pattern has at most the 512 characters
+of a key, and a prefix at most 513 with its asterisk. `agent:acme.billing/agent/session/*` is a
+pattern of the scope `agent`, for the local keys that begin with `session/`;
+`agent:acme.billing/session/agent/*` is of the scope `session` and is not admitted;
+`agent:acme.billing/agent/` is neither a key nor a prefix. A pattern matches no key
+whose local key begins with the reserved prefix (§2.2): a grant does not reach what
+the implementation keeps there.
+
+The pattern MUST start with the granting agent's agent-id prefix. The owner read
+from the pattern (§2.1.1) is that agent, compared whole. An agent MUST NOT
 grant access to keys it does not own. Implementations MUST reject GRANT requests
 where the key pattern prefix does not match the `from` field of the request message.
+
+The two refusals are told apart. A GRANT whose pattern is not one that this section
+admits — it is not read as a key is read, its scope is not `agent` or `shared`, it
+has an asterisk that is not its last character, or it is longer than a key of 512
+characters with its one asterisk — MUST be rejected with error code
+`"invalid_request"`, whoever sends it. A GRANT whose pattern is admitted and whose
+owner is not the agent identified in the `from` field MUST be rejected with error
+code `"forbidden"`: the agent has no right over those keys. The `details` of that
+error are those of ARSIA-Core.md §11.2 for a rule that requires no member.
 
 **Response message:**
 
@@ -1722,7 +1806,7 @@ The `payload.result` object for GRANT contains:
 | Field                | Type     | Description                                |
 |----------------------|----------|--------------------------------------------|
 | `grant_id`           | string   | UUID v4 identifier for this grant.         |
-| `key_pattern`        | string   | The key pattern (echoed from request).     |
+| `key_pattern`        | string   | The key pattern, exactly as the request gave it. |
 | `grantee_agent_id`   | string   | The grantee agent (echoed from request).   |
 | `access_level`       | string   | The access level (echoed from request).    |
 | `valid_until`        | string   | The grant expiry (echoed from request, or `null`). |
@@ -4622,6 +4706,16 @@ all tests at the applicable conformance level.
 | **action**        | (a) Queries with an unknown parameter, a repeated one (also as `limit` and `%6Cimit`), one without a value, `limit=0`, an `event_type` that §7.1 does not list, a literal `+`, an invalid percent-encoding, an `after` later than `before`, and `chain_id` together with a filter. (b) `payment_reference=A%2BB`, a valid `payment_reference` that no record has, and `after` equal to `before`. (c) `limit=5000`, over the longer trail. (d) With G, every page of a query with `limit=1`. (e) With F, an `after_record_id` that identifies a record of another type, and one that identifies no record. (f) With G, the `chain_id` of the chain with `after_chain_seq` `0`, equal to its last position, and greater. (g) The `chain_id` of a chain that does not exist, with G and with F, and, with F, that of the chain of the preconditions. (h) A query of (a) without a token, with a token that grants neither capability, and, with F, with the `chain_id` of the chain of the preconditions and with that of a chain that does not exist. |
 | **expected**      | (a) HTTP 400 for each. (b) The record; HTTP 200 without records and with `total` 0; the same. (c) HTTP 200 with exactly 1000 records, `has_more` `true`, the `record_id` of the last one in `next_cursor`, and the number of all the records of the trail in `total`. (d) Each record once, the two of the same instant in the order of their `record_id`. (e) HTTP 400, one answer for the two. (f) The 6 entries; HTTP 200 without entries, with `total` 6 and `has_more` `false`, for the other two. (g) With G, HTTP 200 without entries and with `total` 0. With F, HTTP 403, one answer for the two chains. (h) HTTP 401, HTTP 403, and HTTP 400, one answer for the two chains. |
 
+### STATE-21: One reading of a key
+
+| Field             | Value                                                               |
+|-------------------|---------------------------------------------------------------------|
+| **test_id**       | `STATE-21`                                                          |
+| **description**   | Verify that the owner and the scope of an entry are those read from its key, whoever sends the request (§2.1.1) |
+| **preconditions** | Agent A is `agent:a.test`, Agent R is `agent:a.test/agent` and Agent C is `agent:a.test/channel`. Each has `arsiaprotocol.state.write` and `arsiaprotocol.state.read`. No entry exists under the keys of the actions. |
+| **action**        | (a) A sends SET with key `agent:a.test/agent/agent/x` and scope `"agent"`. (b) R sends SET with the same key and scope. (c) A sends SET with key `agent:a.test/agent/shared/y` and scope `"shared"`; then with scope `"agent"`; then with scope `"shared"` again. (d) C sends SET with key `agent:a.test/channel/shared/z` and scope `"shared"`. (e) A sends GET with key `agent:a.test/user/profile`, and with key `agent:a.test/agent/`. (f) A sends GRANT with `key_pattern` `agent:a.test/session/agent/*`, and with `agent:a.test/agent/session/*`, to Agent C with `access_level` `"read"`. (g) R sends GRANT with `key_pattern` `agent:a.test/agent/x*` to Agent C. |
+| **expected**      | (a) The entry is created with `owner_agent_id` `agent:a.test` and `scope` `"agent"`. (b) The SET is rejected: the owner read from the key is `agent:a.test`, R creates no entry, and the entry of (a) is unchanged. (c) The first and the third SET are rejected with `"invalid_request"` and the same details, `{ "scope_mismatch": true, "existing_scope": "agent" }`; the second creates the entry `shared/y` in the scope `"agent"`. (d) The entry is created with `owner_agent_id` `agent:a.test/channel` and `scope` `"shared"`. (e) Each is rejected with `"invalid_request"`: the first key has no scope segment and the second no local key. (f) The first GRANT is rejected with `"invalid_request"`, its pattern being of the scope `"session"`; the second returns a grant whose `key_pattern` is exactly `agent:a.test/agent/session/*`. (g) The GRANT is rejected with `"forbidden"`: the pattern is one that §3.3.1 admits, and its owner is `agent:a.test`, not R. |
+
 ---
 
 ## 10. Security Considerations
@@ -4655,11 +4749,13 @@ An agent that never needs to purge data SHOULD NOT be granted
 
 **Key injection.** The key format (§2.1.1) restricts allowed characters to
 `[a-zA-Z0-9:._/\-]`, which excludes control characters, the null byte and white space.
-Implementations MUST validate keys against the pattern before processing any operation.
+Implementations MUST validate keys against the pattern and the reading of §2.1.1 before
+processing any operation.
 The pattern does not make a key safe to use as a path: dots and slashes are allowed, and
 `agent:acme.echo-client/agent/../../other/secret` is a valid key. A key is a logical
-identifier. It has the meaning this specification gives it — the agent-id prefix, the
-scope segment and the reserved local prefixes (§2.1.1, §2.2) — and no segment has a
+identifier. It has the meaning this specification gives it — the owner, the scope and
+the local key that §2.1.1 reads from it, and the reserved local prefix (§2.2) — and no
+segment has a
 meaning for a file system or for any other storage namespace: `.` and `..` are ordinary
 segments. An implementation whose backend maps keys to paths, object names or another
 hierarchical namespace MUST treat every segment as data, MUST keep each operation
