@@ -1,7 +1,7 @@
 <!-- Copyright 2025-2026 Arsia Labs (Arsia Tecnologia Unipessoal Lda) -->
 # ARSIA Protocol — Test Vectors
 
-1517 test vectors (559 schema-valid, 383 expected-invalid, 552 runtime-only, 23 raw parse vectors — validator classification) for
+1563 test vectors (602 schema-valid, 386 expected-invalid, 552 runtime-only, 23 raw parse vectors — validator classification) for
 validating ARSIA Protocol implementations. Vectors with a `crypto` block use real Ed25519,
 ES256 (ECDSA P-256), and RS256 (RSASSA-PKCS1-v1_5) signatures, and declare the expected
 verification outcome (`crypto.expect_signature`). Signatures outside a crypto block verify with the
@@ -12,7 +12,7 @@ catalog key of their `kid` unless the vector declares a signature negative (see
 
 | File | Description |
 |------|-------------|
-| [arsia-test-vectors.json](arsia-test-vectors.json) | 1517 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
+| [arsia-test-vectors.json](arsia-test-vectors.json) | 1563 test vectors. Header: `version` `2.0.0` (the Draft-02 corpus, for wire 2.0; the Draft-01 corpora were 1.0.x) and `generated`, the instant this revision was prepared |
 | [keypairs.json](keypairs.json) | 55 test signature keypairs: 50 Ed25519, 2 ES256 (P-256), 3 RSA, and one X25519 encryption keypair in `encryption_keypairs`, declared by `use`/`kty`/`crv` and never used for signing (NOT secrets — committed intentionally). Of the 55 signing keypairs, 17 are listed under `draft-02`, 35 were imported from Draft-01.1, and 3 are listed under `generated`. The `provenance` member gives the key IDs and SHA-256 digest for each group, including the separate `encryption` group. One of the generated keys, `agent:arsialabs.demo.arbitrator#key1`, signs the dispute notification ITV-746. `agent:acme.legacy-system#rsa1024` is an RSA key of 1024 bits, deliberately below the 2048-bit minimum of Core §5.1, for the key-size negative ITV-425 only. Derivations are stated in the file |
 
 ## Vector Formats
@@ -24,7 +24,7 @@ fields of every other format, both ways:
 | Format | Count | Description |
 |--------|-------|-------------|
 | `message-only` | 461 | Full message validated against `arsia-message.schema.json`. Uses `message` + `valid` fields. |
-| `schema-ref` | 1029 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
+| `schema-ref` | 1075 | Data payload validated against a named schema. Uses `schema_ref` + `data` + `expected` fields. |
 | `hybrid` | 4 | Full message validated against a named schema. Uses `schema_ref` + `message` + `expected` fields. |
 | `raw` | 23 | Exact received bytes, checked only by the Core §5.2 pipeline steps 2–4. Uses `raw_hex` + `expected_parse` fields. |
 
@@ -48,15 +48,15 @@ itself stops the tools.
 
 | Prefix | Category | Count |
 |--------|----------|-------|
-| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 948 |
-| `INV-` | Invalid (all specs) | 531 |
+| `ITV-` | Cross-spec (identity, state, routing, assets, actions, core) | 991 |
+| `INV-` | Invalid (all specs) | 534 |
 | `CTV-` | Core (envelope, intents, compliance, raw parsing) | 20 |
 | `STV-` | State (operations, audit records) | 7 |
 | `ATV-` | Assets (receipts, reversals, escrow) | 6 |
 | `ACTV-` | Actions (explainability, rollback) | 3 |
 | `RTV-` | Routing (broker relay) | 2 |
 
-Next available ID: **ITV-949** / **INV-532** / **CTV-21**
+Next available ID: **ITV-992** / **INV-535** / **CTV-21**
 
 ## Runtime-Only Vectors
 
@@ -524,7 +524,9 @@ A scenario also gives what its rule needs:
   `payload.args` names, and its `owner`, which is the owner read from that key
   (State §2.1.1). The request lists `arsiaprotocol.state.write`, and its token covers it. The state
   service validates the token and the capability, resolves the request, and then refuses the
-  DELETE of an agent that is not the owner of the entry.
+  DELETE of an agent that is not the owner of the entry. The right is decided from the key
+  (State §3.5): a scenario can give no `entry`, and the refusal and the resolution that it
+  carries are the same.
 
 `expect.answer` is `forbidden`, or `null` when no rule refuses the request with that code.
 `expect.causes` names what refuses it: `capability` (the token does not cover every capability that
@@ -571,6 +573,47 @@ position and the reserved prefix at the beginning of the local key. The length o
 most 256 characters (Core §3.3), is verified when the key is read: ITV-944 has the form of a key,
 is accepted by the schema, and is not a key. These members of `expect` belong to the scenarios: the
 protocol defines no member for them.
+
+A `state_access` scenario states how a state store answers a sequence of requests (State §3.5).
+`input.steps` are the requests, in order. Each has `at`, the instant at which it is processed,
+`from`, its sender, `scope`, the `scope` claim of the token presented with it, which is a valid
+token, `operation` — `get`, `set`, `delete`, `purge`, `query`, `snapshot`, `grant` or `revoke` — and
+`args`, the arguments of the operation. A GRANT step gives `grant_id`, the identifier that the store
+assigns to the grant, and a PURGE step can give `idempotency_key`. The SET that creates a
+session-scoped entry can give `session_with`: the other agent of the session, which the store
+established from the exchange. The scenario gives that fact; the protocol defines no member for it.
+The store begins empty, so the entries, the grants and the revocations of a scenario are those of
+its earlier steps. `input.audit_required` is `true`: every request of a scenario carries
+`compliance.audit_required: true`, so that each change has its audit event, also that of a
+session-scoped entry (State §8.3, rule 4). The `data` of the vector is the operation of the last
+step.
+
+`expect.answers` has one answer for each step. `answer` is `response`, or the code of the error.
+`details` has the details of an error, or is `null`. `result` is what a response carries, or `null`:
+an entry is shown by its `key`, `owner_agent_id`, `scope`, `value`, `generation`, `version` and
+`deleted`. The result of a SNAPSHOT has `as_of`, `entries`, `timestamp` — the instant of its step —
+and `hash`, computed as State §3.2.1 states over the entries as the scenario shows them. `resolved`
+says whether the store had resolved the request when it answered. When it had, the answer reports
+the outcome of a request that its executing agent resolved, and `payload.obligation_resolution` is
+required of it (Core §4.4.8): an answer for the lack of a right over the key is one, with an entry
+under the key and without one (ITV-951, ITV-952, ITV-962). When it had not — a key that is not a
+key (INV-533), arguments that are not those of the operation (INV-534), a capability that the token
+does not cover (ITV-974) — the member is not required, and stays optional. `expect.state` is what
+the store holds at the end: `keys`, with the `owner` of each key that has a generation, its
+`generations` and whether one is `live`; `events`, the audit events in the order in which they are
+generated; and `grants`, with whether each grant is revoked. The event of a change of an entry has
+`event_type`, `key`, `owner_agent_id` and `actor_agent_id`; that of a grant and of a revocation has
+`event_type`, `grant_id`, `grantor_agent_id` and `grantee_agent_id`.
+
+A refusal for the lack of a right is the same whether or not an entry exists: ITV-951 and ITV-952
+are one GET, with an entry and with none. A DELETE by the owner of a key never written changes
+nothing and has no event (ITV-964), and a PURGE of such a key is answered with `not_found`
+(ITV-965). A PURGE that removes values revokes the grants that cover the key, each with its event
+after that of the PURGE (ITV-985, ITV-986); within the retention of the entry, without the
+determination of the operator, it is refused and removes nothing (ITV-987, ITV-988). A session key
+that is created again in another session shows which generation each agent is returned (ITV-983,
+ITV-984). These members of `input` and of `expect` belong to the scenarios: the protocol defines no
+member for them.
 
 ### Signatures outside a crypto block
 

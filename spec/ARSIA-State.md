@@ -167,7 +167,8 @@ remove session state entries promptly after session termination.
 **Visibility.** Session state is visible only to the two agents participating in the
 request/response exchange — the agent identified in the `from` field and the agent
 identified in the `to` field of the originating request message. Other agents,
-including compliance brokers, MUST NOT access session-scoped entries.
+including compliance brokers, MUST NOT access session-scoped entries. Only the owner
+of a session-scoped entry writes it, and a grant gives no right over it (§3.5).
 
 **Persistence.** Implementations MUST NOT persist session state to durable storage
 under normal operating conditions. Session state SHOULD be held in volatile memory
@@ -225,7 +226,8 @@ StateEntry — MUST NOT read or write agent-scoped entries unless an explicit gr
 been issued (§3.3). When a grant is active, the grantee agent MAY
 access the entry according to the grant's `access_level` (read or read-write). Even
 with a grant, the entry remains owned by the original agent — grants do not transfer
-ownership.
+ownership. A grantee with read-write access updates an entry that exists; it does not
+create, delete or purge one (§3.5).
 
 **Persistence.** Agent-scoped state MUST be persisted to durable storage. "Durable
 storage" means a storage medium that survives process termination, machine restart,
@@ -296,10 +298,12 @@ entry continues to exist and is accessible to the owner and any remaining grante
 1. The owning agent (full read-write access, always).
 2. Any agent with an active grant for the entry's key or a matching key pattern
    (§3.3). The grant specifies the access level: `"read"` for read-only access or
-   `"read_write"` for full read-write access.
+   `"read_write"` to read and to update the entry; creating, deleting and purging stay
+   with the owner (§3.5).
 
-Agents without an active grant MUST NOT be able to access shared-scoped entries, even
-if they can guess or enumerate the entry's key. Implementations MUST enforce access
+Agents other than the owner that have no active grant MUST NOT be able to access
+shared-scoped entries, even if they can guess or enumerate the entry's key.
+Implementations MUST enforce access
 control at the operation level, not merely at the key discovery level.
 
 **Persistence.** Shared-scoped state MUST be persisted to durable storage with the
@@ -386,9 +390,9 @@ The following table summarises the four scopes:
 
 | Property             | Session              | Agent                | Shared               | Global               |
 |----------------------|----------------------|----------------------|----------------------|----------------------|
-| **Creator**          | Any agent            | Owning agent         | Owning agent         | Platform operator    |
-| **Writable by**      | Participating agents | Owning agent         | Owner + grantees     | Platform operator    |
-| **Readable by**      | Participating agents | Owning agent + grantees (via GRANT, §3.3) | Owner + grantees     | All agents           |
+| **Creator**          | Owning agent         | Owning agent         | Owning agent         | Platform operator    |
+| **Writable by**      | Owning agent         | Owner; grantees with `read_write` (update only, §3.5) | Owner; grantees with `read_write` (update only, §3.5) | Platform operator    |
+| **Readable by**      | The two agents of the session (§3.5) | Owning agent + grantees (via GRANT, §3.3) | Owner + grantees     | All agents           |
 | **Persistence**      | Volatile (memory)    | Durable              | Durable              | Platform-managed     |
 | **Max lifetime**     | Session duration     | Until deleted/expired| Until deleted/expired| Platform-managed     |
 | **Retention**        | None                 | Profile-governed     | Profile-governed     | Operator-governed    |
@@ -397,15 +401,16 @@ The following table summarises the four scopes:
 | **PII allowed**      | Yes (ephemeral)      | Yes                  | Yes                  | Not recommended      |
 
 > **Choosing between `shared` scope and `agent` scope with grants.** The two
-> mechanisms overlap; the normative distinction is directional and lifecycle-bound:
-> use **`shared`** for entries that are co-owned from creation — both named agents
-> hold symmetric rights for the entry's lifetime, and neither can unilaterally
-> revoke the other. Use **`agent` + GRANT** for entries with a single accountable
-> owner who extends revocable, auditable, time-boxed access to specific grantees
-> (§3.3): the owner retains PURGE/retention accountability and every grant and
-> revocation generates an audit event. When in doubt, prefer `agent` + GRANT — it
-> preserves single-owner accountability, which the compliance obligations of §5-§6
-> assume.
+> mechanisms overlap. In both, an entry has one owner, the agent read from its key,
+> and another agent reads or updates it only under a grant of that owner, which the
+> owner can revoke (§3.3, §3.5): no entry has two owners. Use **`shared`** for
+> entries that are created to be used by several agents: the scope states that
+> purpose and brings the obligations of §1.3. Use **`agent` + GRANT** for the state
+> of one agent to which it extends revocable, auditable, time-boxed access. In both
+> the owner retains PURGE/retention accountability and every grant and revocation
+> generates an audit event. When in doubt, prefer `agent` + GRANT — it keeps the
+> private state of an agent apart from what it shares, and single-owner
+> accountability is what the compliance obligations of §5-§6 assume.
 
 ---
 
@@ -467,8 +472,10 @@ The StateEntry object contains the following fields:
   under a key has the owner read from the key as its `owner_agent_id` (§2.1.3) and
   the scope read from it as its `scope` (§2.1.4), in every generation (§2.1.14). An
   agent can only create entries under its own namespace: implementations MUST reject
-  SET operations where the owner read from the key is not the agent identified in
-  the `from` field of the request message (§3.1.2).
+  a SET that would create an entry, also one that would create it again after a
+  deletion, where the owner read from the key is not the agent identified in the
+  `from` field of the request message (§3.1.2). Whether another agent may update a
+  live entry is decided by §3.5; an update never changes the owner.
 
   **Reserved resource segments.** By rule 2, no key has an owner whose resource
   segment is `session`, `agent`, `shared` or `global`. An agent with such an
@@ -566,10 +573,13 @@ The StateEntry object contains the following fields:
 - **Constraints:** The `owner_agent_id` identifies the agent that created this entry.
   This field is set by the implementation when the entry is first created and is
   immutable thereafter — it MUST NOT be changed by any operation, including SET
-  updates. It is the owner read from the entry's key (§2.1.1).
+  updates. It is the owner read from the entry's key (§2.1.1). An update by another
+  agent under a grant does not change it (§3.5).
 
-  Ownership determines access control: only the owning agent (or agents with active
-  grants) may access the entry. Ownership also determines compliance responsibility:
+  Ownership determines access control: an agent-scoped or a shared-scoped entry is
+  accessed only by the owning agent, or by an agent to which an active grant gives
+  the right, and a session-scoped or a global-scoped entry is read as §3.5 states.
+  Ownership also determines compliance responsibility:
   the owning agent's IdentityRecord (ARSIA-Identity.md §1.2) provides the legal
   entity information required for GDPR Art. 30 records.
 
@@ -1096,18 +1106,22 @@ The `payload.result` contains the complete StateEntry object as defined in §2.1
 
 A `null` result indicates that the key does not exist, has been logically deleted,
 or has expired. The response does not distinguish between these cases — from the
-caller's perspective, the entry is simply not available.
+caller's perspective, the entry is simply not available. It is returned only to an
+agent that may read the key (§3.5).
 
 **Access control:**
 
 - The requesting agent MUST have the `arsiaprotocol.state.read` capability in its access
   token.
-- The requesting agent MUST be either: (a) the owning agent of the entry, or (b) an
-  agent with an active grant (§3.3) that covers the requested key.
+- For agent-scoped and shared-scoped entries, the requesting agent MUST be either:
+  (a) the owning agent of the entry, or (b) an agent with an active grant (§3.3) that
+  covers the requested key. The owner is the one read from the key (§2.1.1).
 - For global-scoped entries, all agents with `arsiaprotocol.state.read` are permitted to read.
 - For session-scoped entries, the requesting agent MUST be one of the two agents in
-  the session (the `from` or `to` of the originating request).
+  the session (the `from` or `to` of the originating request), as §3.5 states.
 - If access is denied, the implementation MUST return an error with code `"forbidden"`.
+  The right is decided from the key before the entry is examined, and the error is
+  the same whether or not an entry exists under the key (§3.5).
 
 **Audit:**
 
@@ -1161,9 +1175,12 @@ implementation-set fields.
 
 **Validation rules:**
 
-1. The agent-id prefix of the `key` MUST match the `from` field of the request
-   message: the owner read from the key (§2.1.1) is that agent, compared whole. An
-   agent can only write to its own namespace.
+1. The requesting agent MUST have the right to write the key (§3.5). The owner read
+   from the key (§2.1.1), compared whole with the `from` field of the request message,
+   creates and updates its entries: an agent creates entries only in its own
+   namespace. An agent to which a `read_write` grant gives the right updates a live
+   entry of a covered key, and creates none. Any other SET MUST be rejected with error
+   code `"forbidden"`.
 
 2. The `scope` segment of the `key` MUST match the `scope` field in `payload.args`:
    the field is the scope read from the key (§2.1.1). A SET whose `scope` is another
@@ -1239,6 +1256,11 @@ implementation-set fields.
 - The scope of an entry is the scope read from its key, for its whole life (§1,
   §2.1.1). A request whose `scope` is another one fails validation rule 2, whether
   the key has an entry or not: no entry has a scope that its key does not state.
+- An update by a grantee (§3.5) is an update like any other: the `owner_agent_id` is
+  NOT modified. A SET of a grantee for a key that has no live entry creates nothing
+  and is rejected with error code `"forbidden"`, also when it states
+  `expected_version` or `expected_generation`: the conflict of rule 4 is an answer to
+  an agent that may create the entry.
 
 **Audit:**
 
@@ -1250,7 +1272,7 @@ generate an audit event of type `"state_set"` containing:
 | `event_type`         | `"state_set"`                           |
 | `key`                | The entry key.                          |
 | `owner_agent_id`     | The owning agent.                       |
-| `actor_agent_id`     | The agent that performed the SET.       |
+| `actor_agent_id`     | The agent that performed the SET: the owner, or the grantee of an update (§3.5). |
 | `generation`         | The entry's generation (§2.1.14).       |
 | `version`            | The new version number.                 |
 | `pii_classification` | The entry's PII classification.         |
@@ -1309,11 +1331,16 @@ purposes until its retention period expires.
 
 **Access control:**
 
-- The requesting agent MUST be the owning agent of the entry.
+- The requesting agent MUST be the owning agent of the entry: the owner read from
+  the key (§2.1.1).
 - Grantees with `"read_write"` access MUST NOT be permitted to DELETE entries —
   DELETE is an owner-only operation.
 - If the requesting agent is not the owner, the implementation MUST return an error
-  with code `"forbidden"`.
+  with code `"forbidden"`. The error is the same whether or not an entry exists
+  under the key (§3.5).
+- A DELETE by the owner of a key that has no live entry — never written, or already
+  deleted, purged or removed — succeeds with the response above and changes nothing
+  (§3.5).
 
 **Retention protection:**
 
@@ -1335,7 +1362,8 @@ If the entry is past its effective retention period:
 **Audit:**
 
 If `audit_required` is `true`, the DELETE operation MUST generate an audit event of
-type `"state_delete"` containing:
+type `"state_delete"`. A DELETE that finds no live entry deletes none and generates
+no such event (§3.5). The event contains:
 
 | Audit field          | Value                                   |
 |----------------------|-----------------------------------------|
@@ -1397,15 +1425,18 @@ The `payload.result` object for QUERY contains:
 
 **Access control:**
 
-QUERY respects the same access control rules as GET:
+QUERY returns only what the requesting agent may read (§3.5):
 
-- The requesting agent can only see entries it owns, entries it has grants for, and
-  global-scoped entries.
+- The requesting agent sees the entries that it owns, the entries that an active
+  grant covers, the global-scoped entries, and the entries of a session of which it
+  is the other agent.
 - The implementation MUST NOT return entries that the requesting agent is not
   authorised to access, regardless of the filter criteria.
-- If the requesting agent queries with `owner_agent_id` set to another agent's ID
-  (without a grant covering the matching entries), the result MUST be empty — not an
-  error.
+- A QUERY is never refused because the requesting agent may read none of the entries
+  that its filters select. Those entries are left out, and when none remains the
+  result MUST be empty — `entries` empty and `total` 0 —, not an error. A query with
+  `owner_agent_id` set to another agent's ID returns the entries of that agent that
+  the requesting agent may read, which can be none.
 
 **Ordering and pagination:**
 
@@ -1418,7 +1449,8 @@ give a total order.
 For each request the implementation MUST compute `total` and `entries` over one and the
 same set: the entries the requesting agent is authorised to access that match the
 filters, as that set stands when the request is processed. It MUST order that set first
-and apply `offset` and `limit` afterwards.
+and apply `offset` and `limit` afterwards. A page can be empty while `total` is
+positive, when `offset` is not less than `total`.
 
 Each request is evaluated on its own. A later request may observe another state, so
 pages obtained by successive requests are consistent with each other only while the set
@@ -1544,7 +1576,10 @@ be included in wildcard capability grants (§8.2).
 
 SNAPSHOT respects the same ownership and grant-based access control as GET and QUERY.
 The requesting agent can only see historical versions of entries it is authorised to
-access.
+access. The rights are those of the instant at which the request is processed, not
+those of `as_of`; the entries that the agent may not read are left out, and the
+`hash` is computed over the entries that are returned (§3.5). A SNAPSHOT has no
+`total`, `limit` or `offset`.
 
 **Audit:**
 
@@ -1602,8 +1637,13 @@ The `payload.result` object for PURGE contains:
 The implementation MUST execute the following steps when processing a PURGE request:
 
 1. **Validate access.** Verify that the requesting agent has the `arsiaprotocol.state.purge`
-   capability and is the owning agent of the entry. If either check fails, reject the
-   request with error code `"forbidden"`.
+   capability and is the owning agent of the entry: the owner read from the key
+   (§2.1.1). If either check fails, reject the request with error code `"forbidden"`;
+   for an agent that is not the owner, the error is the same whether or not anything
+   is stored under the key (§3.5). When the owner purges a key under which the
+   implementation holds no generation, and the request repeats no purge, there is
+   nothing to purge: the request is answered with error code `"not_found"`, and the
+   steps below are not executed (§3.5).
 
 2. **Record the purge event.** Before deleting any data, create a PURGE audit event
    (see below). This event records THAT a purge occurred but MUST NOT contain the
@@ -1831,18 +1871,23 @@ agent-scoped entry.
 When a grantee agent sends a state operation (GET, SET, QUERY) for an entry it does
 not own, the implementation MUST verify that an active grant exists:
 
-1. Find all grants from the entry's owner to the requesting agent.
+1. Find all grants from the entry's owner — the owner read from the key (§2.1.1) —
+   to the requesting agent, compared whole.
 2. For each grant, check if the entry's key matches the grant's `key_pattern` (exact
    or prefix match).
 3. Verify that the grant's `access_level` permits the requested operation (e.g.,
-   `"read"` permits GET but not SET).
-4. Verify that the grant has not expired (`valid_until` is `null` or in the future).
-5. If no matching active grant is found, reject the operation with error code
-   `"forbidden"`.
+   `"read"` permits GET but not SET; `"read_write"` permits GET and the SET that
+   updates a live entry).
+4. Verify that the grant has not been revoked and has not expired (`valid_until` is
+   absent, is `null` or is in the future).
+5. If no matching active grant is found, reject a GET or a SET with error code
+   `"forbidden"`; a QUERY or a SNAPSHOT is not rejected, and leaves the entry out of
+   its result (§3.5).
 
 Grant enforcement occurs at operation time, not at connection time. A grant that
 expires between two operations within the same session will cause the second
-operation to fail.
+operation to fail. Each grant is judged on its own: when one of two grants that
+cover a key is revoked or expires, the other still gives its right (§3.5).
 
 **Audit:**
 
@@ -1887,7 +1932,11 @@ grantee's access.
 
 1. Revocation is immediate. The grantee loses access on the next operation. Any
    in-flight operations that were initiated before the revocation but arrive after
-   it MUST be rejected.
+   it MUST be rejected when the revoked grant was the only one that gave the grantee
+   the right: a GET or a SET with error code `"forbidden"`, while a QUERY or a
+   SNAPSHOT no longer returns the entries that only that grant let the agent read
+   (§3.5). When another grant in force still gives the right, the operation is not
+   rejected: the revocation of one grant does not remove another.
 
 2. The grant entry in internal storage is logically deleted (not purged). The grant
    metadata remains available for audit purposes.
@@ -1930,6 +1979,164 @@ The following table summarises all state operations:
 | PURGE      | `arsiaprotocol.state/purge`    | `arsiaprotocol.state.purge`     | Physical erasure (GDPR)        |
 | GRANT      | `arsiaprotocol.state/grant`    | `arsiaprotocol.state.write`     | Share state with another agent |
 | REVOKE     | `arsiaprotocol.state/revoke`   | `arsiaprotocol.state.write`     | Remove a shared access grant   |
+
+### 3.5 Authorization of State Operations
+
+This section states in one place who may perform each operation and how a refusal is
+answered. The access-control paragraphs of §3.1 to §3.3 apply it.
+
+**Order.** A state operation is a message, and is received as any message is
+(ARSIA-Core.md §5.2). An implementation MUST decide in this order, and the first step
+that refuses determines the answer:
+
+1. *The message is validated* (ARSIA-Core.md §5.2, step 11): the envelope, and the
+   payload of the operation — its arguments, as §3 defines them for the operation,
+   its `key`, which MUST be a key (§2.1.1), the pattern of a GRANT (§3.3.1), and the
+   `scope` of a SET, which MUST be the scope read from its key (§3.1.2). A message
+   that fails is answered with `"invalid_request"`: a SET without its `value` and a
+   REVOKE without its `grant_id` fail here, whatever the token. This step is decided
+   from the message alone.
+2. *The token, the capabilities and the compliance of the message are validated*
+   (ARSIA-Core.md §5.2, step 12; §6.4; §8.2.2). A token that is not accepted is
+   answered with `"unauthorized"`, and a capability that the token does not cover with
+   `"forbidden"` and the two capability arrays (ARSIA-Core.md §11.2). The obligations
+   of the request are resolved (ARSIA-Core.md §4.3.10).
+3. *The right of the requesting agent is decided* — the agent identified in the
+   `from` field —, for the operation, from the key, from the grants and, for a session
+   key, from the session. The owner and the scope are those read from the key
+   (§2.1.1). An agent without the right MUST be answered with `"forbidden"` (Refusal,
+   below).
+4. *The entry is examined, and the rules of the operation are applied.* An
+   implementation MUST NOT give an answer or a diagnostic that depends on what is
+   stored under the key before step 3 has given the requesting agent the right that
+   the diagnostic presupposes: preconditions, conflicts, versions, generations and
+   retention are examined only for an agent that may perform the operation.
+
+A request whose `key` is not a key and whose token does not cover its capability is
+answered with `"invalid_request"`: step 1 comes first. An answer of step 3 or of step
+4 reports the outcome of a request that the implementation resolved, and carries that
+resolution as ARSIA-Core.md §4.4.8 requires, whether or not an entry exists under the
+key. An answer of step 1 or of step 2 rejects a message that the implementation has
+not resolved: the resolution is not required of it, and the member stays optional
+there (ARSIA-Core.md §4.4.8).
+
+**Right over a key.**
+
+| Scope of the key  | GET | SET that updates a live entry | SET that creates an entry | DELETE | PURGE |
+|-------------------|-----|-------------------------------|---------------------------|--------|-------|
+| `agent`, `shared` | The owner; an agent to which a grant gives the right | The owner; an agent to which a `read_write` grant gives the right | The owner | The owner | The owner |
+| `session`         | The owner; the other agent of the session of the entry | The owner | The owner | The owner | The owner |
+| `global`          | Every agent | No agent | No agent | No agent | No agent |
+
+No agent writes a global-scoped entry through these operations (§1.4), and none
+writes under the reserved prefix (§2.2): a SET of the scope `global`, and a SET whose
+local key begins with the reserved prefix, are answered with `"forbidden"` at step 3.
+The operations schema refuses the two forms; the code is nevertheless `"forbidden"`,
+that of a right that no agent has, and not `"invalid_request"`.
+
+**Grants.** A grant gives the requesting agent a right over a key only when all of
+the following hold at the instant at which the request is processed: its grantor is
+the owner read from the key; its `grantee_agent_id` is the requesting agent, compared
+whole; its pattern covers the key (§3.3.1); its `access_level` permits the
+operation — `"read"` permits GET, and `"read_write"` permits GET and the SET that
+updates a live entry —; it has not been revoked; and its `valid_until` is absent,
+is `null`, or is later than that instant. An implementation MUST judge each grant on
+its own: the revocation or the expiry of one grant leaves the rights that another
+gives.
+
+A grant MUST NOT be taken to give a right over a session key or a global key, nor the
+right to create an entry, to create one again after a deletion, to delete or to
+purge. An update under a grant MUST leave the entry with its owner: `owner_agent_id`
+is not changed, and the agent that performed the update is the `actor_agent_id` of
+the audit event and the `updated_by` of a later conflict (§8.4).
+
+**Session.** Only the owner writes a session-scoped entry. The other agent of the
+session of an entry reads that entry while it is live, when the implementation has
+established that the requesting agent is the other agent of the session in which the
+entry was created (§1.1). The implementation MUST establish that from the exchange
+itself, which it can verify, and MUST NOT take it from the text of the key or from a
+grant. When the key has no live entry, or the implementation has not established it,
+that agent has no right over the key. An entry created again under the same key in
+another session does not carry the participants of the earlier one. In a SNAPSHOT
+that agent is returned the generation that was created in its session, and only
+while that generation is the live entry: a generation of the key that was created in
+another session is not returned to it.
+
+**Refusal.** An agent that has no right over the key for the operation MUST be
+answered with error code `"forbidden"`. The `details` are those of ARSIA-Core.md
+§11.2 for a rule that requires no member: an empty object is sufficient, and the
+rules of that section apply to the two capability arrays. For the same request, the
+same grants and the same session, the error MUST NOT depend, in any of its members,
+on whether an entry exists under the key or on anything that is stored of it: not its
+existence, its scope, its owner, its version, its generation, its timestamps or its
+deletion. This is a requirement on the error — its code, the members of its
+`details`, and the resolution that it carries —, not on the envelopes: each refusal
+is a message of its own, with its own `id`, `ts`, `correlation_id` and signature.
+This holds for an agent that may not read the
+key, and for an agent that may read it and attempts an operation that its right never
+permits: a DELETE or a PURGE by a grantee, a SET by a grantee whose level is
+`"read"`, a write by the other agent of a session.
+
+Two refusals depend on the entry, by the rules above, and neither tells an agent
+what it may not know. An agent to which a `read_write` grant gives the right to
+update sends a SET for a covered key that has no live entry: the SET MUST be answered
+with `"forbidden"`, also when it states preconditions, and MUST NOT create an entry.
+That agent may read the key, so the answer tells it nothing that a GET does not. The
+implementation decides the right and the presence of a live entry in the same atomic
+step as the write. And the other agent of a session reads the entry of that session
+only while it is live: when it is not, its GET is answered with `"forbidden"`, as
+that of any agent without a right over the key.
+
+**With a right.**
+
+- GET returns the entry, or `null` when the key has no live entry (§3.1.1). `null`
+  MUST NOT be returned to an agent that may not read the key.
+- A DELETE by the owner of a key that has no live entry MUST succeed. The response is
+  that of a DELETE, `{ "deleted": true, "key": "{entry-key}" }`. Nothing is changed:
+  the implementation MUST NOT create an entry or a generation, alter a version, or
+  generate a `state_delete` event, for no entry was deleted. The response does not
+  distinguish a key never written from one already deleted (as GET does not). The
+  audit of the message itself, where the compliance context requires it (§7.1,
+  §8.3), is not affected.
+- A PURGE by the owner follows §3.2.2 whenever the implementation holds a generation
+  of the key whose values it has not purged, with or without a live entry, and
+  whenever the request repeats a purge (§3.2.2, Idempotency). When the implementation
+  holds no generation of the key and the request repeats no purge — as when nothing
+  was ever written under the key —, there is nothing to purge: the PURGE MUST be
+  answered with error code `"not_found"` (ARSIA-Core.md §11.2), and the
+  implementation MUST NOT make up a generation or a `state_purge` event for it.
+- A PURGE that removes values revokes the grants of the entry (§3.2.2, step 6): every
+  grant of the owner that is in force and whose pattern covers the key, the grant of
+  that key alone and the grant of a prefix alike, each with its revocation event. A
+  grant of a prefix is revoked whole, also for the other keys that it covers. A
+  grantee therefore has no right over an entry that the owner creates again under
+  the key, until the owner issues a grant again. A PURGE that is refused — within
+  retention, without the determination of §3.2.2 — removes nothing and revokes
+  nothing, and neither does a repetition or a retransmission of a PURGE.
+
+**QUERY.** A QUERY names no key and MUST NOT be refused for the lack of a right over
+an entry. The entries that the requesting agent may not read under the table above,
+as its rights stand at the instant at which the request is processed, MUST be left
+out before the result is counted, ordered and paged (§3.1.4). When none remains,
+`entries` is empty and `total` is 0. Only a missing capability is answered with
+`"forbidden"`; a request whose arguments are not valid is refused at step 1, as any
+request is.
+
+**SNAPSHOT.** A SNAPSHOT MUST NOT be refused for the lack of a right over an entry
+either. It selects the versions of `as_of` (§3.2.1) and MUST return only those of the
+entries that the requesting agent may read at the instant at which the request is
+processed: a grant that was in force at `as_of` and is not in force now gives
+nothing. Its result has `as_of`, `entries`, `timestamp` and `hash`, and nothing else:
+it is not counted or paged as a QUERY is, and its `hash` MUST be computed over the
+entries that are returned to that agent, in the order returned. The filter of the
+request selects among those entries. The two constraints on `as_of` (§3.2.1) are
+rules of the operation, of step 4: a request that they refuse is answered with
+`"invalid_request"` after its capability was verified, and the oldest version that
+the temporal store retains is that of the store, whatever the requesting agent may
+read.
+
+**GRANT and REVOKE.** A grant is issued by the owner read from its pattern (§3.3.1),
+and revoked by the agent that issued it (§3.3.2).
 
 ---
 
@@ -3173,7 +3380,8 @@ REQUIRED unless marked OPTIONAL.
   `"approval_decision"` — A human oversight decision was made.
   `"approval_expired"` — An approval deadline expired without a decision (ARSIA-Actions.md §3.4).
   `"state_set"` — A state entry was created or modified (§3.1.2).
-  `"state_delete"` — A state entry was logically deleted (§3.1.3).
+  `"state_delete"` — A state entry was logically deleted (§3.1.3). A DELETE that
+  finds no live entry deletes none and has no such record (§3.5).
   `"state_grant"` — Access was granted to a state entry (§3.3.1).
   `"state_revoke"` — Access was revoked from a state entry (§3.3.2).
   `"state_purge"` — A state entry was purged under GDPR Art. 17 (§3.2).
@@ -4414,7 +4622,11 @@ following inheritance rules are normative:
    implementation's default audit configuration — **including operations on
    session-scoped entries**: this rule takes precedence over the session-scope
    no-audit default of §1.1. If the envelope does not set `audit_required: true`,
-   session-scoped operations generate no audit events (§1.1).
+   session-scoped operations generate no audit events (§1.1). An operation that
+   changes nothing has no event of a change: a DELETE that finds no live entry
+   generates no `state_delete` event, and a PURGE that is answered with `"not_found"`
+   no `state_purge` event (§3.5). The record of the message itself (§7.1) is written
+   as for any message.
 
 5. **Compliance profile.** If the envelope references a `compliance.profile`, the
    profile's defaults MUST be applied for any compliance fields not explicitly set.
@@ -4428,7 +4640,8 @@ plus the following state-specific error codes:
 |--------------------|------------|----------------------------------------------|
 | `conflict`         | 409        | Optimistic concurrency conflict: a precondition (`expected_version`, `expected_generation`) does not hold for the live entry, or the key has no live entry (§3.1.2, rule 4). |
 | `invalid_request`  | 400        | Validation failure. Details object specifies the reason (e.g., `missing_legal_basis`, `scope_mismatch`, `data_residency_violation`, `obligation_conflict`, `retention_fixed`, `snapshot_unavailable`). |
-| `forbidden`        | 403        | Access denied. The requesting agent does not own the entry and has no active grant, or lacks the required capability. |
+| `forbidden`        | 403        | Access denied. The requesting agent has no right over the key for the operation — it is not the owner and no active grant gives it the right (§3.5) —, or lacks the required capability. |
+| `not_found`        | 404        | A PURGE by the owner of a key under which the implementation holds no generation and that repeats no purge (§3.5). No other state operation uses this code: a GET of a key without a live entry returns `null`. |
 | `payload_too_large`| 413        | The serialized value exceeds 1 MiB.          |
 | `not_implemented`  | 501        | The requested operation is not supported (e.g., SNAPSHOT when temporal storage is not available). |
 | `unauthorized`     | 401        | Authentication failure. Invalid or missing access token. |
@@ -4573,8 +4786,8 @@ all tests at the applicable conformance level.
 | **test_id**     | `STATE-07`                                                         |
 | **description** | Verify that a grant enables cross-agent read access.               |
 | **preconditions** | Agent A owns entry at key `"agent:a.test/agent/shared-data"` with value `{ "context": "risk-assessment" }`. Agent B (`agent:b.test`) has `arsiaprotocol.state.read` capability but no grant from Agent A. |
-| **action**      | 1. Agent B sends GET for key `"agent:a.test/agent/shared-data"`. (Should fail.) 2. Agent A sends GRANT with `key_pattern` = `"agent:a.test/agent/shared-data"`, `grantee_agent_id` = `"agent:b.test"`, `access_level` = `"read"`. 3. Agent B sends GET for key `"agent:a.test/agent/shared-data"`. (Should succeed.) |
-| **expected**    | Step 1: Error with code `"forbidden"`. Step 2: GRANT returns `{ "grant_id": "{uuid}", ... }`. Step 3: GET returns the StateEntry with value `{ "context": "risk-assessment" }`. |
+| **action**      | 1. Agent B sends GET for key `"agent:a.test/agent/shared-data"`, and for a key of Agent A under which no entry exists, `"agent:a.test/agent/no-such-data"`. (Both should fail.) 2. Agent A sends GRANT with `key_pattern` = `"agent:a.test/agent/shared-data"`, `grantee_agent_id` = `"agent:b.test"`, `access_level` = `"read"`. 3. Agent B sends GET for key `"agent:a.test/agent/shared-data"`. (Should succeed.) |
+| **expected**    | Step 1: Error with code `"forbidden"`, with the same code and the same `details` for the two keys. Step 2: GRANT returns `{ "grant_id": "{uuid}", ... }`. Step 3: GET returns the StateEntry with value `{ "context": "risk-assessment" }`. |
 
 ### STATE-08: SNAPSHOT returns correct point-in-time state
 
@@ -4714,7 +4927,17 @@ all tests at the applicable conformance level.
 | **description**   | Verify that the owner and the scope of an entry are those read from its key, whoever sends the request (§2.1.1) |
 | **preconditions** | Agent A is `agent:a.test`, Agent R is `agent:a.test/agent` and Agent C is `agent:a.test/channel`. Each has `arsiaprotocol.state.write` and `arsiaprotocol.state.read`. No entry exists under the keys of the actions. |
 | **action**        | (a) A sends SET with key `agent:a.test/agent/agent/x` and scope `"agent"`. (b) R sends SET with the same key and scope. (c) A sends SET with key `agent:a.test/agent/shared/y` and scope `"shared"`; then with scope `"agent"`; then with scope `"shared"` again. (d) C sends SET with key `agent:a.test/channel/shared/z` and scope `"shared"`. (e) A sends GET with key `agent:a.test/user/profile`, and with key `agent:a.test/agent/`. (f) A sends GRANT with `key_pattern` `agent:a.test/session/agent/*`, and with `agent:a.test/agent/session/*`, to Agent C with `access_level` `"read"`. (g) R sends GRANT with `key_pattern` `agent:a.test/agent/x*` to Agent C. |
-| **expected**      | (a) The entry is created with `owner_agent_id` `agent:a.test` and `scope` `"agent"`. (b) The SET is rejected: the owner read from the key is `agent:a.test`, R creates no entry, and the entry of (a) is unchanged. (c) The first and the third SET are rejected with `"invalid_request"` and the same details, `{ "scope_mismatch": true, "existing_scope": "agent" }`; the second creates the entry `shared/y` in the scope `"agent"`. (d) The entry is created with `owner_agent_id` `agent:a.test/channel` and `scope` `"shared"`. (e) Each is rejected with `"invalid_request"`: the first key has no scope segment and the second no local key. (f) The first GRANT is rejected with `"invalid_request"`, its pattern being of the scope `"session"`; the second returns a grant whose `key_pattern` is exactly `agent:a.test/agent/session/*`. (g) The GRANT is rejected with `"forbidden"`: the pattern is one that §3.3.1 admits, and its owner is `agent:a.test`, not R. |
+| **expected**      | (a) The entry is created with `owner_agent_id` `agent:a.test` and `scope` `"agent"`. (b) The SET is rejected with `"forbidden"`: the owner read from the key is `agent:a.test`, R creates no entry, and the entry of (a) is unchanged. (c) The first and the third SET are rejected with `"invalid_request"` and the same details, `{ "scope_mismatch": true, "existing_scope": "agent" }`; the second creates the entry `shared/y` in the scope `"agent"`. (d) The entry is created with `owner_agent_id` `agent:a.test/channel` and `scope` `"shared"`. (e) Each is rejected with `"invalid_request"`: the first key has no scope segment and the second no local key. (f) The first GRANT is rejected with `"invalid_request"`, its pattern being of the scope `"session"`; the second returns a grant whose `key_pattern` is exactly `agent:a.test/agent/session/*`. (g) The GRANT is rejected with `"forbidden"`: the pattern is one that §3.3.1 admits, and its owner is `agent:a.test`, not R. |
+
+### STATE-22: Authorization of state operations
+
+| Field             | Value                                                               |
+|-------------------|---------------------------------------------------------------------|
+| **test_id**       | `STATE-22`                                                          |
+| **description**   | Verify who may perform each operation on a key, and that a refusal does not depend on what is stored (§3.5) |
+| **preconditions** | Agent A (`agent:a.test`) owns a live entry under `agent:a.test/agent/k1`, and no entry was ever written under `agent:a.test/agent/k2`. Agent B (`agent:b.test`) holds a grant of A with `key_pattern` `agent:a.test/agent/k*` and `access_level` `"read_write"`; Agent C (`agent:c.test`) holds none. A, B and C have `arsiaprotocol.state.read`, `arsiaprotocol.state.write` and `arsiaprotocol.state.purge`. Token N covers no State capability. |
+| **action**        | (a) C sends GET, SET, DELETE and PURGE for `k1`, and the same four for `k2`. (b) B sends GET for `k1` and for `k2`. (c) B sends SET for `k1`, then SET for `k2`, with and without `expected_version`. (d) B sends DELETE and PURGE for `k1` and for `k2`. (e) A sends DELETE for `k2`; A sends PURGE for `k2`. (f) C sends QUERY with `owner_agent_id` `agent:a.test`; B sends the same QUERY. (g) A revokes the grant; B sends GET and SET for `k1`. (h) A request of C with token N, for `k1`; and a GET of C with token N and key `agent:a.test/user/x`. |
+| **expected**      | (a) Each of the eight is answered with `"forbidden"`, and the answers for `k1` and for `k2` have the same code and the same `details`. (b) The entry; `null`. (c) The entry is updated, its `owner_agent_id` is still `agent:a.test`, and the audit event names B as `actor_agent_id`; the SET for `k2` is answered with `"forbidden"` both times, and no entry is created. (d) Each is answered with `"forbidden"`, the same for `k1` and for `k2`. (e) The DELETE succeeds with `{ "deleted": true, "key": "agent:a.test/agent/k2" }`, with no entry, no generation and no `state_delete` event; the PURGE is answered with `"not_found"`, with no `state_purge` event. (f) For C, `entries` is empty and `total` is 0, with no error; for B, the entry of `k1`. (g) Both are answered with `"forbidden"`. (h) `"forbidden"` with the two capability arrays; `"invalid_request"`, the key being no key. |
 
 ---
 
@@ -4774,9 +4997,13 @@ enforce rate limits on state operations, consistent with the agent's `rate_limit
 from its discovery metadata (ARSIA-Core.md §7.1).
 
 **Enumeration attacks.** An agent SHOULD NOT be able to discover the existence of
-entries it cannot access. QUERY and GET operations MUST return empty results (not
-errors) when the agent lacks access to matching entries, unless the access failure is
-due to a missing capability (in which case `"forbidden"` is returned).
+entries it cannot access. A QUERY and a SNAPSHOT MUST leave out the entries that the
+agent may not read and MUST NOT report an error for them: their result is empty when
+the agent may read none (§3.5). A GET, a SET, a DELETE and a PURGE of an agent
+without a right over the key MUST be answered with `"forbidden"`, and that answer
+MUST be the same whether or not an entry exists under the key (§3.5): the refusal
+tells the agent what it already knows, that it has no right. A missing capability is
+answered with `"forbidden"` and the two capability arrays (§8.2.2).
 
 ### 10.3 Side-Channel Risks
 

@@ -1287,12 +1287,99 @@ refuse.
   reading of a key or of a pattern, the sender and the error that the text alone gives
   (`test-vectors/README.md`).
 
-## 27. What did NOT change
+## 27. Authorization of state operations (BREAKING behaviour)
+
+The wire version stays `2.0`. No member, capability or error code is added: `not_found` is a code of
+Core §11.2. What changes is who may perform each state operation and how a refusal is answered,
+which State stated in several places that did not agree. State §3.5 now states it once.
+
+- **What changes.** For a GET by an agent with the capability and no right over the entry, State
+  §3.1.1, §3.3.1 and §8.4 required `forbidden` and §10.2 an empty result. For a QUERY, §3.3.1
+  required `forbidden` and §3.1.4 and §10.2 an empty result. Rule 1 of a SET refused every SET
+  outside the namespace of its sender, and §3.3.1 gave a grantee with `read_write` a SET.
+- **The order (State §3.5; Core §5.2, steps 11 to 13).** The message is validated first: arguments
+  that are not those of the operation, a `key` that is not a key, a pattern that is not admitted
+  and a `scope` that is not that of the key are answered with `invalid_request`, from the message
+  alone, whatever the token. Then the token and the capabilities: a capability that the token does
+  not cover is answered with `forbidden` and the two arrays. Then the right over the key. Only then
+  is the entry examined: no diagnostic that depends on what is stored — a conflict, a version, a
+  generation, a retention — reaches an agent before it has the right. An answer of the last two
+  steps reports the outcome of a request that the implementation resolved, and carries its
+  resolution (Core §4.4.8); of an answer of the first two the resolution is not required.
+- **The right over a key.**
+
+  | Scope of the key | GET | SET that updates a live entry | SET that creates an entry | DELETE, PURGE |
+  |------------------|-----|-------------------------------|---------------------------|---------------|
+  | `agent`, `shared` | The owner; a grantee | The owner; a grantee with `read_write` | The owner | The owner |
+  | `session` | The owner; the other agent of the session of the entry | The owner | The owner | The owner |
+  | `global` | Every agent | No agent | No agent | No agent |
+
+- **A refusal does not depend on what is stored.** An agent without the right is answered with
+  `forbidden`, with the details of Core §11.2 for a rule that requires no member. For the same
+  request, the same grants and the same session, no member of the error depends on whether an entry
+  exists under the key, or on its scope, owner, version, generation, timestamps or deletion. A GET
+  of a key of another agent is answered with `forbidden` also when nothing was written under it;
+  `null` is returned only to an agent that may read the key. An implementation that answered `null`
+  to an agent without a right (State §10.2 as it was) now answers `forbidden`; one that answered
+  `forbidden` only when the entry existed now answers it in both cases. The requirement is on the
+  error, not on the envelopes: each refusal has its own `id`, `ts` and signature.
+- **Grants.** A grant gives a right when its grantor is the owner read from the key, its grantee is
+  the requesting agent, compared whole, its pattern covers the key, its level permits the
+  operation, it is not revoked, and its `valid_until` is absent, `null` or later than the instant of
+  the request: at that instant it has expired. Each grant is judged on its own, so the revocation
+  of one leaves the rights of another. A grant gives no right over a session or a global key.
+- **Creation and update, apart.** State §2.1.1 and the description of the key of a SET in the
+  operations schema required every SET to come from the owner read from the key. They now require
+  it of a SET that creates an entry, also again after a deletion; the update of a live entry is
+  decided by §3.5. Nothing that the schema validates changes.
+- **The SET of a grantee.** A grantee with `read_write` updates a live entry of a covered key. The
+  entry keeps its owner; the audit event names the grantee as `actor_agent_id`. It creates no entry:
+  its SET for a key without a live entry is answered with `forbidden`, also with `expected_version`
+  or `expected_generation`. It deletes and purges nothing. An implementation that refused every SET
+  of another agent now accepts that update.
+- **Session.** Only the owner writes a session-scoped entry. The other agent of the session reads
+  the entry while it is live, when the implementation has established, from the exchange, that the
+  agent is the other agent of that session: never from the text of the key, never from a grant.
+  Otherwise it is answered with `forbidden`. A key that is created again in another session does
+  not carry the earlier participant: in a SNAPSHOT, that agent is returned the generation of its
+  own session, and only while it is the live entry. No member is added to the envelope.
+- **DELETE and PURGE of nothing.** A DELETE by the owner of a key without a live entry succeeds with
+  `{ "deleted": true, "key": … }`: no entry, no generation and no `state_delete` event. A PURGE by
+  the owner of a key under which no generation is held, and that repeats no purge, is answered with
+  `not_found`, with no `state_purge` event. A PURGE of a key whose generations are not purged
+  follows State §3.2.2 as before, with or without a live entry, and a repeated PURGE keeps its
+  `purged_at`.
+- **The grants that a PURGE revokes (State §3.2.2, step 6).** A PURGE that removes values revokes
+  every grant of the owner that is in force and whose pattern covers the key, each with its
+  revocation event. A grant of a prefix is revoked whole, also for the other keys that it covers.
+  A former grantee has no right over an entry that the owner creates again under the key, until a
+  grant is issued again. A PURGE that is refused — within retention, without the determination of
+  State §3.2.2 — removes nothing and revokes nothing, and neither does its repetition.
+- **QUERY.** A QUERY is never refused for the lack of a right over an entry: the entries that the
+  agent may not read are left out before the result is counted, ordered and paged, and the result
+  is empty, with `total` 0, when none remains. A page can be empty while `total` is positive. A
+  QUERY is still refused for another cause: arguments that are not valid, a capability.
+- **SNAPSHOT.** A SNAPSHOT returns the versions of `as_of` of the entries that the agent may read
+  at the instant of the request: a grant in force at `as_of` and revoked since gives nothing. Its
+  result has `as_of`, `entries`, `timestamp` and `hash`, with no `total`, `limit` or `offset`, and
+  its `hash` is that of the entries returned. The two constraints on `as_of` of State §3.2.1 stay,
+  and are answered after the capability: an instant in the future, and one before the oldest
+  version that the temporal store retains.
+- **A refused GRANT and SET have a code.** A SET of an agent without the right to write the key,
+  and a GRANT whose admitted pattern has another owner, are answered with `forbidden`; State named
+  no code for the first.
+- **Corpus.** ITV-949..991 and INV-532..534 are `state_access` scenarios: sequences of requests
+  with the answer to each and what the store holds at the end (`test-vectors/README.md`). The
+  descriptions of ITV-243 and ITV-273 follow the section. STATE-07 asks for the same refusal for a
+  key without an entry, and STATE-22 is new.
+
+## 28. What did NOT change
 
 Payload-type versioning semantics (only its default and discovery were fixed);
 the six-intent model; JCS/RFC 8785 canonicalization; Ed25519 as primary
 algorithm; the 7 standard profiles' names; agent-id grammar; the paths of the
-discovery, JWKS and inbox endpoints; GRANT semantics (clarified, not changed; the form of a grant
-pattern is stated in §26). The intent enum
+discovery, JWKS and inbox endpoints; the form of a GRANT request and of its
+response (the form of a grant pattern is stated in §26, and what a grant permits
+in §27). The intent enum
 stays the same: post-execution review uses `event` messages (§14). PURGE is
 **not** unchanged: it now honours stored retention and `retention_override` (§9).
